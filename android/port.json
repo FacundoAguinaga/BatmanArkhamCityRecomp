@@ -1,0 +1,575 @@
+{
+  "schema": 1,
+  "app": {
+    "github": "Plastiquewind/BatmanArkhamCityRecomp",
+    "label": "Batman: Arkham City",
+    "title": "Batman: Arkham City",
+    "logTag": "Arkham",
+    "storage": "ArkhamCity",
+    "languages": [
+      "en",
+      "ru",
+      "de",
+      "pl"
+    ],
+    "hooks": "com.arkhamrecomp.port.LauncherHooks",
+    "allFilesAccess": true,
+    "autoLaunch": false,
+    "processes": {
+      "launcher": ":launcher"
+    },
+    "licenses": [
+      {
+        "path": "THIRD_PARTY_NOTICES.md",
+        "title": {
+          "en": "Third-party components",
+          "ru": "Сторонние компоненты",
+          "de": "Komponenten Dritter",
+          "pl": "Komponenty zewnętrzne"
+        }
+      },
+      {
+        "path": "GPL-3.0.txt",
+        "title": {
+          "en": "GNU GPL 3.0: this port",
+          "ru": "GNU GPL 3.0: этот порт",
+          "de": "GNU GPL 3.0: dieser Port",
+          "pl": "GNU GPL 3.0: ten port"
+        }
+      },
+      {
+        "path": "pcrecomp-license.txt",
+        "title": "pcrecomp (MIT)"
+      },
+      {
+        "path": "mojoshader-license.txt",
+        "title": "MojoShader (zlib)"
+      },
+      {
+        "path": "x87-attribution.md",
+        "title": {
+          "en": "x87 sliding window (NFSU2 recompiled, MIT)",
+          "ru": "Скользящее окно x87 (NFSU2 recompiled, MIT)",
+          "de": "x87-Gleitfenster (NFSU2 recompiled, MIT)",
+          "pl": "Przesuwne okno x87 (NFSU2 recompiled, MIT)"
+        }
+      },
+      {
+        "path": "fsr1-license.txt",
+        "title": "AMD FidelityFX FSR1 (MIT)"
+      },
+      "native-licenses/"
+    ]
+  },
+  "theme": {
+    "background": [
+      "#151B24",
+      "#0A0E13",
+      "#040507"
+    ],
+    "card": "#E00E131A",
+    "cardStroke": "#4D8FA9C6",
+    "cell": "#1D2530",
+    "accent": "#A9C1DD",
+    "accentDark": "#4E6A8A",
+    "primaryFill": "#1A2533",
+    "playGlow": "#8FB2D9",
+    "playParticles": "#E4EEF8",
+    "text": "#EDF1F5",
+    "muted": "#94A0AF",
+    "error": "#FF8C7A",
+    "good": "#9FD59A",
+    "titleFont": "sans-serif-medium",
+    "backgroundImage": "launcher_backdrop",
+    "backgroundShade": "#8C05070B",
+    "playEffect": "pulse"
+  },
+  "distributions": [
+    {
+      "id": "arkhamcity",
+      "title": "Batman: Arkham City GOTY",
+      "activity": "com.arkhamrecomp.port.GameActivity",
+      "renderers": [
+        "dxvk-turnip",
+        "dxvk",
+        "gles"
+      ],
+      "intro": {
+        "default": true
+      },
+      "parts": [
+        {
+          "id": "game",
+          "title": {
+            "en": "Game data",
+            "ru": "Данные игры",
+            "de": "Spieldaten",
+            "pl": "Dane gry"
+          },
+          "folder": "{storage}/game",
+          "fixed": false,
+          "marker": "BmGame/CookedPCConsole/",
+          "required": [
+            "BmGame/CookedPCConsole/",
+            "BmGame/Localization/",
+            "BmGame/Config/"
+          ],
+          "needed": [
+            "BmGame/",
+            "Engine/"
+          ],
+          "mount": true
+        }
+      ]
+    }
+  ],
+  "renderers": {
+    "default": "dxvk-turnip",
+    "modes": [
+      {
+        "id": "dxvk-turnip",
+        "kind": "turnip",
+        "title": "DXVK (Turnip)",
+        "vulkan": "1.3",
+        "minSdk": 30,
+        "adreno": [
+          600,
+          799
+        ],
+        "driver": "libarkham_turnip.so",
+        "libraries": [
+          "libdxvk_d3d9.so",
+          "libc++_shared.so",
+          "libadrenotools.so",
+          "libarkham_turnip.so",
+          "libhook_impl.so",
+          "libmain_hook.so",
+          "libfile_redirect_hook.so",
+          "libgsl_alloc_hook.so"
+        ],
+        "description": {
+          "en": "DXVK on the Mesa Turnip driver shipped with the port: Vulkan 1.3 on Adreno 6xx/7xx even where the system driver is older.",
+          "ru": "DXVK на драйвере Mesa Turnip из порта: Vulkan 1.3 на Adreno 6xx/7xx, даже если системный драйвер старее.",
+          "de": "DXVK auf dem mitgelieferten Mesa-Turnip-Treiber: Vulkan 1.3 auf Adreno 6xx/7xx, auch wenn der Systemtreiber älter ist.",
+          "pl": "DXVK na dołączonym sterowniku Mesa Turnip: Vulkan 1.3 na Adreno 6xx/7xx, nawet gdy sterownik systemu jest starszy."
+        }
+      },
+      {
+        "id": "dxvk",
+        "kind": "vulkan",
+        "title": "DXVK (Vulkan)",
+        "vulkan": "1.3",
+        "minSdk": 30,
+        "libraries": [
+          "libdxvk_d3d9.so",
+          "libc++_shared.so"
+        ],
+        "description": {
+          "en": "DXVK on the GPU's system Vulkan driver. Needs Vulkan 1.3 and DXT (BC) textures in the driver.",
+          "ru": "DXVK на системном драйвере Vulkan. Нужны Vulkan 1.3 и поддержка текстур DXT (BC) в драйвере.",
+          "de": "DXVK auf dem Vulkan-Systemtreiber der GPU. Benötigt Vulkan 1.3 und DXT-(BC-)Texturen im Treiber.",
+          "pl": "DXVK na systemowym sterowniku Vulkan. Wymaga Vulkana 1.3 i tekstur DXT (BC) w sterowniku."
+        }
+      },
+      {
+        "id": "gles",
+        "kind": "gles",
+        "title": "OpenGL ES",
+        "description": {
+          "en": "The port's Direct3D 9 on OpenGL ES 3.2: runs on every device.",
+          "ru": "Direct3D 9 порта поверх OpenGL ES 3.2: работает на любом устройстве.",
+          "de": "Direct3D 9 des Ports über OpenGL ES 3.2: läuft auf jedem Gerät.",
+          "pl": "Direct3D 9 portu na OpenGL ES 3.2: działa na każdym urządzeniu."
+        }
+      }
+    ]
+  },
+  "options": [
+    {
+      "key": "game_language",
+      "page": "game",
+      "type": "choice",
+      "default": "INT",
+      "title": {
+        "en": "Game language",
+        "ru": "Язык игры",
+        "de": "Spielsprache",
+        "pl": "Język gry"
+      },
+      "hint": {
+        "en": "Text and speech. The game has speech in English, French, German, Italian and Spanish; the other languages show their own text.",
+        "ru": "Текст и речь. Озвучка в игре есть на английском, французском, немецком, итальянском и испанском; остальные языки показывают свой текст.",
+        "de": "Text und Sprachausgabe. Das Spiel hat Sprachausgabe auf Englisch, Französisch, Deutsch, Italienisch und Spanisch; die übrigen Sprachen zeigen ihren eigenen Text.",
+        "pl": "Tekst i mowa. Gra ma głosy po angielsku, francusku, niemiecku, włosku i hiszpańsku; pozostałe języki wyświetlają własny tekst."
+      },
+      "choices": [
+        {
+          "value": "INT",
+          "title": "English"
+        },
+        {
+          "value": "FRA",
+          "title": "Français"
+        },
+        {
+          "value": "DEU",
+          "title": "Deutsch"
+        },
+        {
+          "value": "ITA",
+          "title": "Italiano"
+        },
+        {
+          "value": "ESN",
+          "title": "Español (España)"
+        },
+        {
+          "value": "ESM",
+          "title": "Español (Latinoamérica)"
+        },
+        {
+          "value": "POR",
+          "title": "Português (Brasil)"
+        },
+        {
+          "value": "POL",
+          "title": "Polski"
+        },
+        {
+          "value": "RUS",
+          "title": "Русский"
+        },
+        {
+          "value": "JPN",
+          "title": "日本語"
+        },
+        {
+          "value": "KOR",
+          "title": "한국어"
+        }
+      ]
+    },
+    {
+      "key": "resolution",
+      "page": "display",
+      "type": "choice",
+      "default": "720",
+      "title": {
+        "en": "Game resolution",
+        "ru": "Разрешение игры",
+        "de": "Spielauflösung",
+        "pl": "Rozdzielczość gry"
+      },
+      "hint": {
+        "en": "The game renders at this size and the screen scales it. Lower is faster: on Adreno 650 the title runs at about 60 fps in 720p and about 37 in 1080p.",
+        "ru": "Игра рисует кадр этого размера, экран его масштабирует. Меньше — быстрее: на Adreno 650 титульный экран идёт около 60 FPS в 720p и около 37 в 1080p.",
+        "de": "Das Spiel rendert in dieser Größe, der Bildschirm skaliert. Kleiner ist schneller: Auf Adreno 650 läuft der Titelbildschirm in 720p mit etwa 60 fps, in 1080p mit etwa 37.",
+        "pl": "Gra renderuje w tym rozmiarze, a ekran go skaluje. Mniej znaczy szybciej: na Adreno 650 ekran tytułowy działa w 720p w ok. 60 kl./s, w 1080p w ok. 37."
+      },
+      "choices": [
+        {
+          "value": "game",
+          "title": {
+            "en": "As set in the game",
+            "ru": "Как в игре",
+            "de": "Wie im Spiel",
+            "pl": "Jak w grze"
+          }
+        },
+        {
+          "value": "540",
+          "title": "960 × 540"
+        },
+        {
+          "value": "720",
+          "title": "1280 × 720"
+        },
+        {
+          "value": "900",
+          "title": "1600 × 900"
+        },
+        {
+          "value": "1080",
+          "title": "1920 × 1080"
+        }
+      ]
+    },
+    {
+      "key": "graphics",
+      "page": "display",
+      "type": "choice",
+      "default": "game",
+      "title": {
+        "en": "Graphics quality",
+        "ru": "Качество графики",
+        "de": "Grafikqualität",
+        "pl": "Jakość grafiki"
+      },
+      "hint": {
+        "en": "Detail level, shadows, ambient occlusion, motion blur, depth of field, light shafts, reflections. Applied at each start; \"As set in the game\" keeps the game's own menu in charge.",
+        "ru": "Детализация, тени, затенение окружения, размытие движения, глубина резкости, лучи света, отражения. Применяется при каждом запуске; «Как в игре» оставляет решение меню самой игры.",
+        "de": "Detailstufe, Schatten, Umgebungsverdeckung, Bewegungsunschärfe, Tiefenschärfe, Lichtstrahlen, Spiegelungen. Gilt bei jedem Start; „Wie im Spiel“ überlässt es dem Menü des Spiels.",
+        "pl": "Poziom szczegółów, cienie, okluzja otoczenia, rozmycie ruchu, głębia ostrości, promienie światła, odbicia. Stosowane przy każdym uruchomieniu; „Jak w grze” zostawia decyzję menu gry."
+      },
+      "choices": [
+        {
+          "value": "game",
+          "title": {
+            "en": "As set in the game",
+            "ru": "Как в игре",
+            "de": "Wie im Spiel",
+            "pl": "Jak w grze"
+          }
+        },
+        {
+          "value": "low",
+          "title": {
+            "en": "Low (fastest)",
+            "ru": "Низкое (быстрее всего)",
+            "de": "Niedrig (am schnellsten)",
+            "pl": "Niska (najszybciej)"
+          }
+        },
+        {
+          "value": "medium",
+          "title": {
+            "en": "Medium",
+            "ru": "Среднее",
+            "de": "Mittel",
+            "pl": "Średnia"
+          }
+        },
+        {
+          "value": "high",
+          "title": {
+            "en": "High",
+            "ru": "Высокое",
+            "de": "Hoch",
+            "pl": "Wysoka"
+          }
+        }
+      ]
+    },
+    {
+      "key": "fps_limit",
+      "page": "display",
+      "type": "choice",
+      "default": "60",
+      "title": {
+        "en": "Frame rate limit",
+        "ru": "Ограничение частоты кадров",
+        "de": "Bildratenbegrenzung",
+        "pl": "Limit klatek na sekundę"
+      },
+      "hint": {
+        "en": "A lower limit gives steadier frame pacing, less heat and longer battery life. Never above the screen's refresh rate.",
+        "ru": "Меньший предел даёт более ровную смену кадров, меньше нагрева и дольше работу от батареи. Не выше частоты обновления экрана.",
+        "de": "Eine niedrigere Grenze ergibt gleichmäßigere Bildabstände, weniger Wärme und längere Akkulaufzeit. Nie über der Bildwiederholrate des Bildschirms.",
+        "pl": "Niższy limit daje równiejsze tempo klatek, mniej ciepła i dłuższą pracę na baterii. Nigdy powyżej częstotliwości odświeżania ekranu."
+      },
+      "choices": [
+        {
+          "value": "30",
+          "title": "30 fps"
+        },
+        {
+          "value": "40",
+          "title": "40 fps"
+        },
+        {
+          "value": "45",
+          "title": "45 fps"
+        },
+        {
+          "value": "60",
+          "title": "60 fps"
+        },
+        {
+          "value": "display",
+          "title": {
+            "en": "The screen's highest refresh rate",
+            "ru": "Наибольшая частота экрана",
+            "de": "Höchste Bildwiederholrate des Bildschirms",
+            "pl": "Najwyższa częstotliwość ekranu"
+          }
+        }
+      ]
+    },
+    {
+      "key": "crash_monitor",
+      "page": "diagnostics",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "Crash monitor",
+        "ru": "Монитор вылетов",
+        "de": "Absturzmonitor",
+        "pl": "Monitor awarii"
+      },
+      "hint": {
+        "en": "After a crash, shows its reason and offers the log. Keeps a second Android process (about 30 MB of memory) for the whole game; turn it on to report a crash.",
+        "ru": "После вылета показывает его причину и предлагает журнал. Всю игру держит второй процесс Android (около 30 МБ памяти); включайте, чтобы сообщить о вылете.",
+        "de": "Zeigt nach einem Absturz den Grund und bietet das Protokoll an. Hält während des ganzen Spiels einen zweiten Android-Prozess (etwa 30 MB Speicher); zum Melden eines Absturzes einschalten.",
+        "pl": "Po awarii pokazuje jej przyczynę i proponuje dziennik. Przez całą grę utrzymuje drugi proces Androida (około 30 MB pamięci); włącz, aby zgłosić awarię."
+      }
+    },
+    {
+      "key": "fps_counter",
+      "page": "display",
+      "type": "choice",
+      "default": "1",
+      "title": {
+        "en": "FPS counter in the top left corner of the game (every renderer)",
+        "ru": "Счётчик FPS в левом верхнем углу игры (в любом режиме рендера)",
+        "de": "FPS-Anzeige oben links im Spiel (mit jedem Renderer)",
+        "pl": "Licznik FPS w lewym górnym rogu gry (w każdym trybie renderowania)"
+      },
+      "choices": [
+        {
+          "value": "0",
+          "title": {
+            "en": "Off",
+            "ru": "Выключен",
+            "de": "Aus",
+            "pl": "Wyłączony"
+          }
+        },
+        {
+          "value": "1",
+          "title": {
+            "en": "Frame rate and frame times",
+            "ru": "Частота и время кадров",
+            "de": "Bildrate und Bildzeiten",
+            "pl": "Liczba i czasy klatek"
+          }
+        },
+        {
+          "value": "2",
+          "title": {
+            "en": "Frame rate, frame times and the system: CPU and its clocks, the game's load, GPU and driver, memory, thermal state, battery, screen",
+            "ru": "Частота и время кадров, а также система: процессор и его частоты, нагрузка игры, видеоускоритель и драйвер, память, тепловое состояние, батарея, экран",
+            "de": "Bildrate, Bildzeiten und das System: CPU und Takte, Last des Spiels, GPU und Treiber, Speicher, thermischer Zustand, Akku, Bildschirm",
+            "pl": "Liczba i czasy klatek oraz system: procesor i jego taktowanie, obciążenie gry, GPU i sterownik, pamięć, stan termiczny, bateria, ekran"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_look_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 150,
+      "min": 25,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Touch camera sensitivity",
+        "ru": "Чувствительность камеры (сенсор)",
+        "de": "Kameraempfindlichkeit (Touch)",
+        "pl": "Czułość kamery (dotyk)"
+      },
+      "hint": {
+        "en": "How fast dragging on the right side of the screen turns the camera with the on-screen controls.",
+        "ru": "Как быстро поворачивается камера, когда ведёте пальцем по правой части экрана с экранным управлением.",
+        "de": "Wie schnell Ziehen auf der rechten Bildschirmseite die Kamera mit der Touch-Steuerung dreht.",
+        "pl": "Jak szybko przeciąganie po prawej stronie ekranu obraca kamerę przy sterowaniu dotykowym."
+      }
+    },
+    {
+      "key": "button_bar_scale",
+      "page": "controls",
+      "type": "choice",
+      "default": "120",
+      "title": {
+        "en": "Button bar size",
+        "ru": "Размер панели кнопок",
+        "de": "Größe der Tastenleiste",
+        "pl": "Rozmiar paska przycisków"
+      },
+      "hint": {
+        "en": "Draws the game's button prompts at the bottom of the menus (Back, Select...) larger, easier to tap.",
+        "ru": "Рисует подсказки кнопок внизу меню («Назад», «Выбрать»...) крупнее, чтобы по ним было легче попасть.",
+        "de": "Zeichnet die Tastenhinweise unten in den Menüs (Zurück, Auswählen...) größer, leichter zu tippen.",
+        "pl": "Rysuje podpowiedzi przycisków na dole menu (Wstecz, Wybierz...) większe, łatwiejsze do dotknięcia."
+      },
+      "choices": [
+        {
+          "value": "100",
+          "title": {
+            "en": "100% (original)",
+            "ru": "100% (как в игре)",
+            "de": "100% (Original)",
+            "pl": "100% (oryginalny)"
+          }
+        },
+        {
+          "value": "110",
+          "title": {
+            "en": "110%",
+            "ru": "110%",
+            "de": "110%",
+            "pl": "110%"
+          }
+        },
+        {
+          "value": "120",
+          "title": {
+            "en": "120%",
+            "ru": "120%",
+            "de": "120%",
+            "pl": "120%"
+          }
+        }
+      ]
+    }
+  ],
+  "cleanup": {
+    "categories": [
+      {
+        "id": "installers",
+        "part": "game",
+        "title": {
+          "en": "Windows installers and setup helpers (Setup, root DLLs, readmes)",
+          "ru": "Установщики и помощники установки Windows (Setup, DLL в корне, readme)",
+          "de": "Windows-Installer und Setup-Helfer (Setup, DLLs im Hauptordner, Readmes)",
+          "pl": "Instalatory i pomocnicy instalacji Windows (Setup, DLL w katalogu głównym, readme)"
+        },
+        "globs": [
+          "Setup/",
+          "installscript.vdf",
+          "*.dll",
+          "RunLauncher.bat",
+          "readme*.rtf"
+        ]
+      },
+      {
+        "id": "programs",
+        "part": "game",
+        "title": {
+          "en": "The game's Windows programs and DLLs (Binaries/Win32): built into the port",
+          "ru": "Программы и DLL игры для Windows (Binaries/Win32): встроены в порт",
+          "de": "Windows-Programme und DLLs des Spiels (Binaries/Win32): im Port enthalten",
+          "pl": "Programy i biblioteki DLL gry dla Windows (Binaries/Win32): wbudowane w port"
+        },
+        "globs": [
+          "Binaries/Win32/*"
+        ]
+      }
+    ]
+  },
+  "hints": {
+    "gameFiles": {
+      "en": "Game data: the installed Steam game's folder; only BmGame and Engine are used. The game's programs are built into the port.",
+      "ru": "Данные игры — папка установленной Steam-версии игры; нужны только BmGame и Engine. Программы игры встроены в порт.",
+      "de": "Spieldaten: der Ordner des installierten Steam-Spiels; nur BmGame und Engine werden verwendet. Die Programme des Spiels sind im Port enthalten.",
+      "pl": "Dane gry: folder zainstalowanej wersji gry ze Steama; używane są tylko BmGame i Engine. Programy gry są wbudowane w port."
+    },
+    "options": {
+      "en": "The game's other settings are in its own Options menu. Language, resolution, graphics and the frame rate limit chosen here replace the game's values at every start.",
+      "ru": "Остальные настройки — в меню «Настройки» самой игры. Язык, разрешение, графика и ограничение кадров, выбранные здесь, заменяют значения игры при каждом запуске.",
+      "de": "Die übrigen Einstellungen sind im Optionsmenü des Spiels. Hier gewählte Sprache, Auflösung, Grafik und Bildratenbegrenzung ersetzen bei jedem Start die Werte des Spiels.",
+      "pl": "Pozostałe ustawienia są w menu opcji gry. Wybrany tu język, rozdzielczość, grafika i limit klatek zastępują wartości gry przy każdym uruchomieniu."
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "_comment": "Copy to local.json (gitignored) and set only what the tools cannot find themselves. Environment variables of the same meaning win: ARKHAM_GAME_DIR, ARKHAM_UNPACKED_EXE, VC90_CRT_DIR, ARKHAM_ANALYSIS_DIR, JAVA_HOME, STEAM_HEADERS, ARKHAM_KEYSTORE, ARKHAM_KEY_ALIAS. The keystore password comes from ARKHAM_KEYSTORE_PASSWORD or keystore_password_file.",
+  "game_dir": "D:/SteamLibrary/steamapps/common/Batman Arkham City GOTY",
+  "unpacked_exe": "game_pc/BatmanAC.unpacked.exe",
+  "java_home": "C:/Program Files/Java/jdk-17",
+  "keystore": "keys/arkham-release.jks",
+  "key_alias": "release",
+  "keystore_password_file": "keys/arkham-release.password"
+}

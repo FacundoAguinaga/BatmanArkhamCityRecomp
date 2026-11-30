@@ -1,0 +1,447 @@
+package com.arkhamrecomp.port;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Choreographer;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+
+/** An on-screen Xbox 360 pad for Arkham City: XInput controller 0 through GameActivity.nativeTouchPad.
+ *  Shown while no controller is connected, everywhere except the game's menus (front end, pause:
+ *  GameActivity.nativeTouchPadState, from the game's objects), where a finger moves the mouse cursor and its
+ *  release clicks there instead. A button between LS and RS (a double chevron) hides the pad by hand (it no longer
+ *  follows gameplay/cutscene state: that missed some scenes). Hidden, touches pass on to GameControls.
+ *  For tests, mode "always" shows it with a controller too (GameActivity's "touchControls" intent extra).
+ *
+ *  Left side: a floating move stick where the thumb lands. Right side: dragging turns the camera (the
+ *  right stick, from the finger's speed); the face buttons, triggers, bumpers, d-pad, Start/Back and the
+ *  stick clicks are buttons. A finger may slide between the face buttons (combat: strike, counter). */
+final class TouchPad extends View {
+    static final int MODE_AUTO = 0, MODE_ALWAYS = 1;
+
+    private static final int DPAD_UP = 0x1, DPAD_DOWN = 0x2, DPAD_LEFT = 0x4, DPAD_RIGHT = 0x8, START = 0x10, BACK = 0x20,
+        LTHUMB = 0x40, RTHUMB = 0x80, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
+    /** Pseudo masks for the triggers, which XInput reports as axes. */
+    private static final int LT = 0x10000, RT = 0x20000;
+    private static final int STATE_MENU = 32, STATE_PAUSED = 64;
+    private static final int KIND_STICK = 1, KIND_LOOK = 2, KIND_BUTTON = 3, KIND_TOGGLE = 4;
+
+    private static final class Button {
+        final int mask; final String label; final int color; final boolean round, face;
+        float x, y, w, h;   // centre and size in pixels
+        Button(int mask, String label, int color, boolean round, boolean face) {
+            this.mask = mask; this.label = label; this.color = color; this.round = round; this.face = face;
+        }
+        boolean hit(float px, float py, float slop) {
+            if (round) { float dx = px - x, dy = py - y, r = w / 2 + slop; return dx * dx + dy * dy <= r * r; }
+            return Math.abs(px - x) <= w / 2 + slop && Math.abs(py - y) <= h / 2 + slop;
+        }
+    }
+
+    private final Button[] buttons = {
+        new Button(A, "A", 0xFF5DBB3A, true, true), new Button(B, "B", 0xFFE0453A, true, true),
+        new Button(X, "X", 0xFF3C82E0, true, true), new Button(Y, "Y", 0xFFF0C030, true, true),
+        new Button(LT, "LT", 0xFFE6E6E6, false, false), new Button(RT, "RT", 0xFFE6E6E6, false, false),
+        new Button(LB, "LB", 0xFFE6E6E6, false, false), new Button(RB, "RB", 0xFFE6E6E6, false, false),
+        new Button(DPAD_UP, "▲", 0xFFE6E6E6, false, false), new Button(DPAD_DOWN, "▼", 0xFFE6E6E6, false, false),
+        new Button(DPAD_LEFT, "◀", 0xFFE6E6E6, false, false), new Button(DPAD_RIGHT, "▶", 0xFFE6E6E6, false, false),
+        new Button(BACK, "BACK", 0xFFE6E6E6, false, false), new Button(START, "START", 0xFFE6E6E6, false, false),
+        new Button(LTHUMB, "LS", 0xFFE6E6E6, true, false), new Button(RTHUMB, "RS", 0xFFE6E6E6, true, false),
+    };
+
+    /** One finger: what it drives, where it started, the button under it. */
+    private static final class Touch {
+        int id = -1, kind; Button button; float startX, startY, x, y, lastX, lastY;
+    }
+    private final Touch[] touches = new Touch[10];
+
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF rect = new RectF();
+    private final android.graphics.Path path = new android.graphics.Path();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final int mode;
+    private float unit = 2.7f, stickRadius, stickHomeX, stickHomeY, stickSplit;
+    private boolean shown, padAttached, menu;
+    /** Hidden by hand with the hide/show button (only the button stays); for this run of the game. */
+    private boolean userHidden;
+    private float toggleX, toggleY, toggleW, toggleH;
+    private int toggleId = -1;
+    /* A menu touch. A tap moves the cursor and its release clicks there; a sideways drag holds the mouse
+       button from where it started (a slider's knob); an up/down swipe turns the mouse wheel (lists). */
+    private static final int MENU_PENDING = 0, MENU_DRAG = 1, MENU_SCROLL = 2;
+    private int menuId = -1, menuKind;
+    private boolean menuPressed;
+    private float menuStartX, menuStartY, menuX, menuY, menuScroll;
+    private final Runnable menuPress = () -> GameActivity.nativeButton(true);
+    private final Runnable menuRelease = () -> GameActivity.nativeButton(false);
+    /** A drag's press: the cursor has rested on the start point for a few frames, then follows the finger. */
+    private final Runnable menuDragPress = () -> {
+        GameActivity.nativeButton(true);
+        menuPressed = true;
+        menuPointer(menuX, menuY);
+    };
+    private int padPoll;
+    // Move stick: its centre while held and the deflection, -1..1, up positive.
+    private float stickX, stickY, moveX, moveY;
+    // Camera: finger travel since the last frame and the smoothed right stick.
+    private float lookDX, lookDY, lookX, lookY;
+    /* The launcher's touch_look_sensitivity (PORT_OPTION_TOUCH_LOOK_SENSITIVITY, percent, 25-200; 150 when unset). */
+    private final float lookSensitivity = lookSensitivity();
+    private boolean frameQueued;
+    private int sentButtons = -1, sentLX, sentLY, sentRX, sentRY;
+    private boolean sentActive;
+
+    private final Runnable poll = new Runnable() {
+        @Override public void run() { pollState(); handler.postDelayed(this, 100); }
+    };
+    private final Choreographer.FrameCallback frame = new Choreographer.FrameCallback() {
+        @Override public void doFrame(long time) { frameQueued = false; stepLook(); }
+    };
+
+    TouchPad(Context context, String option) {
+        super(context);
+        mode = "always".equals(option) ? MODE_ALWAYS : MODE_AUTO;
+        for (int i = 0; i < touches.length; ++i) touches[i] = new Touch();
+        paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        paint.setTextAlign(Paint.Align.CENTER);
+        setHapticFeedbackEnabled(true);
+        padAttached = GameControls.gamepadAttached();
+    }
+
+    void start() { handler.removeCallbacks(poll); handler.post(poll); }
+    void stop() { handler.removeCallbacks(poll); show(false); menu = false; menuCancel(); }
+    /** A controller came or went: the pad follows at once. */
+    void devicesChanged() { padAttached = GameControls.gamepadAttached(); }
+
+    private void pollState() {
+        if (++padPoll >= 10) { padPoll = 0; padAttached = GameControls.gamepadAttached(); }
+        int state = GameActivity.nativeTouchPadState();
+        boolean inMenu = state > 0 && (state & (STATE_MENU | STATE_PAUSED)) != 0;
+        if (inMenu != menu) { menu = inMenu; if (!menu) menuCancel(); }
+        /* No pad in the menus (touch clicks their items there) nor with a controller connected. */
+        show((mode == MODE_ALWAYS || !padAttached) && !inMenu);
+    }
+
+    private void show(boolean visible) {
+        if (visible == shown) return;
+        shown = visible;
+        releaseAll();
+        invalidate();
+        send();
+    }
+
+    private void releaseAll() {
+        for (Touch t : touches) { t.id = -1; t.button = null; }
+        moveX = moveY = lookDX = lookDY = lookX = lookY = 0;
+        invalidate();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        super.onSizeChanged(w, h, oldW, oldH);
+        unit = Math.min(w, h) / 400f;
+        float u = unit;
+        stickRadius = 52 * u; stickHomeX = 115 * u; stickHomeY = h - 110 * u; stickSplit = w * 0.42f;
+        float fx = w - 100 * u, fy = h - 110 * u, gap = 52 * u, face = 50 * u;
+        place(A, fx, fy + gap, face, face); place(B, fx + gap, fy, face, face);
+        place(X, fx - gap, fy, face, face); place(Y, fx, fy - gap, face, face);
+        place(RT, w - 60 * u, 50 * u, 80 * u, 44 * u); place(RB, w - 155 * u, 44 * u, 80 * u, 32 * u);
+        place(LT, 60 * u, 50 * u, 80 * u, 44 * u); place(LB, 155 * u, 44 * u, 80 * u, 32 * u);
+        float dx = 80 * u, dy = 165 * u, d = 34 * u;
+        place(DPAD_UP, dx, dy - d, d, d); place(DPAD_DOWN, dx, dy + d, d, d);
+        place(DPAD_LEFT, dx - d, dy, d, d); place(DPAD_RIGHT, dx + d, dy, d, d);
+        place(BACK, w / 2f - 50 * u, 24 * u, 70 * u, 26 * u); place(START, w / 2f + 50 * u, 24 * u, 70 * u, 26 * u);
+        place(LTHUMB, 235 * u, h - 40 * u, 36 * u, 36 * u); place(RTHUMB, w - 230 * u, h - 40 * u, 36 * u, 36 * u);
+        // Between LS and RS, on the bottom edge: below the game's subtitles.
+        toggleX = w / 2f; toggleY = h - 13 * u; toggleW = 40 * u; toggleH = 18 * u;
+    }
+
+    private boolean toggleHit(float x, float y) {
+        return Math.abs(x - toggleX) <= toggleW / 2 + 8 * unit && Math.abs(y - toggleY) <= toggleH / 2 + 8 * unit;   // a finger's slop
+    }
+
+    /** The hide/show button: a finger that lands on it and lifts on it switches the pad. */
+    private boolean toggleTouch(MotionEvent event) {
+        int action = event.getActionMasked(), index = event.getActionIndex();
+        if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) && toggleId < 0 &&
+            toggleHit(event.getX(index), event.getY(index))) {
+            toggleId = event.getPointerId(index);
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            return true;
+        }
+        if (toggleId < 0 || event.getPointerId(index) != toggleId) return action == MotionEvent.ACTION_MOVE && toggleId >= 0 && event.getPointerCount() == 1;
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+            toggleId = -1;
+            if (toggleHit(event.getX(index), event.getY(index))) {
+                userHidden = !userHidden;
+                releaseAll();
+                send();
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) { toggleId = -1; return true; }
+        return action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1;
+    }
+
+    private void place(int mask, float x, float y, float w, float h) {
+        for (Button b : buttons) if (b.mask == mask) { b.x = x; b.y = y; b.w = w; b.h = h; }
+    }
+
+    private Button buttonAt(float x, float y, boolean faceOnly) {
+        for (Button b : buttons) if ((!faceOnly || b.face) && b.hit(x, y, faceOnly ? 0 : 6 * unit)) return b;
+        return null;
+    }
+
+    private Touch touch(int id) {
+        for (Touch t : touches) if (t.id == id) return t;
+        return null;
+    }
+
+    @Override public boolean onTouchEvent(MotionEvent event) {
+        if (!shown) return menu && menuTouch(event);
+        if (toggleTouch(event)) { invalidate(); return true; }
+        if (userHidden) return menu && menuTouch(event);
+        int action = event.getActionMasked(), index = event.getActionIndex();
+        switch (action) {
+        case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: {
+            Touch t = touch(-1);
+            if (t == null) break;
+            float x = event.getX(index), y = event.getY(index);
+            t.id = event.getPointerId(index); t.startX = t.x = t.lastX = x; t.startY = t.y = t.lastY = y;
+            Button b = buttonAt(x, y, false);
+            if (b != null) {
+                t.kind = KIND_BUTTON; t.button = b;
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            } else if (x < stickSplit) {
+                t.kind = KIND_STICK; stickX = x; stickY = y; moveX = moveY = 0;
+            } else t.kind = KIND_LOOK;
+            break;
+        }
+        case MotionEvent.ACTION_MOVE:
+            for (int i = 0; i < event.getPointerCount(); ++i) {
+                Touch t = touch(event.getPointerId(i));
+                if (t == null) continue;
+                t.x = event.getX(i); t.y = event.getY(i);
+                if (t.kind == KIND_STICK) {
+                    float dx = (t.x - stickX) / stickRadius, dy = (t.y - stickY) / stickRadius, len = (float) Math.hypot(dx, dy);
+                    /* Past the rim the stick follows the thumb, so turning back answers at once. */
+                    if (len > 1) { stickX += (dx - dx / len) * stickRadius; stickY += (dy - dy / len) * stickRadius; dx /= len; dy /= len; }
+                    moveX = dx; moveY = -dy;
+                } else if (t.kind == KIND_LOOK) {
+                    lookDX += t.x - t.lastX; lookDY += t.y - t.lastY; queueFrame();
+                } else if (t.button != null && t.button.face && !t.button.hit(t.x, t.y, 4 * unit)) {
+                    Button next = buttonAt(t.x, t.y, true);
+                    if (next != null && next != t.button) { t.button = next; performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); }
+                }
+                t.lastX = t.x; t.lastY = t.y;
+            }
+            break;
+        case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: {
+            Touch t = touch(event.getPointerId(index));
+            if (t != null) {
+                if (t.kind == KIND_STICK) moveX = moveY = 0;
+                t.id = -1; t.button = null;
+            }
+            break;
+        }
+        case MotionEvent.ACTION_CANCEL:
+            releaseAll();
+            break;
+        default: break;
+        }
+        send();
+        invalidate();
+        return true;
+    }
+
+    /** A finger over a menu. Presses come a few frames after the cursor's last move so the menu has seen
+     *  where it is (Scaleform hit-tests on its own tick). */
+    private boolean menuTouch(MotionEvent event) {
+        int action = event.getActionMasked(), index = event.getActionIndex();
+        if (getWidth() <= 0 || getHeight() <= 0) return false;
+        switch (action) {
+        case MotionEvent.ACTION_DOWN:
+            menuFlush();
+            menuId = event.getPointerId(index); menuKind = MENU_PENDING; menuPressed = false;
+            menuStartX = menuX = event.getX(index); menuStartY = menuY = event.getY(index); menuScroll = 0;
+            menuPointer(menuX, menuY);
+            return true;
+        case MotionEvent.ACTION_MOVE: {
+            int i = event.findPointerIndex(menuId);
+            if (i < 0) return true;
+            float x = event.getX(i), y = event.getY(i), slop = 10 * unit;
+            if (menuKind == MENU_PENDING && Math.hypot(x - menuStartX, y - menuStartY) > slop) {
+                if (Math.abs(y - menuStartY) > Math.abs(x - menuStartX)) { menuKind = MENU_SCROLL; menuY = menuStartY; }
+                else { menuKind = MENU_DRAG; handler.postDelayed(menuDragPress, 50); }
+            }
+            if (menuKind == MENU_SCROLL) {
+                /* About one list row per 28 units of travel; a finger moving up scrolls the list on (wheel down). */
+                menuScroll += y - menuY; menuY = y;
+                float row = 28 * unit;
+                while (Math.abs(menuScroll) >= row) {
+                    int sign = menuScroll > 0 ? 1 : -1;
+                    GameActivity.nativeMouseWheel(120 * sign);
+                    menuScroll -= sign * row;
+                }
+            } else {
+                menuX = x; menuY = y;
+                if (menuKind == MENU_PENDING || menuPressed) menuPointer(x, y);
+            }
+            return true;
+        }
+        case MotionEvent.ACTION_UP: {
+            if (event.getPointerId(index) != menuId) return true;
+            menuId = -1;
+            float x = event.getX(index), y = event.getY(index);
+            if (menuKind == MENU_PENDING) {
+                menuPointer(x, y);
+                handler.postDelayed(menuPress, 50);
+                handler.postDelayed(menuRelease, 100);
+            } else if (menuKind == MENU_DRAG) {
+                menuX = x; menuY = y;
+                if (menuPressed) { menuPointer(x, y); handler.postDelayed(menuRelease, 50); }
+                else handler.postDelayed(menuRelease, 100);   // after the pending press
+            }
+            return true;
+        }
+        case MotionEvent.ACTION_CANCEL: menuCancel(); return true;
+        default: return true;
+        }
+    }
+
+    private void menuPointer(float x, float y) {
+        GameActivity.nativePointer(x / getWidth(), y / getHeight(), false);
+    }
+
+    /** A new finger while the last tap's click is still queued: the click happens now, where it was meant. */
+    private void menuFlush() {
+        if (handler.hasCallbacks(menuPress) || handler.hasCallbacks(menuDragPress)) {
+            handler.removeCallbacks(menuPress); handler.removeCallbacks(menuDragPress);
+            GameActivity.nativeButton(true);
+            menuPressed = true;
+        }
+        if (handler.hasCallbacks(menuRelease) || menuPressed) {
+            handler.removeCallbacks(menuRelease);
+            GameActivity.nativeButton(false);
+        }
+        menuPressed = false;
+    }
+
+    /** Drops pending presses; a button already down (or about to be released) is released at once. */
+    private void menuCancel() {
+        menuId = -1;
+        boolean pressPending = handler.hasCallbacks(menuPress) || handler.hasCallbacks(menuDragPress);
+        boolean releasePending = handler.hasCallbacks(menuRelease);
+        handler.removeCallbacks(menuPress); handler.removeCallbacks(menuDragPress); handler.removeCallbacks(menuRelease);
+        if ((menuPressed || releasePending) && !pressPending) GameActivity.nativeButton(false);
+        menuPressed = false;
+    }
+
+    private void queueFrame() {
+        if (frameQueued) return;
+        frameQueued = true;
+        Choreographer.getInstance().postFrameCallback(frame);
+    }
+
+    private static float lookSensitivity() {
+        try {
+            String value = android.system.Os.getenv("PORT_OPTION_TOUCH_LOOK_SENSITIVITY");
+            int percent = value == null ? 150 : Integer.parseInt(value.trim());
+            return Math.max(25, Math.min(200, percent)) / 100f;
+        } catch (NumberFormatException e) {
+            return 1.5f;
+        }
+    }
+
+    /** The camera stick from the finger's speed: about 7 units a frame turns at full rate (at 100%). */
+    private void stepLook() {
+        boolean looking = false;
+        for (Touch t : touches) looking |= t.id >= 0 && t.kind == KIND_LOOK;
+        float scale = lookSensitivity / (7 * unit);
+        float targetX = clamp(lookDX * scale), targetY = clamp(-lookDY * scale);
+        lookDX = lookDY = 0;
+        float keep = looking ? 0.45f : 0.2f;
+        lookX = lookX * keep + targetX * (1 - keep);
+        lookY = lookY * keep + targetY * (1 - keep);
+        if (Math.abs(lookX) < 0.01f) lookX = 0;
+        if (Math.abs(lookY) < 0.01f) lookY = 0;
+        send();
+        if (looking || lookX != 0 || lookY != 0) queueFrame();
+    }
+
+    private static float clamp(float v) { return v > 1 ? 1 : v < -1 ? -1 : v; }
+
+    private void send() {
+        int mask = 0;
+        for (Touch t : touches) if (t.id >= 0 && t.button != null) mask |= t.button.mask;
+        int lx = Math.round(moveX * 32767), ly = Math.round(moveY * 32767);
+        int rx = Math.round(lookX * 32767), ry = Math.round(lookY * 32767);
+        boolean active = shown && !userHidden;
+        if (active == sentActive && mask == sentButtons && lx == sentLX && ly == sentLY && rx == sentRX && ry == sentRY) return;
+        sentActive = active; sentButtons = mask; sentLX = lx; sentLY = ly; sentRX = rx; sentRY = ry;
+        GameActivity.nativeTouchPad(active, mask & 0xFFFF, (mask & LT) != 0 ? 255 : 0, (mask & RT) != 0 ? 255 : 0, lx, ly, rx, ry);
+    }
+
+    @Override protected void onDraw(Canvas canvas) {
+        if (!shown) return;
+        drawToggle(canvas);
+        if (userHidden) return;
+        int held = 0;
+        for (Touch t : touches) if (t.id >= 0 && t.button != null) held |= t.button.mask;
+        // Move stick: its base where the thumb holds it, or a faint home position.
+        boolean stickHeld = false;
+        for (Touch t : touches) stickHeld |= t.id >= 0 && t.kind == KIND_STICK;
+        float cx = stickHeld ? stickX : stickHomeX, cy = stickHeld ? stickY : stickHomeY;
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(stickHeld ? 0x40FFFFFF : 0x24FFFFFF);
+        canvas.drawCircle(cx, cy, stickRadius, paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paint.setColor(0x60FFFFFF);
+        canvas.drawCircle(cx, cy, stickRadius, paint);
+        paint.setStyle(Paint.Style.FILL); paint.setColor(stickHeld ? 0xA0FFFFFF : 0x50FFFFFF);
+        canvas.drawCircle(cx + moveX * stickRadius, cy - moveY * stickRadius, stickRadius * 0.45f, paint);
+        for (Button b : buttons) drawButton(canvas, b, (held & b.mask) != 0);
+    }
+
+    /** The hide/show button: a pad-styled pill with a double chevron, down to hide the pad, up to bring it back. */
+    private void drawToggle(Canvas canvas) {
+        boolean pressed = toggleId >= 0;
+        rect.set(toggleX - toggleW / 2, toggleY - toggleH / 2, toggleX + toggleW / 2, toggleY + toggleH / 2);
+        float radius = toggleH / 2;
+        paint.setStyle(Paint.Style.FILL); paint.setColor(pressed ? 0x90FFFFFF : 0x38000000);
+        canvas.drawRoundRect(rect, radius, radius, paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paint.setColor(0x80FFFFFF);
+        canvas.drawRoundRect(rect, radius, radius, paint);
+        paint.setColor(pressed ? 0xFFFFFFFF : 0xB0FFFFFF);
+        paint.setStrokeWidth(2 * unit); paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeJoin(Paint.Join.ROUND);
+        float half = 6 * unit, rise = 2.5f * unit, gap = 4 * unit, dir = userHidden ? -1 : 1;   // down: hide
+        for (int k = 0; k < 2; ++k) {
+            float tipY = toggleY + dir * (rise + (k == 0 ? -gap / 2 : gap / 2));   // the pair spans +-(rise + gap/2)
+            float armY = tipY - dir * rise * 2;
+            path.reset();
+            path.moveTo(toggleX - half, armY); path.lineTo(toggleX, tipY); path.lineTo(toggleX + half, armY);
+            canvas.drawPath(path, paint);
+        }
+        paint.setStrokeCap(Paint.Cap.BUTT); paint.setStrokeJoin(Paint.Join.MITER);
+    }
+
+    private void drawButton(Canvas canvas, Button b, boolean pressed) {
+        int fill = pressed ? (b.face ? (b.color & 0x00FFFFFF) | 0xC0000000 : 0x90FFFFFF) : 0x38000000;
+        paint.setStyle(Paint.Style.FILL); paint.setColor(fill);
+        if (b.round) canvas.drawCircle(b.x, b.y, b.w / 2, paint);
+        else { rect.set(b.x - b.w / 2, b.y - b.h / 2, b.x + b.w / 2, b.y + b.h / 2); canvas.drawRoundRect(rect, 8 * unit, 8 * unit, paint); }
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit);
+        paint.setColor(b.face ? (b.color & 0x00FFFFFF) | 0xB0000000 : 0x80FFFFFF);
+        if (b.round) canvas.drawCircle(b.x, b.y, b.w / 2, paint);
+        else canvas.drawRoundRect(rect, 8 * unit, 8 * unit, paint);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(pressed ? 0xFFFFFFFF : b.face ? (b.color & 0x00FFFFFF) | 0xD0000000 : 0xB0FFFFFF);
+        float size = b.label.length() > 2 ? 11 * unit : b.face ? 24 * unit : 15 * unit;
+        paint.setTextSize(size);
+        canvas.drawText(b.label, b.x, b.y + size * 0.36f, paint);
+    }
+}

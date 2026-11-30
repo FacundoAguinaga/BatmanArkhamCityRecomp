@@ -1,0 +1,233 @@
+package com.arkhamrecomp.port;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** The launcher's game options (port.json "resolution", "graphics" and "game_language") applied to Arkham
+ *  City's own settings before each start: BmEngine.ini (what the game reads) and UserEngine.ini (the layer
+ *  the game merges in when it regenerates BmEngine.ini); video in [SystemSettings], the language in
+ *  [Engine.Engine] Language (the Steam build reads it there, not from Steam). "game" leaves the game's
+ *  values, so its own menu stays in charge. When the game has no settings yet, a starting UserEngine.ini is
+ *  written first (seed). Each file keeps its encoding. */
+final class ArkhamConfig {
+    static final String CONFIG = "Documents/WB Games/Batman Arkham City GOTY/BmGame/Config";
+
+    private ArkhamConfig() {}
+
+    /** [SystemSettings] values for the two options; empty when both are "game" or unknown. */
+    static Map<String, String> settings(String resolution, String graphics) {
+        LinkedHashMap<String, String> values = new LinkedHashMap<>();
+        int[] size = resolution(resolution);
+        if (size != null) {
+            values.put("ResX", Integer.toString(size[0]));
+            values.put("ResY", Integer.toString(size[1]));
+            /* Below 100 the upscale samples the whole buffer and the frame nests inside itself. */
+            values.put("ScreenPercentage", "100.000000");
+            values.put("Fullscreen", "True");   /* False crashes at startup */
+        }
+        values.putAll(graphics(graphics));
+        return values;
+    }
+
+    static int[] resolution(String value) {
+        if (value == null) return null;
+        switch (value) {
+            case "540": return new int[]{960, 540};
+            case "720": return new int[]{1280, 720};
+            case "900": return new int[]{1600, 900};
+            case "1080": return new int[]{1920, 1080};
+            default: return null;
+        }
+    }
+
+    static Map<String, String> graphics(String preset) {
+        if (preset == null) return Collections.emptyMap();
+        LinkedHashMap<String, String> v = new LinkedHashMap<>();
+        switch (preset) {
+            case "low":
+                v.put("DetailMode", "0");
+                v.put("DynamicShadows", "False");
+                v.put("LightEnvironmentShadows", "False");
+                v.put("MotionBlur", "False");
+                v.put("DepthOfField", "False");
+                v.put("AmbientOcclusion", "False");
+                v.put("bAllowLightShafts", "False");
+                v.put("LensFlares", "False");
+                v.put("Distortion", "False");
+                v.put("Reflections", "False");
+                v.put("MaxShadowResolution", "256");
+                v.put("MaxAnisotropy", "2");
+                break;
+            case "medium":
+                v.put("DetailMode", "1");
+                v.put("DynamicShadows", "True");
+                v.put("LightEnvironmentShadows", "True");
+                v.put("MotionBlur", "False");
+                v.put("DepthOfField", "True");
+                v.put("AmbientOcclusion", "False");
+                v.put("bAllowLightShafts", "True");
+                v.put("LensFlares", "True");
+                v.put("Distortion", "True");
+                v.put("Reflections", "False");
+                v.put("MaxShadowResolution", "512");
+                v.put("MaxAnisotropy", "4");
+                break;
+            case "high":
+                v.put("DetailMode", "2");
+                v.put("DynamicShadows", "True");
+                v.put("LightEnvironmentShadows", "True");
+                v.put("MotionBlur", "True");
+                v.put("DepthOfField", "True");
+                v.put("AmbientOcclusion", "True");
+                v.put("bAllowLightShafts", "True");
+                v.put("LensFlares", "True");
+                v.put("Distortion", "True");
+                v.put("Reflections", "True");
+                v.put("MaxShadowResolution", "1024");
+                v.put("MaxAnisotropy", "8");
+                break;
+            default:
+                break;
+        }
+        return v;
+    }
+
+    /** The localization folders of BmGame/Localization the launcher offers (port.json "game_language"). */
+    static final String[] LANGUAGES = {"INT", "FRA", "DEU", "ITA", "ESN", "ESM", "POR", "POL", "RUS", "JPN", "KOR"};
+
+    /** Applies the options to both files under userdata; returns how many files changed. */
+    static int apply(File userdata, String resolution, String graphics) throws IOException {
+        return apply(userdata, resolution, graphics, null);
+    }
+
+    static int apply(File userdata, String resolution, String graphics, String language) throws IOException {
+        return apply(userdata, resolution, graphics, language, 0);
+    }
+
+    /** fps: the port's frame cap; above 60 the game's own smoother (MaxSmoothedFrameRate 62) would stop it
+     *  first, so its ceiling goes to the cap + 2 (62 at or below 60, the game's value). 0 leaves it. */
+    static int apply(File userdata, String resolution, String graphics, String language, int fps) throws IOException {
+        Map<String, Map<String, String>> sections = new LinkedHashMap<>();
+        Map<String, String> video = settings(resolution, graphics);
+        if (!video.isEmpty()) sections.put("SystemSettings", video);
+        if (language != null && Arrays.asList(LANGUAGES).contains(language))
+            sections.put("Engine.Engine", Collections.singletonMap("Language", language));
+        if (fps > 0) {
+            Map<String, String> smooth = Collections.singletonMap("MaxSmoothedFrameRate", Integer.toString(Math.max(62, fps + 2)));
+            sections.put("Engine.Engine", merged(sections.get("Engine.Engine"), smooth));
+            sections.put("Engine.GameEngine", smooth);
+        }
+        int changed = seed(new File(userdata, CONFIG)) ? 1 : 0;
+        if (sections.isEmpty()) return changed;
+        for (String name : new String[]{"BmEngine.ini", "UserEngine.ini"})
+            if (apply(new File(userdata, CONFIG + "/" + name), sections)) changed++;
+        return changed;
+    }
+
+    /* What Steam's BmLauncher.exe writes into UserEngine.ini before the game's first start. Without it the game
+       builds its settings from the defaults alone, then runs its one-time PhysX step, writes bPhysXPatched=True
+       and quits (ExitProcess(0) right after its window opens), so the first start ends in nothing. The game
+       merges UserEngine.ini in when it writes BmEngine.ini. Fullscreen=False crashes at startup. */
+    static final String USER_ENGINE = String.join("\r\n",
+        "[Configuration]",
+        "BasedOn=..\\BmGame\\Config\\DefaultEngine.ini",
+        "",
+        "[SystemSettings]",
+        "UseVsync=True",
+        "AllowD3D10=False",
+        "AllowD3D11=False",
+        "EffectsLevel=3",
+        "MultisampleMode=FXAA-HI",
+        "DynamicLights=True",
+        "IniVersion=6.9",
+        "TessellationAdaptivePixelsPerTriangle=0",
+        "Fullscreen=True",
+        "",
+        "[Engine.Engine]",
+        "PhysXLevel=0",
+        "bPhysXPatched=True",
+        "",
+        "[DevOptions.Shaders]",
+        "bAllowMultiThreadedShaderCompile=False",
+        "");
+
+    /** Writes the launcher's UserEngine.ini (UTF-16 with a BOM, like the game's files) when the game has no
+     *  settings yet; an existing set is left as the game keeps it. True when it wrote one. */
+    static boolean seed(File config) throws IOException {
+        File user = new File(config, "UserEngine.ini");
+        if (user.exists() || new File(config, "BmEngine.ini").exists()) return false;
+        if (!config.isDirectory() && !config.mkdirs()) throw new IOException("Cannot create " + config);
+        byte[] body = USER_ENGINE.getBytes(StandardCharsets.UTF_16LE);
+        byte[] bytes = new byte[body.length + 2];
+        bytes[0] = (byte)0xFF; bytes[1] = (byte)0xFE;
+        System.arraycopy(body, 0, bytes, 2, body.length);
+        Files.write(user.toPath(), bytes);
+        return true;
+    }
+
+    static boolean apply(File file, Map<String, Map<String, String>> sections) throws IOException {
+        if (!file.isFile()) return false;
+        byte[] original = Files.readAllBytes(file.toPath());
+        boolean utf16 = original.length >= 2 && (original[0] & 255) == 0xFF && (original[1] & 255) == 0xFE;
+        String text = GameSettings.decode(original);
+        String result = text;
+        for (Map.Entry<String, Map<String, String>> section : sections.entrySet())
+            if (!current(result, section.getKey(), section.getValue()))
+                result = GameSettings.section(result, section.getKey(), section.getValue());
+        if (result.equals(text)) return false;
+        byte[] bytes;
+        if (utf16) {
+            byte[] body = result.getBytes(StandardCharsets.UTF_16LE);
+            bytes = new byte[body.length + 2];
+            bytes[0] = (byte)0xFF; bytes[1] = (byte)0xFE;
+            System.arraycopy(body, 0, bytes, 2, body.length);
+        } else bytes = result.getBytes(StandardCharsets.UTF_8);
+        if (Arrays.equals(bytes, original)) return false;
+        File temporary = new File(file.getParentFile(), file.getName() + ".port.tmp");
+        Files.write(temporary.toPath(), bytes);
+        try {
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException unsupported) {
+            Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        return true;
+    }
+
+    private static Map<String, String> merged(Map<String, String> a, Map<String, String> b) {
+        LinkedHashMap<String, String> out = new LinkedHashMap<>();
+        if (a != null) out.putAll(a);
+        out.putAll(b);
+        return out;
+    }
+
+    /** Whether every section of that name already holds exactly these values (the game reads the
+     *  last occurrence of a key, so all of them must agree). */
+    static boolean current(String text, String name, Map<String, String> values) {
+        boolean active = false;
+        Map<String, Boolean> seen = new LinkedHashMap<>();
+        for (String line : text.split("\\r?\\n")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                active = trimmed.equalsIgnoreCase("[" + name + "]");
+                continue;
+            }
+            int equals = trimmed.indexOf('=');
+            if (!active || equals <= 0) continue;
+            String key = trimmed.substring(0, equals).trim(), value = trimmed.substring(equals + 1).trim();
+            for (Map.Entry<String, String> wanted : values.entrySet())
+                if (wanted.getKey().equalsIgnoreCase(key)) {
+                    if (!wanted.getValue().equalsIgnoreCase(value)) return false;
+                    seen.put(wanted.getKey(), true);
+                }
+        }
+        return seen.size() == values.size();
+    }
+}

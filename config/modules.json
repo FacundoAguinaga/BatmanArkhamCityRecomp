@@ -1,0 +1,111 @@
+{
+ "modules": [
+  {
+   "name": "batman",
+   "file": "BatmanAC.exe",
+   "sha256": "40b5b02bff2f430c5a288f4093246721d8d0fb2e0e8ea5e53eef00aaef531a62",
+   "base": "0x400000",
+   "exe": true,
+   "path": "BatmanAC.exe",
+   "source": "unpacked"
+  },
+  {
+   "name": "msvcr90",
+   "file": "msvcr90.dll",
+   "sha256": "1e984b8d06618ed54733d00a2a3f44fde4c6cb11d9a2e4635c7c0312cde7b91a",
+   "base": "0x78520000",
+   "exe": false,
+   "path": "msvcr90.dll",
+   "source": "vc90/msvcr90.dll"
+  },
+  {
+   "name": "msvcp90",
+   "file": "msvcp90.dll",
+   "sha256": "8ec03abe0a14325804b3d8819f0c3f3400b379105eca7452306f53c93408f238",
+   "base": "0x78480000",
+   "exe": false,
+   "path": "msvcp90.dll",
+   "source": "vc90/msvcp90.dll"
+  },
+  {
+   "name": "nvtt",
+   "file": "nvtt.dll",
+   "sha256": "93a50c62d1bcfcf4480b9798ee5640d20b4626f7caab394531a7d60182f6f1ff",
+   "base": "0x10000000",
+   "exe": false,
+   "path": "Binaries/Win32/nvtt.dll"
+  },
+  {
+   "name": "physxloader",
+   "file": "PhysXLoader.dll",
+   "sha256": "dffd56f7e54fa10f744b62a24c9d17d484e99e4e64181401a5e4ce10d42e4220",
+   "base": "0x11000000",
+   "exe": false,
+   "path": "Binaries/Win32/PhysXLoader.dll"
+  },
+  {
+   "name": "physxcore",
+   "file": "PhysXCore.dll",
+   "sha256": "fd1d9b38c8005de233146ad5f509065820a7603bcaaa0fe48b2ced44160b08ff",
+   "base": "0x11100000",
+   "exe": false,
+   "path": "Binaries/Win32/PhysXCore.dll"
+  },
+  {
+   "name": "physxcooking",
+   "file": "PhysXCooking.dll",
+   "sha256": "d6060c57576630d4beb53d9aed127b646dccf40c53d45d1c8e8074992ddfc922",
+   "base": "0x11500000",
+   "exe": false,
+   "path": "Binaries/Win32/PhysXCooking.dll"
+  },
+  {
+   "name": "physxdevice",
+   "file": "PhysXDevice.dll",
+   "sha256": "9c08044dfb4c8b90440b5dddef1db7d824c5b28c9c6201a23b9d350ecc633a64",
+   "base": "0x11600000",
+   "exe": false,
+   "path": "Binaries/Win32/PhysXDevice.dll"
+  },
+  {
+   "name": "physxextensions",
+   "file": "PhysXExtensions.dll",
+   "sha256": "5af63c768e43c5fae43d4fa969fa92acce86e9eae861b4b0ab165b68c3017b80",
+   "base": "0x11700000",
+   "exe": false,
+   "path": "Binaries/Win32/PhysXExtensions.dll"
+  },
+  {
+   "name": "cudart",
+   "file": "cudart32_30_9.dll",
+   "sha256": "b35f4df507041d38984c796627a93ed378bd7be5631ac9a7046fdeb84ab689d6",
+   "base": "0x11800000",
+   "exe": false,
+   "path": "Binaries/Win32/cudart32_30_9.dll"
+  },
+  {
+   "name": "apexframework",
+   "file": "ApexFramework_x86.dll",
+   "sha256": "68db81ce49114a2194d074ce95e6d770f0ccd38ae76255b9ee964bad8d3ff0ed",
+   "base": "0x11900000",
+   "exe": false,
+   "path": "Binaries/Win32/ApexFramework_x86.dll"
+  },
+  {
+   "name": "apexclothing",
+   "file": "APEX_Clothing_x86.dll",
+   "sha256": "f728001d70e81dd01069e57b8b00b4e4c673da68904a91e6e28ecf0bb4e850a1",
+   "base": "0x11b00000",
+   "exe": false,
+   "path": "Binaries/Win32/APEX_Clothing_x86.dll"
+  },
+  {
+   "name": "apexdestructible",
+   "file": "APEX_Destructible_x86.dll",
+   "sha256": "79fee03fb146920b9f844067938e6776ea094d6f0c2cd4f04b4e64f0150217b4",
+   "base": "0x11d00000",
+   "exe": false,
+   "path": "Binaries/Win32/APEX_Destructible_x86.dll"
+  }
+ ]
+}

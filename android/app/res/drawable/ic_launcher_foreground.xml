@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The game's own icon (BatmanAC.exe, 256 px; tools/build_apk.py adds drawable-nodpi/ic_game.png from the installed game) on the 72 dp visible square of the 108 dp adaptive canvas:
+     square masks show all of it, round masks crop its corners. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_game" android:inset="18dp" />

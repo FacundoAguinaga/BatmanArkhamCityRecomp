@@ -1,0 +1,123 @@
+{
+ "schema_version": 1,
+ "main_module": "Binaries/Win32/BatmanAC.exe",
+ "modules": [
+  {
+   "path": "BatmanAC.exe",
+   "size": 20573512,
+   "sha256": "40b5b02bff2f430c5a288f4093246721d8d0fb2e0e8ea5e53eef00aaef531a62",
+   "machine": "0x14c",
+   "image_base": "0x400000",
+   "entry_point": "0x10ec449",
+   "image_size": 25972736
+  },
+  {
+   "path": "msvcr90.dll",
+   "size": 656272,
+   "sha256": "1e984b8d06618ed54733d00a2a3f44fde4c6cb11d9a2e4635c7c0312cde7b91a",
+   "machine": "0x14c",
+   "image_base": "0x78520000",
+   "entry_point": "0x78542d40",
+   "image_size": 667648
+  },
+  {
+   "path": "msvcp90.dll",
+   "size": 572816,
+   "sha256": "8ec03abe0a14325804b3d8819f0c3f3400b379105eca7452306f53c93408f238",
+   "machine": "0x14c",
+   "image_base": "0x78480000",
+   "entry_point": "0x784b9dc7",
+   "image_size": 581632
+  },
+  {
+   "path": "Binaries/Win32/nvtt.dll",
+   "size": 124184,
+   "sha256": "93a50c62d1bcfcf4480b9798ee5640d20b4626f7caab394531a7d60182f6f1ff",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x10010d29",
+   "image_size": 118784
+  },
+  {
+   "path": "Binaries/Win32/PhysXLoader.dll",
+   "size": 58880,
+   "sha256": "dffd56f7e54fa10f744b62a24c9d17d484e99e4e64181401a5e4ce10d42e4220",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x10001ff6",
+   "image_size": 77824
+  },
+  {
+   "path": "Binaries/Win32/PhysXCore.dll",
+   "size": 3569000,
+   "sha256": "fd1d9b38c8005de233146ad5f509065820a7603bcaaa0fe48b2ced44160b08ff",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x1003c27e",
+   "image_size": 3674112
+  },
+  {
+   "path": "Binaries/Win32/PhysXCooking.dll",
+   "size": 651032,
+   "sha256": "d6060c57576630d4beb53d9aed127b646dccf40c53d45d1c8e8074992ddfc922",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x1006ef68",
+   "image_size": 675840
+  },
+  {
+   "path": "Binaries/Win32/PhysXDevice.dll",
+   "size": 71008,
+   "sha256": "9c08044dfb4c8b90440b5dddef1db7d824c5b28c9c6201a23b9d350ecc633a64",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x100026ff",
+   "image_size": 69632
+  },
+  {
+   "path": "Binaries/Win32/PhysXExtensions.dll",
+   "size": 153368,
+   "sha256": "5af63c768e43c5fae43d4fa969fa92acce86e9eae861b4b0ab165b68c3017b80",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x1000d1bb",
+   "image_size": 167936
+  },
+  {
+   "path": "Binaries/Win32/cudart32_30_9.dll",
+   "size": 290408,
+   "sha256": "b35f4df507041d38984c796627a93ed378bd7be5631ac9a7046fdeb84ab689d6",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x100214ad",
+   "image_size": 303104
+  },
+  {
+   "path": "Binaries/Win32/ApexFramework_x86.dll",
+   "size": 1376256,
+   "sha256": "68db81ce49114a2194d074ce95e6d770f0ccd38ae76255b9ee964bad8d3ff0ed",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x100a3e03",
+   "image_size": 1400832
+  },
+  {
+   "path": "Binaries/Win32/APEX_Clothing_x86.dll",
+   "size": 1109504,
+   "sha256": "f728001d70e81dd01069e57b8b00b4e4c673da68904a91e6e28ecf0bb4e850a1",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x100485b1",
+   "image_size": 1142784
+  },
+  {
+   "path": "Binaries/Win32/APEX_Destructible_x86.dll",
+   "size": 1087488,
+   "sha256": "79fee03fb146920b9f844067938e6776ea094d6f0c2cd4f04b4e64f0150217b4",
+   "machine": "0x14c",
+   "image_base": "0x10000000",
+   "entry_point": "0x10052e39",
+   "image_size": 1126400
+  }
+ ]
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar icon: the monochrome shape, cropped to fill 24 dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="52" android:viewportHeight="52">
+  <group android:translateX="-28" android:translateY="-22">
+    <clip-path android:pathData="M20,64 L30,64 L30,62 L36,62 L36,56 L39,56 L41,42 L43,56 L43,58 L49,58 L49,50 L52,45 L55,50 L55,60 L60,60 L60,54 L62,54 L62,48 L64,48 L64,54 L66,54 L66,61 L72,61 L72,57 L78,57 L78,64 L88,64 L88,20 L20,20 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,48 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 Z" />
+  </group>
+</vector>
