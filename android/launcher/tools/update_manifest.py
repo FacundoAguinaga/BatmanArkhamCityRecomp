@@ -197,6 +197,9 @@ def main():
             digest = (asset.get("digest") or "").removeprefix("sha256:") or None
             key = f"{asset['id']}:{digest or asset['size']}"
             facts = state.get(key)
+            # A cached entry without a signer came from a run whose apksigner failed: read the APK again.
+            if facts is not None and not facts.get("signer") and not args.no_download:
+                facts = None
             if facts is None:
                 tag = release["tag_name"]
                 if tag in local:
