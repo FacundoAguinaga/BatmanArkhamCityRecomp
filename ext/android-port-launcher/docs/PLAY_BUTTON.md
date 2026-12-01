@@ -1,151 +1,86 @@
-# Кнопка запуска: фон, обводка и частицы
+# The Play button
 
-Кнопка должна продолжать палитру игры и отличать запускаемые издания друг от друга.
-Основа эффекта — реализация общей базы, которую использует Grief Syndrome через
-`tools/grief_launcher.py` и `app/port.json`: скруглённый фон, тонкая обводка,
-мягкое свечение, проходящий блик и шесть частиц внутри кнопки.
+The Play button continues the game's palette and tells distributions apart. Its look is data in `port.json`: a
+port needs no animator, texture or patch of its own. The code is `ActionButton` in
+`android/src/port/launcher/Ui.java`.
 
-Цвета задаются данными. Добавлять собственный аниматор, текстуру, библиотеку или
-патч с заменой цветов в сгенерированном Java для каждого порта не требуется.
-Исходник общей реализации — `android/src/port/launcher/Ui.java`, класс `ActionButton`.
-
-## Настройка общей темы
-
-В `android/port.json` игры (для Grief Syndrome — `app/port.json`) задайте:
+## Theme
 
 ```json
 {
   "theme": {
-    "accentDark": "#8C5B88",
-    "primaryFill": "#4A2948",
-    "playGlow": "#E0A9D4",
-    "playParticles": "#FADFF6",
-    "text": "#F4EAF4"
+    "primaryFill": "#1A2533",
+    "accentDark": "#4E6A8A",
+    "playGlow": "#8FB2D9",
+    "playParticles": "#E4EEF8",
+    "text": "#EDF1F5",
+    "playEffect": "pulse"
   }
 }
 ```
 
-Это фрагмент спецификации: остальные разделы `port.json` сохраняются.
-
-| Параметр | Что рисует | Значение без настройки |
+| Field | Draws | Default |
 |---|---|---|
-| `theme.primaryFill` | Основной фон основной кнопки | `#3A2414` |
-| `theme.accentDark` | Постоянную обводку толщиной 2 dp | `#9A4A16` |
-| `theme.playGlow` | Полупрозрачное свечение фона и пульсирующей обводки готовой кнопки | `theme.accent`, затем `#E8742A` |
-| `theme.playParticles` | Частицы и цвет проходящего блика | `theme.text`, затем `#F2F4F7` |
-| `theme.text` | Надпись на готовой кнопке с эффектом | `#F2F4F7` |
-| `theme.playEffect` | Анимация готовой кнопки: `sparkle` — пульсация, блик и частицы; `pulse` — только медленная пульсация обводки и фона (5,2 с), без блика и частиц; `none` — без анимации | `sparkle` |
+| `theme.primaryFill` | The button's fill | `#3A2414` |
+| `theme.accentDark` | The steady 2 dp outline | `#9A4A16` |
+| `theme.playGlow` | The translucent glow of the fill and the pulsing outline of a ready button | `theme.accent`, then `#E8742A` |
+| `theme.playParticles` | The particles and the passing highlight | `theme.text`, then `#F2F4F7` |
+| `theme.text` | The label | `#F2F4F7` |
+| `theme.playEffect` | A ready button's animation: `sparkle` (pulse, highlight and particles), `pulse` (a slow 5.2 s pulse of outline and fill only), `none` | `sparkle` |
 
-Новые цвета `playGlow` и `playParticles` записываются как непрозрачные `#RRGGBB`.
-Альфа для анимации рассчитывается в коде. Сборочная проверка отклоняет неверный
-тип или формат новых параметров; Java дополнительно сохраняет запасные цвета.
+`playGlow` and `playParticles` are opaque `#RRGGBB`; the code computes the alphas. `tools/launcher.py check`
+rejects other formats.
 
-Подбирать фон удобно от тёмного оттенка игрового акцента. Обводку делайте заметно
-светлее фона, свечение — насыщенным, частицы — светлыми, близкими к тому же оттенку.
-Надпись проверяйте вместе со свечением и бликом: для обычного текста ориентир —
-контраст не ниже 4,5:1. Частицы малые и не должны закрывать надпись плотной заливкой.
+Pick the fill from a dark shade of the game's accent, an outline clearly lighter than the fill, a saturated glow
+and light particles of the same hue. Check the label against the glow and the highlight: aim for at least 4.5:1.
 
-## Отдельный стиль каждого издания
+## One style per distribution
 
-Общая база читает `distributions[].theme`. В этом объекте используются четыре
-цвета кнопки: `primaryFill`, `accentDark`, `playGlow`, `playParticles`.
-Каждый отсутствующий параметр наследует общую тему. Надпись сохраняет общий `theme.text`.
-
-Например, фрагмент издания Hammers of Fate в спецификации Heroes V:
+`distributions[].theme` takes `primaryFill`, `accentDark`, `playGlow` and `playParticles`; each missing one comes
+from the common theme, and the label keeps `theme.text`:
 
 ```json
-{
-  "id": "hof",
-  "theme": {
-    "primaryFill": "#163044",
-    "accentDark": "#6AADD0",
-    "playGlow": "#A7E2F4",
-    "playParticles": "#F1FCFF"
-  }
-}
+{ "id": "expansion", "theme": { "primaryFill": "#163044", "accentDark": "#6AADD0", "playGlow": "#A7E2F4", "playParticles": "#F1FCFF" } }
 ```
 
-`Spec.Distribution.theme` передаётся в `Ui.button(..., Ui.PRIMARY, d.theme, ...)`.
-Цвета принадлежат конкретной карточке; изменение выбранного издания не
-перекрашивает остальные карточки и второстепенные кнопки. У «Вернуться в игру»
-сохраняются фон и постоянная обводка издания, но нет анимации готовности.
+Colours belong to their card: choosing another distribution does not repaint the others or the secondary buttons.
+**Return to game** keeps the distribution's fill and outline without the ready animation.
 
-## Как получается эффект
+## The effect
 
-1. Фон рисуется обычным `GradientDrawable`, радиус углов — 14 dp, обводка — 2 dp.
-   В общей базе поверх него сохраняется стандартный отклик `RippleDrawable` на нажатие.
-2. `ActionButton.onDraw()` перед надписью ограничивает рисование скруглённым `Path`.
-   Частицы, блик и свечение не выходят за границы кнопки.
-3. Фаза `p = (uptimeMillis % 3600) / 3600` задаёт цикл 3,6 с.
-   Пульсация `q = (1 − cos(2πp)) / 2` меняет альфу заливки от 12 до 34,
-   а обводки — от 45 до 130 из 255.
-4. Линейный блик шириной 80 dp проходит слева направо. Его края прозрачные,
-   центр имеет альфу 40 из 255 и цвет `playParticles`.
-5. Для каждой из шести частиц возраст `a = (p + i/6) % 1`,
-   координата `y = h × (0,95 − 0,85a)`. Позиции по горизонтали распределены
-   детерминированно; радиус до 1,5 dp и альфа до 190 меняются по `sin(πa)`.
-   У каждой второй частицы есть короткий крестик: ледяная палитра напоминает снег,
-   тёплая — искры. Физика и число частиц одинаковы у всех палитр.
-6. Перерисовка запрашивается через 33 мс только у включённой видимой кнопки,
-   когда окно имеет фокус. Скрытие, потеря фокуса и отключение кнопки прекращают цикл.
-   Смена фокуса или видимости окна инициирует обновление.
+1. The fill is a `GradientDrawable` (14 dp corners, 2 dp outline) under the standard ripple.
+2. `ActionButton.onDraw()` clips to the rounded shape before the label, so nothing leaves the button.
+3. A 3.6 s cycle `p`; the pulse `q = (1 − cos 2πp) / 2` moves the fill's alpha from 12 to 34 and the outline's from
+   45 to 130 (of 255).
+4. With `sparkle`, an 80 dp linear highlight in `playParticles` (alpha 40 at its centre) crosses left to right, and
+   six particles rise through the button (radius up to 1.5 dp, alpha up to 190, following `sin πa` of each one's
+   age); every second one has a small cross, which reads as snow in cold palettes and sparks in warm ones.
+5. A redraw is requested every 33 ms only while the button is enabled, visible and its window focused.
+6. With system animations off, a ready button shows a still frame (phase 0.25) and runs no frames.
 
-Готовая кнопка получает эффект через `ui.attention(play, true)`. Подсказка импорта
-`attention(button, false)` остаётся обычной пульсацией акцентом, без частиц.
-Отключённая кнопка не рисует эффект. Если системные анимации выключены, готовая
-кнопка показывает неподвижную композицию при фазе 0,25 и не запускает цикл кадров.
-На Android до 8 проверяется `ANIMATOR_DURATION_SCALE`, начиная с Android 8 —
-`ValueAnimator.areAnimatorsEnabled()`.
+`ui.attention(play, true)` gives a ready button the effect; `attention(button, false)` is a plain accent pulse
+(the import hint).
 
-## Применённые палитры
+## Palettes in use
 
-Цвета указаны в порядке: основной фон, постоянная обводка, свечение, частицы/блик.
+Fill, outline, glow, particles:
 
-| Проект / издание | Образ | Фон | Обводка | Свечение | Частицы |
+| Port | Look | Fill | Outline | Glow | Particles |
 |---|---|---|---|---|---|
-| Grief Syndrome | Лиловая магия | `#4A2948` | `#8C5B88` | `#E0A9D4` | `#FADFF6` |
-| BioShock | Бирюзовое свечение | `#123D3A` | `#287C70` | `#6FD0B8` | `#C9FFF0` |
-| Crashday | Огонь и искры | `#482015` | `#A84020` | `#F08048` | `#FFE0B0` |
-| Frostpunk | Лёд и снег | `#142D3D` | `#568DA8` | `#9BD9ED` | `#ECFBFF` |
-| The Sims 2 | Зелёное свечение | `#173923` | `#327F29` | `#74D84F` | `#DAFFB8` |
-| Unreal Tournament 3 | Янтарная энергия | `#3A2414` | `#9A4A16` | `#E8742A` | `#FFD6A0` |
-| Heroes V 1.6 | Изумруд и золото | `#18382F` | `#AF954E` | `#E6C677` | `#E2F7CC` |
-| Hammers of Fate 2.1 | Зимний синий и белый снег | `#163044` | `#6AADD0` | `#A7E2F4` | `#F1FCFF` |
-| Tribes of the East 3.1 | Медь и янтарные искры | `#3C2118` | `#B8733E` | `#F2AD58` | `#FFE0A4` |
-| Stronghold HD | Зелень и бронза | `#183126` | `#9E8A50` | `#C3AE72` | `#DCF0BE` |
-| Crusader | Песок и золото | `#3C2B15` | `#AE8245` | `#E7B45C` | `#FFE3AA` |
-| Crusader Extreme | Бордовый огонь | `#3A1518` | `#C95C3F` | `#F08048` | `#FFD09A` |
-| The Void (2009) | Чёрное золото | `#3C2C0A` | `#AA7D14` | `#FFCD32` | `#FFF0B0` |
-| Tension (2008) | Бордово-фиолетовое свечение | `#321529` | `#AC577B` | `#E792B8` | `#FFD4EB` |
+| Batman: Arkham City (`playEffect: pulse`) | Night blue | `#1A2533` | `#4E6A8A` | `#8FB2D9` | `#E4EEF8` |
+| Unreal Tournament 3 | Amber energy | `#3A2414` | `#9A4A16` | `#E8742A` | `#FFD6A0` |
+| Heroes V: Hammers of Fate | Winter blue and snow | `#163044` | `#6AADD0` | `#A7E2F4` | `#F1FCFF` |
+| Heroes V: Tribes of the East | Copper and amber sparks | `#3C2118` | `#B8733E` | `#F2AD58` | `#FFE0A4` |
+| Frostpunk | Ice and snow | `#142D3D` | `#568DA8` | `#9BD9ED` | `#ECFBFF` |
+| BioShock | Teal glow | `#123D3A` | `#287C70` | `#6FD0B8` | `#C9FFF0` |
 
-Grief Syndrome затемнён по сравнению с прежним `primaryFill: #825578`, чтобы
-светлая надпись оставалась контрастной и во время прохода блика.
-
-Stronghold и The Void сохраняют собственные лаунчеры. У них тот же способ
-рисования реализован в `Theme.PlayButton` и `Launcher.PlayButton` соответственно.
-Цвета хранятся в локальных `playColours()`: Stronghold получает идентификатор
-карточки (`classic`, `extreme`, `stronghold`), The Void использует уже определённую
-`GameActivity.Release.library` (`void`, `void_tension`) и обновляет кнопку при выборе папки.
-Не определяйте версию по переведённому названию или порядку папок.
-
-The Closing Shift по согласованной области задачи остаётся с прямым входом в Unity:
-отдельной кнопки запуска в нём нет. Архивные проекты не являются рабочими интеграциями.
-
-## Проверка и подключение
+## Checks
 
 ```powershell
 python tools/launcher.py check --spec GAME/android/port.json
 python tests/test_play_button.py
-python tests/run_tests.py
 ```
 
-Сборщики ищут базу через `PORT_LAUNCHER`, затем `android/launcher`, затем `../launcher`.
-Обновляйте реальную копию, которую использует сборка: UT3 и Crashday содержат свои
-исходники в `android/launcher`. Их локальные изменения сохраняются; перезаписывать
-всю базу ради цвета кнопки не требуется. Сгенерированные `build/.../src` не являются
-местом настройки. Готовые APK получают новые стили после следующей сборки.
-
-Проверки на ПК исполняют код рисования на записывающем Canvas, проверяют палитры,
-наследование, остановку кадров и формат спецификации. Для визуальной приёмки
-на устройстве проверьте каждое издание, длинную локализованную надпись, выключенные
-анимации и возврат из фонового режима; сборка Java сама по себе этого не подтверждает.
+The PC checks run the drawing code on a recording canvas and check palettes, inheritance, stopping and the spec
+format. On a device, look at each distribution, a long translated label, animations off, and return from the
+background; a Java build alone does not show that.
