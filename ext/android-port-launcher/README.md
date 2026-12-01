@@ -36,3 +36,21 @@ Heroes of Might and Magic V (three editions, Android 8+) builds on the base as w
 Status: the base and the Unreal Tournament 3 integration build and run on the test Pixel 10a (Android 17,
 Mali-G715): first start without the game's library in `:launcher`, permissions, folder and ZIP import with the
 system picker and the built-in browser, copy and move, the Vulkan probe, languages, Play and back.
+
+## Origin and license
+
+This is phys-winner's launcher base, shared by their static-recompilation ports (it first shipped with the
+[Unreal Tournament 3 port](https://github.com/phys-winner/pc_decomp_ut3), GPL-3.0-or-later), as adapted for the
+[Batman: Arkham City Android port](https://github.com/Plastiquewind/BatmanArkhamCityRecomp): launcher pages, the
+play button and per-game texts. It is kept here as its own repository so other ports can take it with
+`git subtree`. GPL-3.0-or-later (`LICENSE`).
+
+## Using it in a game repository
+
+```powershell
+git subtree add --prefix ext/android-port-launcher https://github.com/Plastiquewind/android-port-launcher.git main --squash
+git subtree pull --prefix ext/android-port-launcher https://github.com/Plastiquewind/android-port-launcher.git main --squash
+```
+
+The game describes itself in its own `android/port.json` (see `docs/INTEGRATION.md`) and its APK build runs
+`tools/launcher.py` from this folder; `ci/update-manifest.yml` is the template of the game's release workflow.

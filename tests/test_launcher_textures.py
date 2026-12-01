@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 class LauncherTexturesTest(unittest.TestCase):
     def test_pending_failure_retry_and_source_change(self):
-        source = (ROOT / 'android/launcher/android/src/port/launcher/LauncherActivity.java').read_text(encoding='utf-8')
+        source = (ROOT / 'ext/android-port-launcher/android/src/port/launcher/LauncherActivity.java').read_text(encoding='utf-8')
         methods = '\n'.join(touch_checks.TouchControlsTest._method(source, name) for name in (
             'private File textureRoot()', 'private String textureSourceKey()',
             'private void textureScanFinished(', 'private boolean convertedTextures()',
@@ -120,7 +120,7 @@ public class ScanCheck {
 
     def test_group_progress_and_folding(self):
         import runpy
-        checks = runpy.run_path(str(ROOT / 'android/launcher/tests/test_group_ui.py'))
+        checks = runpy.run_path(str(ROOT / 'ext/android-port-launcher/tests/test_group_ui.py'))
         out = ROOT / 'build/launcher-group-ui-test'
         out.mkdir(parents=True, exist_ok=True)
-        checks['check'](ROOT / 'android/launcher', out)
+        checks['check'](ROOT / 'ext/android-port-launcher', out)

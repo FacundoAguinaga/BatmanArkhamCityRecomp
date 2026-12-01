@@ -35,7 +35,6 @@
 !/android/**/*.md
 !/android/**/*.yml
 !/android/**/*.comp
-!/android/launcher/.gitignore
 
 !/config/
 /config/*

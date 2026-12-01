@@ -38,7 +38,7 @@ statically translated from BatmanAC.exe and the DLLs it loads, and the game data
 from the player. The launcher's icon and backdrop are taken from that installation at
 build time (`tools/build_apk.py`, `tools/launcher_art.py`) and are not in the repository.
 
-The launcher in `android/launcher` is phys-winner's launcher base, shared with
+The launcher in `ext/android-port-launcher` is phys-winner's launcher base, shared with
 their other ports and part of this port under its license.
 
 ## Microsoft Visual C++ 2008 runtime

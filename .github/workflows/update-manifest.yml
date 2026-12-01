@@ -1,7 +1,7 @@
 # Rebuilds update.json from the releases that are not pre-releases (each APK is read once; versions.json caches
 # what was read) and attaches both files to the latest release. The launcher reads
 #   https://github.com/Plastiquewind/BatmanArkhamCityRecomp/releases/latest/download/update.json
-# (android/launcher/ci/update-manifest.yml is the template; android/launcher/docs/UPDATES.md explains it.)
+# (ext/android-port-launcher/ci/update-manifest.yml is the template; ext/android-port-launcher/docs/UPDATES.md explains it.)
 name: Update manifest
 
 on:
@@ -42,7 +42,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           script=tools/update_manifest.py
-          [ -f "$script" ] || script=android/launcher/tools/update_manifest.py
+          [ -f "$script" ] || script=ext/android-port-launcher/tools/update_manifest.py
           python3 "$script" --repo "$GITHUB_REPOSITORY" --state-from-releases \
             --build-tools "$ANDROID_HOME/build-tools/36.0.0" --out "$RUNNER_TEMP/update.json" --state "$RUNNER_TEMP/versions.json"
 

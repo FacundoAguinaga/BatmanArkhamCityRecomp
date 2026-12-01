@@ -17,10 +17,9 @@ from build_android import native_dependencies, sha
 import launcher_art
 
 ROOT = Path(__file__).resolve().parents[1]
-# The launcher base: PORT_LAUNCHER, else android/launcher (vendored, or a git submodule), else a checkout
-# beside this project.
+# The launcher base: PORT_LAUNCHER, else ext/android-port-launcher (a git subtree), else a checkout beside this project.
 LAUNCHER = next((path for path in (Path(os.environ["PORT_LAUNCHER"]) if os.environ.get("PORT_LAUNCHER") else None,
-                                   ROOT / "android/launcher", ROOT.parent / "launcher")
+                                   ROOT / "ext/android-port-launcher", ROOT.parent / "android-port-launcher")
                  if path is not None and (path / "tools/launcher.py").is_file()), None)
 
 
@@ -228,7 +227,7 @@ def main():
         # The launcher: its sources in this game's package, the manifest with its markers expanded,
         # assets/launcher (port.json, build.json) and the icons of android/app/res.
         if LAUNCHER is None:
-            parser.error("The launcher base is missing: add it as android/launcher (git submodule) or beside the project")
+            parser.error("The launcher base is missing: add it as ext/android-port-launcher (git subtree) or beside the project")
         sys.path.insert(0, str(LAUNCHER / "tools"))
         import launcher as port_launcher
         import re
