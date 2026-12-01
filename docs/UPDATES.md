@@ -1,130 +1,118 @@
-# Проверка обновлений через GitHub
+# Update checks through GitHub releases
 
-Лаунчер (и игра) узнают о новой версии порта без своего сервера. Единственный источник правды —
-сам APK, приложенный к GitHub-релизу: `update.json` собирается из него автоматически.
+The launcher, and through it the game, learns about a new version of the port without a server of its own. The
+only source of truth is the APK attached to a GitHub release: `update.json` is built from it automatically.
 
-## 1. Решение
+## How it works
 
-- Релизы публикуются **без флага pre-release**. Тогда GitHub считает самый свежий из них «latest»,
-  и постоянная ссылка `https://github.com/<owner>/<repo>/releases/latest/download/update.json`
-  всегда ведёт к манифесту последней версии (302 на `release-assets.githubusercontent.com`,
-  без лимитов API).
-- Сейчас (30.10.2026) все релизы `pc_decomp_homm5`, `pc_decomp_void`, `pc_decomp_strhld` — pre-release,
-  поэтому `releases/latest` отвечает 404. Снимите флаг с последнего релиза (Edit → «Set as the latest
-  release»), и всё заработает.
-- Pre-release'ы генератор пропускает: «тестовые» сборки можно выкладывать с флагом — лаунчеры игроков их
-  не предложат.
+- Releases are published **without the pre-release flag**. GitHub then treats the newest one as "latest", and
+  `https://github.com/<owner>/<repo>/releases/latest/download/update.json` always leads to the manifest of the
+  latest version (a redirect to the release assets, outside the API's rate limits).
+- Pre-releases are skipped: test builds can be published with the flag, and players' launchers will not offer them.
 
 ```
-релиз с APK (как сейчас, вручную или через API)
-        │  release: published / edited / released / deleted …  + раз в 6 ч по расписанию
+release with an APK (by hand or through the API)
+        │  release published / edited / released / deleted, and every 6 hours on a schedule
         ▼
-GitHub Action  (ci/update-manifest.yml → .github/workflows/ игры)
-        │  tools/update_manifest.py: релизы → APK → aapt2 dump badging + apksigner
+GitHub Action (ci/update-manifest.yml, copied to the game's .github/workflows/)
+        │  tools/update_manifest.py: releases → APKs → aapt2 dump badging + apksigner
         ▼
-update.json + versions.json  →  приложены к релизу, который GitHub считает latest
+update.json + versions.json, attached to the release GitHub treats as latest
         │
         ▼
-https://github.com/<owner>/<repo>/releases/latest/download/update.json   ← читает лаунчер
+https://github.com/<owner>/<repo>/releases/latest/download/update.json   ← the launcher reads it
 ```
 
-Почему по расписанию тоже: если APK приложить к релизу уже после публикации, GitHub не присылает
-событие — плановый запуск догонит. Пустых загрузок нет: Action сравнивает новый `update.json` с уже
-приложенным и пропускает загрузку, если байты совпали.
+The schedule catches APKs attached after a release was published, which sends no event. Nothing is uploaded when
+the new `update.json` matches the attached one byte for byte.
 
-## 2. Формат `update.json` (schema 1)
+## `update.json` (schema 1)
 
 ```json
 {
   "schema": 1,
-  "repository": "phys-winner/pc_decomp_void",
-  "package": "org.thevoid.port",
+  "repository": "owner/repo",
+  "package": "com.example.port",
   "latest": {
-    "versionCode": 5,
-    "versionName": "0.3.1-dev",
-    "tag": "v0.3.1-dev",
-    "title": "v0.3.1-dev",
-    "published": "2026-10-29T20:22:36Z",
-    "page": "https://github.com/phys-winner/pc_decomp_void/releases/tag/v0.3.1-dev",
+    "versionCode": 20099,
+    "versionName": "0.2.0",
+    "tag": "v0.2.0",
+    "title": "v0.2.0",
+    "published": "2026-12-01T12:00:00Z",
+    "page": "https://github.com/owner/repo/releases/tag/v0.2.0",
     "apk": {
-      "name": "the-void-0.3.1-dev-2d965db7.apk",
-      "url": "https://github.com/phys-winner/pc_decomp_void/releases/download/v0.3.1-dev/the-void-0.3.1-dev-2d965db7.apk",
-      "size": 175062152,
-      "sha256": "2d965db77d127a6903370973c5333bce34b9f86c2d7a8397c2f1438303fd378c",
-      "signer": "4a5064e655311f55b2c1e55090032f0609d4eb62664225ddeefe47d95dc67579",
-      "minSdk": 26,
+      "name": "port-0.2.0.apk",
+      "url": "https://github.com/owner/repo/releases/download/v0.2.0/port-0.2.0.apk",
+      "size": 56000000,
+      "sha256": "…",
+      "signer": "…",
+      "minSdk": 30,
       "abis": ["arm64-v8a"]
     },
-    "notes": "текст релиза (Markdown, до 4000 символов)"
+    "notes": "the release text (Markdown, up to 4000 characters)"
   },
   "history": [
-    {"versionCode": 5, "versionName": "0.3.1-dev", "tag": "v0.3.1-dev", "published": "…", "page": "…", "notes": "…"}
+    {"versionCode": 20099, "versionName": "0.2.0", "tag": "v0.2.0", "published": "…", "page": "…", "notes": "…"}
   ]
 }
 ```
 
-- `latest` — наибольший versionCode среди релизов без pre-release (`null`, пока таких нет).
-- `signer` — SHA-256 сертификата подписи: лаунчер заранее предупреждает, если релиз подписан другим ключом
-  и поверх установленной версии не встанет.
-- `history` — до 30 версий, у первых 10 есть `notes` («что нового» с вашей версии).
-- Новые поля добавляются только обратно совместимо; несовместимое изменение — `schema: 2`.
+- `latest`: the highest versionCode among releases that are not pre-releases (`null` while there are none).
+- `signer`: the SHA-256 of the signing certificate. The launcher warns in advance when a release is signed with
+  another key and would not install over the installed version.
+- `history`: up to 30 versions; the first 10 carry `notes`, for "what's new since your version".
+- New fields are only added compatibly; an incompatible change becomes `schema: 2`.
 
-Проверено на `phys-winner/pc_decomp_void` (с `--include-prereleases`, т.к. там пока всё pre-release):
-SHA-256 четырёх APK из `pub/` совпали с digest GitHub, versionCode 5/4/3/2, сертификат прочитан из APK;
-без флага `latest` = `null`, как и должно быть.
+## Setting it up in the game's repository (once)
 
-## 3. Подключение к репозиторию игры (один раз)
+1. Copy `ci/update-manifest.yml` to `.github/workflows/update-manifest.yml`. It runs the game's own
+   `tools/update_manifest.py` if there is one, else the launcher's at `ext/android-port-launcher/` (change that
+   path if the game holds the launcher elsewhere).
+2. Settings → Actions → General → Workflow permissions: **Read and write** (uploading assets needs
+   `contents: write`).
+3. Run it once by hand: Actions → Update manifest → Run workflow. It downloads every release's APK once; its cache,
+   `versions.json`, travels with `update.json` afterwards.
+4. In the game's `port.json`: `"app.github": "owner/repo"`. The launcher then shows the GitHub link and checks for
+   updates.
 
-1. База — подмодулем `android/launcher` (см. INTEGRATION.md). Скопируйте `android/launcher/ci/update-manifest.yml`
-   в `.github/workflows/update-manifest.yml`: workflow сам найдёт `tools/update_manifest.py` в подмодуле.
-   (В homm5 `.gitignore` — allowlist: разрешите `.github/`.)
-2. Settings → Actions → General → Workflow permissions: **Read and write** (нужно `contents: write`
-   для загрузки ассетов).
-3. Первый запуск вручную: Actions → Update manifest → Run workflow. Он скачает APK всех релизов один раз
-   (кэш `versions.json` дальше путешествует вместе с `update.json`).
-4. В `port.json` игры: `"app.github": "owner/repo"` — лаунчер покажет ссылку на GitHub и начнёт
-   проверять обновления.
+## versionCode
 
-## 4. versionCode
-
-Обновление ставится поверх только с большим versionCode. Сейчас коды ставятся вручную и разные:
-homm5 = 6 (0.3.1-dev), the_void = 5, stronghold = 27, ut3 = 10. Рекомендация — выводить из тега:
+An update installs over an earlier version only with a higher versionCode. Derive it from the release tag, so a
+later release always installs over an earlier one:
 
 ```
 versionCode = MAJOR*1000000 + MINOR*10000 + PATCH*100 + S
-S: dev = 10+N, alpha = 30+N, beta = 50+N, rc = 70+N, финал = 99      (N = 0..9)
-0.3.1-dev → 30110 · 0.3.1 → 30199 · 0.7.1 → 70199 · 1.0.0 → 1000099
+S: dev = 10+N, alpha = 30+N, beta = 50+N, rc = 70+N, final = 99      (N = 0..9)
+0.2.0-dev → 20010 · 0.2.0-rc1 → 20071 · 0.2.0 → 20099 · 1.0.0 → 1000099
 ```
 
-Все значения больше нынешних. Теги вида `v0.22-dev` (stronghold) не использовать: по формуле 0.22 > 0.3.
+Avoid tags like `v0.22-dev`: by this formula 0.22 sorts above 0.3.
 
-## 5. Клиент (`Updates.java`)
+## The client (`Updates.java`)
 
-- **Когда:** при открытии лаунчера не чаще раза в 6 ч (переключатель «Проверять обновления
-  автоматически»), кнопка «Проверить обновления» — всегда.
-- **Запрос:** GET `…/releases/latest/download/update.json` (таймаут 15 с, ответ ≤ 1 МБ); если не вышло —
-  `api.github.com/repos/<repo>/releases/latest` → ассет `update.json` (лимит API 60 запросов/ч на адрес).
-- **Проверки:** `schema == 1`, `package` = пакет приложения, `versionCode` больше установленного,
-  `minSdk` ≤ версии Android, версия не пропущена игроком.
-- **Подпись:** `signer` ≠ сертификату установленного APK → красное предупреждение вместо тихой ошибки установки.
-- **Состояние:** `files/launcher/update.properties` (атомарная запись под файловой блокировкой) — его
-  читает и процесс игры.
-- **Интерфейс:** карточка «Доступна версия X (установлена Y)», «Скачать · размер» (браузер скачивает APK
-  по прямой ссылке), «Что нового», «Пропустить эту версию»; в «О порте» — ссылки GitHub и «Релизы».
+- **When:** on opening the launcher, at most every 6 hours ("Check for updates automatically"), and always on
+  **Check for updates**.
+- **Request:** GET `…/releases/latest/download/update.json` (15 s timeout, at most 1 MB); failing that,
+  `api.github.com/repos/<repo>/releases/latest` and its `update.json` asset (60 API requests an hour per address).
+- **Checks:** `schema == 1`, `package` is the app's package, `versionCode` above the installed one, `minSdk` not
+  above the device's Android, the version not skipped by the player.
+- **Signature:** a `signer` other than the installed APK's certificate shows a red warning instead of a silent
+  install failure.
+- **State:** `files/launcher/update.properties` (atomic write under a file lock), which the game process reads too.
+- **Interface:** a card "Version X is available (Y installed)", **Download · size** (the browser downloads the APK
+  by its direct link), **What's new**, **Skip this version**; About has the GitHub and Releases links.
 
-Установка прямо из лаунчера (`PackageInstaller`, `REQUEST_INSTALL_PACKAGES`) не реализована: сначала
-стоит проверить на устройстве нынешний путь через браузер.
+Installing from inside the launcher (`PackageInstaller`) is not implemented.
 
-## 6. Передача в игру
+## Passing it to the game
 
-- Перед запуском native-кода `Launch.attach()` кладёт в окружение процесса игры `PORT_UPDATE_VERSION`
-  и `PORT_UPDATE_PAGE` (см. `native/port_env.h`) — хост может показать уведомление средствами игры.
-- Без поддержки в хосте игра получает уведомление и так: `Launch.firstFrame()` показывает плашку
-  «Доступно обновление порта X — подробности в лаунчере» поверх первого кадра, один раз на версию
-  (касание закрывает, через 7 с исчезает сама).
+- `Launch.attach()` puts `PORT_UPDATE_VERSION` and `PORT_UPDATE_PAGE` into the game process's environment
+  (`native/port_env.h`), so a host can announce it in the game's own way.
+- Without that, `Launch.firstFrame()` shows a banner "Port update X is available; details in the launcher" over the
+  first frame, once per version (a tap closes it; it fades after 7 s).
 
-## 7. Безопасность и приватность
+## Security and privacy
 
-- Только HTTPS к github.com; в запросах нет идентификаторов устройства (User-Agent: `<package>/<versionName>`).
-- Игрок скачивает APK по ссылке, которую видит; SHA-256 и сертификат опубликованы в `update.json`.
-- В `update.json` только то, что и так публично в релизе.
+- HTTPS to github.com only; requests carry no device identifiers (User-Agent `<package>/<versionName>`).
+- The player downloads the APK from a link they see; its SHA-256 and certificate are published in `update.json`.
+- `update.json` holds only what the release already makes public.
