@@ -1,7 +1,7 @@
 /* The render thread of the GLES path of Direct3D 9 (d3d9_thread.c): what the
  * D3D9 files share with it. Included after d3d9_internal.h; kept out of the
  * headers because every .h under android/ is part of the cache key of the
- * whole lifted game (tools/build_android.py hashes this file into the objects
+ * whole lifted game (android-port-build's tools/build_android.py hashes this file into the objects
  * that include it instead).
  *
  * Two threads. The game's thread (the one making D3D9 calls) owns the D3D9

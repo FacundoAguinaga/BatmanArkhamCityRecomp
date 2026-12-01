@@ -1,4 +1,4 @@
-"""Sample an existing UT3 PID with the matching NDK Simpleperf; never restart the app."""
+"""Sample an existing game PID with the matching NDK Simpleperf; never restart the app."""
 import argparse
 import datetime
 import hashlib
@@ -11,15 +11,18 @@ import subprocess
 import sys
 import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = "com.arkhamrecomp.port"
-SDK = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
-NDK = Path(os.environ.get("ANDROID_NDK_HOME", SDK / "ndk/27.2.12479018"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
+
+ROOT = port.GAME   # the game repository (tools/port.py)
+PACKAGE = port.manifest_package()
+SDK = port.android_sdk()
+NDK = port.android_ndk()
 
 
 def validate_target(cmdline, status, uid):
     if cmdline.split(b"\0", 1)[0] != PACKAGE.encode():
-        raise ValueError("PID is not the UT3 application process")
+        raise ValueError("PID is not the game's application process")
     ids = next((line.split()[1:] for line in status.splitlines() if line.startswith("Uid:")), [])
     if len(ids) != 4 or any(int(value) != uid for value in ids):
         raise ValueError("PID does not belong to the debuggable application's UID")
@@ -32,11 +35,11 @@ def digest(path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--pid", type=int, required=True, help="Already running UT3 PID supplied by the caller")
+    parser.add_argument("--pid", type=int, required=True, help="Already running game PID supplied by the caller")
     parser.add_argument("--serial", required=True, help="Explicit ADB device serial")
     parser.add_argument("--duration", type=float, default=15)
     parser.add_argument("--event", default="cpu-cycles:u", help="Simpleperf event; cpu-cycles also samples kernel time")
-    parser.add_argument("--receipt", type=Path, default=ROOT / "build/apk/arkhamcity.json", help="Exact installed APK receipt, including archived comparison builds")
+    parser.add_argument("--receipt", type=Path, default=ROOT / "build/apk" / Path(port.APK_NAME).with_suffix(".json"), help="Exact installed APK receipt, including archived comparison builds")
     parser.add_argument("--extra-symbols", type=Path, nargs="*", default=[],
                         help="Unstripped copies of packaged libraries (same build ID), e.g. the native-audio build's libopenal.so")
     args = parser.parse_args()
@@ -65,10 +68,10 @@ def main():
         raise RuntimeError("The exact library named by the APK receipt is unavailable")
     apk_path = device("pm", "path", PACKAGE).strip().splitlines()
     if len(apk_path) != 1 or not apk_path[0].startswith("package:"):
-        raise RuntimeError("Expected one installed base APK for UT3")
+        raise RuntimeError("Expected one installed base APK of the game")
     installed_sha = device("run-as", PACKAGE, "sha256sum", apk_path[0][8:]).split()[0]
     if installed_sha != receipt["sha256"] or digest(library) != receipt["library_sha256"]:
-        raise RuntimeError("Installed APK or local libarkham.so differs from the current receipt; refusing wrong symbols")
+        raise RuntimeError("Installed APK or local " + port.LIBRARY_FILE + " differs from the current receipt; refusing wrong symbols")
 
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     out = ROOT / "build/cpu-profile" / f"{args.pid}-{stamp}"
@@ -76,7 +79,7 @@ def main():
     remote = f"cache/cpu-{args.pid}-{stamp}.data"
     recorder_hash = digest(device_perf)
     recorder = "cache/simpleperf-" + recorder_hash[:16]
-    staging = "/data/local/tmp/arkham-simpleperf-" + recorder_hash[:16]
+    staging = "/data/local/tmp/port-simpleperf-" + recorder_hash[:16]
     subprocess.run(adb + ["push", str(device_perf), staging], check=True, capture_output=True)
     device("run-as", PACKAGE, "cp", staging, recorder)
     device("run-as", PACKAGE, "chmod", "700", recorder)
@@ -107,14 +110,14 @@ def main():
                     with archive.open(member) as source, (symbols / Path(member).name).open("wb") as target:
                         shutil.copyfileobj(source, target)
         packaged_sha = receipt.get("packaged_library_sha256", receipt["library_sha256"])
-        if digest(symbols / "libarkham.so") != packaged_sha:
-            raise RuntimeError("Packaged libarkham.so differs from the installed APK receipt")
+        if digest(symbols / port.LIBRARY_FILE) != packaged_sha:
+            raise RuntimeError("Packaged " + port.LIBRARY_FILE + " differs from the installed APK receipt")
         metadata["packaged_library_sha256"] = packaged_sha
-        shutil.copy2(library, symbols / "libarkham.so")
+        shutil.copy2(library, symbols / port.LIBRARY_FILE)
         for extra in args.extra_symbols:
             shutil.copy2(extra, symbols / extra.name)
-        if digest(symbols / "libarkham.so") != receipt["library_sha256"]:
-            raise RuntimeError("Local libarkham.so changed while taking the symbol snapshot")
+        if digest(symbols / port.LIBRARY_FILE) != receipt["library_sha256"]:
+            raise RuntimeError("Local " + port.LIBRARY_FILE + " changed while taking the symbol snapshot")
         metadata["symbol_snapshots"] = {path.name: digest(path) for path in sorted(symbols.glob("*.so"))}
         result = subprocess.run(record, capture_output=True, text=True, encoding="utf-8", errors="replace")
         (out / "record.log").write_text(result.stdout + result.stderr, encoding="utf-8")

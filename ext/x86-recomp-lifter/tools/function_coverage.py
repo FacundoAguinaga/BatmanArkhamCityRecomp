@@ -302,7 +302,7 @@ def main():
     report.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "inventory":
-        sys.path.insert(0, str(GAME / "tools"))   # the game's build driver
+        sys.path.insert(0, str(GAME / "ext/android-port-build/tools"))   # the shared build driver
         from build_android import generated_sources, host_c_sources, WRAPS
         sources, _ = generated_sources(args.generated.resolve())
         plan = CoveragePlan.create(args.generated, sources, host_c_sources(), WRAPS, args.output)

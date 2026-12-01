@@ -2,7 +2,7 @@
  * records run in the same order inline and on the thread; the ring wraps and
  * fills; big payloads; nested records; answers mid-stream; positions; frame
  * lag; the state mirror follows the device piece by piece.
- * Build: tools/build_host_test.py tests/test_render_thread.c --objects build/<task>/obj --exclude android_main */
+ * Build: android-port-build's tools/build_host_test.py tests/test_render_thread.c --objects build/<task>/obj --exclude android_main */
 #include "../host/d3d9_thread.c"
 #include <assert.h>
 

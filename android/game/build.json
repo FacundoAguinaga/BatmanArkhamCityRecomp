@@ -1,12 +1,23 @@
 {
   "comment": [
-    "Game-specific inputs of tools/build_android.py.",
+    "What the shared build tools (ext/android-port-build, tools/port.py) need to know about Batman: Arkham City.",
+    "library / apk: lib<library>.so in build/android/, <apk> in build/apk/.",
+    "optnone_lines: the VC9 CRT's thousands of bodies decoded from data in .text took clang hours at -O2.",
+    "x87_slot_modules: none yet; the x87-in-locals rewrite needs this game's own proven summaries.",
+    "edition: the tag the lifter's call-protocol summary and x87 plan carry; plans of another edition are refused.",
     "wraps: lifted bodies the game layer (android/game) wraps; direct calls reach __wrap_<name>, which calls __real_<name>.",
     "same_unit_wraps: those of the wraps whose callers may share a translation unit with the lifted body; their calls",
-    "are rewritten to __wrap_<name> before compiling, since --wrap only redirects undefined symbols.",
-    "edition: the tag the lifter's call-protocol summary and x87 plan carry; plans of another edition are refused."
+    "are rewritten to __wrap_<name> before compiling, since --wrap only redirects undefined symbols."
   ],
+  "library": "arkham",
+  "apk": "arkhamcity.apk",
   "edition": "arkham",
+  "optnone_lines": {
+    "msvcr90": 3000,
+    "msvcp90": 3000
+  },
+  "optnone_default": 12000,
+  "x87_slot_modules": [],
   "wraps": {
     "sub_00416230": "render_ring_native.c: AllocationContext constructor, acquire after",
     "sub_00416AC0": "render_ring_native.c: AllocationContext::Commit, release before",

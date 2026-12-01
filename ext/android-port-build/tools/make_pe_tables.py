@@ -1,15 +1,19 @@
-"""Writes android/game/pe_tables.inc for Arkham City: every lifted image (generated/input, prepared at its private
-base by the lift) is linked into the library, since the unpacked BatmanAC.exe and the VC9 CRT are no files of the
+"""Writes android/game/pe_tables.inc of the game: every lifted image (generated/input, prepared at its private
+base by the lift) is linked into the library, since some of them (an unpacked executable, a runtime from WinSxS) are no files of the
 game data. The table gives pe_images.c the size and CRC-32 each linked image must have.
 
-usage: python tools/make_pe_tables.py   (after tools/lift_arkham.py)
+usage: python ext/android-port-build/tools/make_pe_tables.py   (after the lift)
 """
+import sys
 import json
 import re
 import zlib
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
+
+ROOT = port.GAME   # the game repository (tools/port.py)
 GENERATED = ROOT / "generated"
 files = re.findall(r'^\s*\{\s*"[^"]+",\s*"([^"]+)"', (GENERATED / "modules.inc").read_text(), re.M)
 images, asm, refs = [], [], []

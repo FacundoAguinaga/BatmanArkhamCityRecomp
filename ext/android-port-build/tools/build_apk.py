@@ -1,4 +1,9 @@
-"""Build the Batman: Arkham City APK (com.arkhamrecomp.port); the game data stays under /sdcard/ArkhamCity/game."""
+"""Build a port's APK: the native library (tools/build_android.py), the shared native libraries, the launcher, the
+game's Java and resources, signed for release or with a local debug key.
+
+The game repository and its settings come from tools/port.py. A game can add generated resources (an icon made
+from its own installation, a launcher backdrop) in tools/game_build.py: resources(res) is called with the
+resource folder before it is compiled, so the repository holds none of the game's art."""
 import argparse
 import hashlib
 import json
@@ -12,15 +17,12 @@ import sys
 import tempfile
 import zipfile
 
-import local_paths
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
 from build_android import native_dependencies, sha
-import launcher_art
 
-ROOT = Path(__file__).resolve().parents[1]
-# The launcher base: PORT_LAUNCHER, else ext/android-port-launcher (a git subtree), else a checkout beside this project.
-LAUNCHER = next((path for path in (Path(os.environ["PORT_LAUNCHER"]) if os.environ.get("PORT_LAUNCHER") else None,
-                                   ROOT / "ext/android-port-launcher", ROOT.parent / "android-port-launcher")
-                 if path is not None and (path / "tools/launcher.py").is_file()), None)
+ROOT = port.GAME
+LAUNCHER = port.LAUNCHER
 
 
 def run(*args):
@@ -55,12 +57,11 @@ FOLDER_LICENSE_TITLES = {
 }
 
 
-def game_icon(target):
-    """The app icon's picture: the largest image of BatmanAC.exe's first icon group, taken from the installed
-    game (config/inputs.json) at build time, so the repository holds none of the game's art."""
+def icon_from_exe(exe, target):
+    """The largest image of a Windows executable's first icon group (a PNG), e.g. for the app icon taken from the
+    player's installed game at build time (a game's tools/game_build.py calls it)."""
     import pefile
-    inputs = json.loads((ROOT / "config/inputs.json").read_text(encoding="utf-8"))
-    exe = local_paths.game_dir() / inputs["main_module"]
+    exe = Path(exe)
     if not exe.is_file():
         raise SystemExit(f"The game's executable for the app icon is missing: {exe}")
     pe = pefile.PE(str(exe), fast_load=True)
@@ -119,25 +120,33 @@ def release_version(manifest_text, requested):
     return re.search(r'android:versionName="([^"]*)"', manifest_text)[1]
 
 
+def game_hooks():
+    """The game's tools/game_build.py, or None."""
+    path = ROOT / "tools/game_build.py"
+    if not path.is_file():
+        return None
+    import importlib.util
+    sys.path.insert(0, str(path.parent))
+    spec = importlib.util.spec_from_file_location("game_build", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--library", type=Path, help="Use an already built libarkham.so")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/apk/arkhamcity.apk")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--library", type=Path, help="Use an already built lib<library>.so")
+    parser.add_argument("--output", type=Path, default=ROOT / "build/apk" / port.APK_NAME)
     parser.add_argument("--version", help="versionName such as 0.2.0-dev (default: the v* tag on HEAD, else the "
                         "manifest's); versionCode follows from it")
     args = parser.parse_args()
-    sdk = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
-    ndk = Path(os.environ.get("ANDROID_NDK_HOME", sdk / "ndk/27.2.12479018"))
-    strip = ndk / "toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-strip.exe"
-    tools = sdk / "build-tools/36.0.0"
-    android = sdk / "platforms/android-37.0/android.jar"
-    if not android.is_file():   # the newest installed platform
-        android = max((sdk / "platforms").glob("android-*/android.jar"),
-                      key=lambda jar: tuple(int(x) for x in jar.parent.name[8:].replace("-ext", ".").split(".") if x.isdigit()))
-    java = Path(os.environ["JAVA_HOME"]) / "bin"
-    library = args.library or ROOT / "build/android/libarkham.so"
+    strip = port.llvm_bin() / "llvm-strip.exe"
+    tools = port.build_tools()
+    android = port.android_jar()
+    java = port.java_bin()
+    library = args.library or ROOT / "build/android" / port.LIBRARY_FILE
     if not args.library:
-        run(sys.executable, ROOT / "tools/build_android.py", "--shared")
+        run(sys.executable, Path(__file__).resolve().parent / "build_android.py", "--shared")
     library = library.resolve()
     data = library.read_bytes()
     if len(data) < 64 or data[:5] != b"\x7fELF\x02" or struct.unpack_from("<HH", data, 16) != (3, 183):
@@ -149,24 +158,24 @@ def main():
         parser.error("Game library receipt does not match the current native audio/DXVK bundle; rebuild it first")
     out = args.output.resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
-    # Release signing: a keystore (ARKHAM_KEYSTORE / "keystore" in local.json, alias ARKHAM_KEY_ALIAS / "key_alias",
-    # password from ARKHAM_KEYSTORE_PASSWORD, else from the file ARKHAM_KEYSTORE_PASSWORD_FILE /
+    # Release signing: a keystore (PORT_KEYSTORE / "keystore" in local.json, alias PORT_KEY_ALIAS / "key_alias",
+    # password from PORT_KEYSTORE_PASSWORD, else from the file PORT_KEYSTORE_PASSWORD_FILE /
     # "keystore_password_file"), or a signer config (PORT_SIGNING_CONFIG: JSON with a "signer"
     # object naming dir, apksigner, cert, key and expected_cert_sha256); without either, a local debug keystore.
     # An update installs only over an APK signed with the same key, so releases must always use the same one.
-    keystore_path = local_paths.setting("ARKHAM_KEYSTORE", "keystore")
+    keystore_path = port.setting("PORT_KEYSTORE", "keystore")
     config = Path(os.environ["PORT_SIGNING_CONFIG"]) if os.environ.get("PORT_SIGNING_CONFIG") else None
     if keystore_path:
-        password_file = local_paths.setting("ARKHAM_KEYSTORE_PASSWORD_FILE", "keystore_password_file")
-        if os.environ.get("ARKHAM_KEYSTORE_PASSWORD"):
-            password = "env:ARKHAM_KEYSTORE_PASSWORD"
+        password_file = port.setting("PORT_KEYSTORE_PASSWORD_FILE", "keystore_password_file")
+        if os.environ.get("PORT_KEYSTORE_PASSWORD"):
+            password = "env:PORT_KEYSTORE_PASSWORD"
         elif password_file and password_file.is_file():
             password = "file:" + str(password_file)
         else:
-            parser.error("Release signing needs ARKHAM_KEYSTORE_PASSWORD or a keystore_password_file")
+            parser.error("Release signing needs PORT_KEYSTORE_PASSWORD or a keystore_password_file")
         if not keystore_path.is_file():
             parser.error(f"Release keystore missing: {keystore_path}")
-        alias = os.environ.get("ARKHAM_KEY_ALIAS") or local_paths.local().get("key_alias")
+        alias = os.environ.get("PORT_KEY_ALIAS") or port.local().get("key_alias")
         signer = tools / "lib/apksigner.jar"
         sign = ["--ks", keystore_path, "--ks-pass", password] + (["--ks-key-alias", alias] if alias else [])
         certificate_sha = None
@@ -193,11 +202,9 @@ def main():
         signer = tools / "lib/apksigner.jar"
         sign = ["--ks", keystore, "--ks-pass", "pass:android", "--key-pass", "pass:android"]
         certificate_sha = None
-    # Arkham City: UT3's AndroidPort UnrealScript package and its options do not apply.
-    script_receipt = {"sha256": None}
-    with tempfile.TemporaryDirectory(prefix="arkham-apk-", dir=out.parent) as temporary:
+    with tempfile.TemporaryDirectory(prefix="apk-", dir=out.parent) as temporary:
         stage = Path(temporary)
-        packaged_library = stage / "libarkham.so"
+        packaged_library = stage / port.LIBRARY_FILE
         strip_for_apk(library, packaged_library, strip)
         packaged_library_sha = sha(packaged_library)
         packaged_library_size = packaged_library.stat().st_size
@@ -208,10 +215,10 @@ def main():
             directory.mkdir()
         for name, source in (("THIRD_PARTY_NOTICES.md", ROOT / "THIRD_PARTY_NOTICES.md"),
                              ("GPL-3.0.txt", ROOT / "LICENSE"),
-                             ("pcrecomp-license.txt", ROOT / "ext/x86-recomp-lifter/reference/pcrecomp/LICENSE"),
-                             ("mojoshader-license.txt", ROOT / "ext/android-win32-d3d9-host/reference/mojoshader/LICENSE.txt"),
-                             ("x87-attribution.md", ROOT / "ext/android-win32-d3d9-host/reference/homm5/x87-attribution/README.md"),
-                             ("fsr1-license.txt", ROOT / "ext/android-win32-d3d9-host/reference/fsr1/FSR1-MIT.txt")):
+                             ("pcrecomp-license.txt", port.LIFTER / "reference/pcrecomp/LICENSE"),
+                             ("mojoshader-license.txt", port.HOST / "reference/mojoshader/LICENSE.txt"),
+                             ("x87-attribution.md", port.HOST / "reference/homm5/x87-attribution/README.md"),
+                             ("fsr1-license.txt", port.HOST / "reference/fsr1/FSR1-MIT.txt")):
             if source.is_file():
                 shutil.copy2(source, assets / name)
         native_licenses = assets / "native-licenses"
@@ -245,13 +252,15 @@ def main():
         resources = stage / "resources.zip"
         res = stage / "res"
         shutil.copytree(ROOT / "android/app/res", res)
-        game_icon(res / "drawable-nodpi/ic_game.png")
-        launcher_art.backdrop(res / "drawable-nodpi/launcher_backdrop.jpg")
-        launcher_art.splash(res / "drawable-nodpi/game_splash.jpg")
+        hooks = game_hooks()
+        if hooks is not None and hasattr(hooks, "resources"):
+            hooks.resources(res)
         run(tools / "aapt2.exe", "compile", "--dir", res, "-o", resources)
         run(tools / "aapt2.exe", "link", "-I", android, "--manifest", prepared["manifest"],
             "-A", assets, resources, "-o", stage / "base.apk")
-        sources = sorted((ROOT / "android/app/src").rglob("*.java")) + [Path(p) for p in prepared["sources"]]
+        # The game's Java, the shared app classes (android-port-app, when the game holds it) and the launcher.
+        sources = sorted((ROOT / "android/app/src").rglob("*.java")) + sorted((port.APP / "src").rglob("*.java"))
+        sources += [Path(p) for p in prepared["sources"]]
         run(java / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-cp", android, "-d", classes, *sources)
         run(java / "java.exe", "-cp", tools / "lib/d8.jar", "com.android.tools.r8.D8",
             "--lib", android, "--min-api", "30", "--output", dex, *sorted(classes.rglob("*.class")))
@@ -259,7 +268,7 @@ def main():
         shutil.copy2(stage / "base.apk", unsigned)
         with zipfile.ZipFile(unsigned, "a", zipfile.ZIP_DEFLATED) as apk:
             apk.write(dex / "classes.dex", "classes.dex")
-            apk.write(packaged_library, "lib/arm64-v8a/libarkham.so")
+            apk.write(packaged_library, "lib/arm64-v8a/" + port.LIBRARY_FILE)
             for name, source in sorted(runtime.items()):
                 apk.write(source, "lib/arm64-v8a/" + name)
             if probe is not None:
@@ -276,10 +285,10 @@ def main():
                "packaged_library_sha256": packaged_library_sha,
                "library_bytes": len(data), "packaged_library_bytes": packaged_library_size,
                "strip_tool_sha256": sha(strip),
-               "package": "com.arkhamrecomp.port", "native_dependencies": native_pins,
+               "package": port.manifest_package(), "native_dependencies": native_pins,
                "signer_certificate_sha256": certificate_sha or "debug keystore build/android/debug.keystore",
-               "native_settings_package_sha256": script_receipt["sha256"],
-               "renderers": ["gles", "dxvk", "dxvk-turnip"], "audio": "OpenAL Soft / Oboe AAudio",
+               "renderers": [m["id"] for m in port.port_spec().get("renderers", {}).get("modes", [])],
+               "audio": "OpenAL Soft / Oboe AAudio",
                "launcher": {"package": prepared["package"], "commit": port_launcher.git_commit(LAUNCHER),
                             "probe_sha256": probe_sha},
                "gameplay": "NOT YET VERIFIED"}

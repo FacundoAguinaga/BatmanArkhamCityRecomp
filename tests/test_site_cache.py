@@ -1,6 +1,6 @@
 """Per-site indirect-call caches (core.c) on the device, in all three site-cache modes.
 
-Builds tests/test_site_cache.c against a build's objects (tools/build_host_test.py), runs it with the
+Builds tests/test_site_cache.c against a build's objects (ext/android-port-build/tools/build_host_test.py), runs it with the
 site-cache switch absent (extensions), 0 (single entry) and 2 (statistics) and removes everything it
 pushed. usage: python tests/test_site_cache.py --serial DEVICE --objects build/<task>/obj
 """
@@ -25,7 +25,7 @@ def main():
     ndk = Path(os.environ.get('ANDROID_NDK_HOME', sdk / 'ndk/27.2.12479018'))
     out = ROOT / 'build/site-cache-test'
     binary = out / 'test_site_cache'
-    subprocess.run([sys.executable, str(ROOT / 'tools/build_host_test.py'), 'tests/test_site_cache.c',
+    subprocess.run([sys.executable, str(ROOT / 'ext/android-port-build/tools/build_host_test.py'), 'tests/test_site_cache.c',
                     '--objects', str(args.objects), '--output', str(binary), '--exclude', 'android_main'],
                    cwd=ROOT, check=True)
     stripped = binary.with_suffix('.stripped')

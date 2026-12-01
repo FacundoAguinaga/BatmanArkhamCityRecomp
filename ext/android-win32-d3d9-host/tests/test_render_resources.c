@@ -4,7 +4,7 @@
  * buffer ends with what the game wrote; a destroyed buffer outlives the records
  * before its release; texture data is copied at Unlock; occlusion results are
  * the GPU's and arrive before the game asks.
- * Build: tools/build_host_test.py tests/test_render_resources.c --objects build/<task>/obj --exclude android_main */
+ * Build: android-port-build's tools/build_host_test.py tests/test_render_resources.c --objects build/<task>/obj --exclude android_main */
 #include "host.h"
 #include <assert.h>
 #include <unistd.h>

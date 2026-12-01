@@ -1,5 +1,5 @@
 /* Cached production shader binds without a GL context: key changes, collision traversal and invalidation.
- * Build with tools/build_host_test.py, excluding android_main; glUseProgram is observed here. */
+ * Build with android-port-build's tools/build_host_test.py, excluding android_main; glUseProgram is observed here. */
 #include "../host/d3d9_internal.h"
 #include <assert.h>
 #include <unistd.h>

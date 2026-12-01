@@ -1,4 +1,6 @@
-"""Compile the statically lifted game code and Win32 host to an ARM64 executable."""
+"""Compile a game's statically lifted code, its game layer and the Win32 host into an ARM64 library or executable.
+
+The game repository and its settings come from tools/port.py (android/game/build.json)."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import hashlib
@@ -10,25 +12,24 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
 # The lifter's passes (x87 slots and locals, call protocol, function coverage), held as a git subtree.
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ext/x86-recomp-lifter/tools"))
+sys.path.insert(0, str(port.LIFTER / "tools"))
 import x87_slots
 
-# Lifted modules whose functions keep their x87 stack in C locals (ext/x86-recomp-lifter/tools/x87_slots.py): the game's own
-# scalar float code, PhysXCore (its CPU solver carries the PhysX Mod Pack maps), the PhysX cooking and
-# character libraries, and Bink, Vorbis and the resampler. A function with another x87 interface keeps
-# the global window; so do the CRT's math helpers (msvcr80), whose interfaces are x87 values.
-# Arkham City: none yet. The x87-in-locals rewrite needs this game's own proven summaries; it stays off until they
-# are made (the lists keep their shape).
-X87_SLOT_MODULES = ()
+# Lifted modules whose functions keep their x87 stack in C locals (x86-recomp-lifter's x87_slots.py), from
+# build.json "x87_slot_modules": typically the game's own scalar float code and middleware with x87-free
+# interfaces. A function with another x87 interface keeps the global window; so do CRT math helpers, whose
+# interfaces are x87 values. The rewrite needs the game's own proven summaries: leave it empty until then.
+X87_SLOT_MODULES = tuple(port.BUILD.get("x87_slot_modules", ()))
 # These native entries preserve the lifted summary's caller-visible contract (0x17, flags dead).
 NATIVE_CALL_CONTRACT = set()
 # Generated sources over these sizes (bytes) compile at a lower level, largest first.
 # Lifted bodies longer than this many lines are compiled without optimisation (clang's optnone), the rest at
-# -O2: the game's few 15,000-19,000-line bodies (mostly copies decoded from inside other bodies) and the VC9 CRT's
-# thousands of bodies decoded from data in .text took clang hours at -O2. Real CRT functions are short.
-OPTNONE_LINES = {"msvcr90": 3000, "msvcp90": 3000}
-OPTNONE_DEFAULT = 12000
+# -O2 (build.json "optnone_lines" per module, "optnone_default"): giant bodies, mostly copies decoded from inside
+# other bodies or data decoded as code (a CRT's .text), can take clang hours at -O2. Real functions are short.
+OPTNONE_LINES = dict(port.BUILD.get("optnone_lines", {}))
+OPTNONE_DEFAULT = int(port.BUILD.get("optnone_default", 12000))
 FUNCTION_START = re.compile(r'^void sub_[0-9A-F]{8}\(void\) \{$', re.M)
 
 
@@ -49,7 +50,7 @@ def optnone_giants(text, limit):
     marked, stubbed = [], []
     for begin, end in zip(starts, starts[1:] + [len(text)]):
         if text.count("\n", begin, end) > limit:
-            junk = os.environ.get("ARKHAM_NO_JUNK_STUBS") != "1" and JUNK_TRAP.search(text, begin, end)
+            junk = os.environ.get("PORT_NO_JUNK_STUBS") != "1" and JUNK_TRAP.search(text, begin, end)
             (stubbed if junk else marked).append((begin, end))
     edits = sorted([(b, e, "stub") for b, e in stubbed] + [(b, e, "optnone") for b, e in marked], reverse=True)
     for begin, end, kind in edits:
@@ -77,13 +78,14 @@ def split_giants(text):
     return "".join(rest), "".join(giants)
 
 
-ROOT = Path(__file__).resolve().parents[1]
+# Paths below are the game repository's (tools/port.py).
+ROOT = port.GAME
 # The shared native libraries (DXVK and its bridge, Turnip, vkd3d-shader, OpenAL Soft), held as a git subtree.
-NATIVE = ROOT / "ext/android-port-native-libs"
+NATIVE = port.NATIVE
 # The game layer (android/game): its C sources are built with the host's; build.json names the lifted bodies it
 # wraps (direct calls reach __wrap_<name>, which calls __real_<name>) and those whose callers may share a unit.
-HOST_DIRS = [ROOT / "ext/android-win32-d3d9-host/host", ROOT / "android/game"]
-GAME_BUILD = json.loads((ROOT / "android/game/build.json").read_text(encoding="utf-8"))
+HOST_DIRS = [port.HOST / "host", ROOT / "android/game"]
+GAME_BUILD = port.BUILD
 WRAPS = list(GAME_BUILD["wraps"])
 SAME_UNIT_WRAPS = list(GAME_BUILD.get("same_unit_wraps", []))
 
@@ -94,10 +96,10 @@ def host_c_sources():
 
 # The inputs of the three optimisations of the lifted code that are on by default (see apply_protocol_defaults):
 # a ext/x86-recomp-lifter/tools/call_protocol.py summary and a ext/x86-recomp-lifter/tools/x87_locals.py plan (both made on first use, about 15 minutes, from
-# the same PE images and generated sources the build compiles) and the list of the bodies a WAR-Torlan match runs.
+# the same PE images and generated sources the build compiles) and a list of warm bodies (--warm-functions).
 DEFAULT_CALL_PROTOCOL = ROOT / "build/call-protocol-v2/summary.json"
 DEFAULT_X87_LOCALS = ROOT / "build/call-protocol-v2/x87-v3.json"
-SDK = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
+SDK = port.android_sdk()
 MOJO_SOURCES = ["mojoshader.c", "mojoshader_common.c", "mojoshader_assembler.c",
                 "mojoshader_preprocessor.c", "mojoshader_lexer.c",
                 "profiles/mojoshader_profile_common.c", "profiles/mojoshader_profile_glsl.c",
@@ -217,7 +219,7 @@ def native_dependencies(prepare=False):
         path = NATIVE / "reference/dxvk" / name
         pinned[path] = sha(path)
         licenses.append(path)
-    # vkd3d-shader: the device's HLSL compiler (ext/android-win32-d3d9-host/host/hlsl_vkd3d.c), linked into libarkham.so.
+    # vkd3d-shader: the device's HLSL compiler (ext/android-win32-d3d9-host/host/hlsl_vkd3d.c), linked into the game's library.
     vkd3d = json.loads((NATIVE / "build/vkd3d/receipt.json").read_text(encoding="utf-8"))
     pin(NATIVE / "tools/build_vkd3d.py", vkd3d["tool_sha256"])
     pin(NATIVE / "dependencies-vkd3d.json", vkd3d["manifest_sha256"])
@@ -238,9 +240,9 @@ def apply_protocol_defaults(parser, args):
     RECOMP_CALL/RECOMP_ICALL and not by the masked RECOMP_CALL_P forms (recomp_types.h). Those builds still
     take the three options when they are named explicitly.
     """
-    # Arkham City (2026-11-29): the call-protocol summary and the x87 plan are made from this game's images on
-    # first use; the masked protocol used 4-7% less CPU on the title's two busiest threads. A warm-functions list
-    # is not a default until this game has a census of its own (--function-coverage).
+    # The call-protocol summary and the x87 plan are made from the game's images on first use (the masked protocol
+    # has saved 4-7% CPU on a game's two busiest threads). A warm-functions list is not a default until the game has
+    # a census of its own (--function-coverage).
     plain = args.generated.resolve() == (ROOT / "generated").resolve() and not (args.diagnostics or args.function_coverage)
     defaults = [("call_protocol", DEFAULT_CALL_PROTOCOL), ("x87_locals", DEFAULT_X87_LOCALS)]
     if args.warm_functions is not None and args.no_warm_functions:
@@ -266,7 +268,7 @@ def make_protocol_input(path):
     if tool is None:
         return False
     print(f"{path.relative_to(ROOT)} is missing: running ext/x86-recomp-lifter/tools/{tool} (about 15 minutes)", flush=True)
-    subprocess.run([sys.executable, str(ROOT / "ext/x86-recomp-lifter/tools" / tool), "--out", str(path)], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, str(port.LIFTER / "tools" / tool), "--out", str(path)], cwd=ROOT, check=True)
     return path.is_file()
 
 
@@ -306,9 +308,9 @@ def generated_sources(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--generated", type=Path, default=ROOT / "generated")
-    parser.add_argument("--output", type=Path, default=ROOT / "build/android/arkham-arm64")
+    parser.add_argument("--output", type=Path, default=ROOT / f"build/android/{port.LIBRARY}-arm64")
     parser.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
-    parser.add_argument("--shared", action="store_true", help="Build the APK's libarkham.so")
+    parser.add_argument("--shared", action="store_true", help="Build the APK's lib<library>.so")
     parser.add_argument("--diagnostics", action="store_true", help="Record guest function/call rings for crash investigations")
     parser.add_argument("--function-coverage", action="store_true", help="Record exact guest function-entry sets in a diagnostic build")
     parser.add_argument("--rt-check", action="store_true",
@@ -340,7 +342,7 @@ def main():
     if args.jobs < 1:
         parser.error("--jobs must be positive")
     runtime, native_pinned, _ = native_dependencies(prepare=True)
-    ndk = Path(os.environ.get("ANDROID_NDK_HOME", SDK / "ndk/27.2.12479018"))
+    ndk = port.android_ndk()
     clang = ndk / "toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe"
     if not clang.is_file():
         parser.error(f"NDK compiler not found: {clang}")
@@ -350,8 +352,8 @@ def main():
     lifted, pinned = generated_sources(generated)
     pinned.update(native_pinned)
     out = args.output.resolve()
-    if args.shared and out == ROOT / "build/android/arkham-arm64":
-        out = ROOT / "build/android/libarkham.so"
+    if args.shared and out == ROOT / f"build/android/{port.LIBRARY}-arm64":
+        out = ROOT / "build/android" / port.LIBRARY_FILE
     out.parent.mkdir(parents=True, exist_ok=True)
     host_sources = host_c_sources()
     coverage = None
@@ -369,14 +371,14 @@ def main():
     if args.diagnostics:
         common += ["-DRECOMP_TRACE", "-DRECOMP_CALL_DIAG"]
     if coverage:
-        common += ["-DVOID_FUNCTION_COVERAGE", "-I" + str(coverage.output), "-I" + str(ROOT / "ext/x86-recomp-lifter/tools")]
+        common += ["-DVOID_FUNCTION_COVERAGE", "-I" + str(coverage.output), "-I" + str(port.LIFTER / "tools")]
     # The APK define is read by host files only: it stays out of the lifted bodies' flags and cache keys.
     app_flags = ["-DPORT_ANDROID_APP"] if args.shared else []
     headers = sorted((ROOT / "android").rglob("*.h")) + sorted(generated.rglob("*.h"))
-    headers += [generated / "modules.inc", ROOT / "ext/android-win32-d3d9-host/reference/dlmalloc/malloc.c"]
-    headers += sorted((ROOT / "ext/android-win32-d3d9-host/reference/mojoshader").rglob("*.h"))
+    headers += [generated / "modules.inc", port.HOST / "reference/dlmalloc/malloc.c"]
+    headers += sorted((port.HOST / "reference/mojoshader").rglob("*.h"))
     if coverage:
-        headers += [coverage.header, ROOT / "ext/x86-recomp-lifter/tools/function_coverage_runtime.h"]
+        headers += [coverage.header, port.LIFTER / "tools/function_coverage_runtime.h"]
     inputs = hashlib.sha256((str(clang) + compiler).encode())
     for path in headers:
         inputs.update(str(path).encode())
@@ -385,14 +387,14 @@ def main():
     # A lifted body sees only the runtime headers and its own module's functions.h: its cache key leaves out the
     # host's headers and the other modules, so a host fix or another module's lift does not rebuild the game.
     generated_inputs = hashlib.sha256((str(clang) + compiler).encode())
-    for path in sorted((ROOT / "ext/android-win32-d3d9-host/runtime").glob("*.h")):
+    for path in sorted((port.HOST / "runtime").glob("*.h")):
         generated_inputs.update(str(path).encode())
         generated_inputs.update(path.read_bytes())
     generated_digest = generated_inputs.digest()
     tasks = []
     generated_flags = common + ["-w", "-DRECOMP_GENERATED_CODE", "-DRECOMP_GUEST_STATE_SEPARATE",
                                 "-mllvm", "-basic-aa-separate-storage", "-include",
-                                str(ROOT / "ext/android-win32-d3d9-host/runtime/guest_state_prefix.h")]
+                                str(port.HOST / "runtime/guest_state_prefix.h")]
     protocol = None
     protocol_counts = [0, 0]
     if args.call_protocol:
@@ -407,21 +409,21 @@ def main():
         protocol = Protocol(summary, full=protocol_full, warm=warm, masked_native=NATIVE_CALL_CONTRACT)
         validate_native_call_contract(protocol)
         pinned[summary] = sha(summary)
-        pinned[ROOT / "ext/x86-recomp-lifter/tools/protocol_transform.py"] = sha(ROOT / "ext/x86-recomp-lifter/tools/protocol_transform.py")
+        pinned[port.LIFTER / "tools/protocol_transform.py"] = sha(port.LIFTER / "tools/protocol_transform.py")
         generated_flags += ["-DRECOMP_LOCAL_REGS"] + (["-DRECOMP_PROTOCOL_CHECK"] if args.protocol_check else [])
     x87_plan = None
     if args.x87_locals:
         import x87_locals
         x87_plan = x87_locals.Plan(args.x87_locals.resolve())
         pinned[args.x87_locals.resolve()] = sha(args.x87_locals.resolve())
-        pinned[ROOT / "ext/x86-recomp-lifter/tools/x87_locals.py"] = sha(ROOT / "ext/x86-recomp-lifter/tools/x87_locals.py")
+        pinned[port.LIFTER / "tools/x87_locals.py"] = sha(port.LIFTER / "tools/x87_locals.py")
     # The rewritten sources are made from the game's lifted code: generated into the build tree only.
     # x87_slots/manifest.json remembers, per lifted source and x87_slots.py version, what the rewrite
     # gave, so an unchanged source is not analysed again.
     x87_counts = [0, 0]
     x87_dir = out.parent / "x87_slots"
     x87_manifest_path = x87_dir / "manifest.json"
-    x87_tool = sha(ROOT / "ext/x86-recomp-lifter/tools/x87_slots.py")
+    x87_tool = sha(port.LIFTER / "tools/x87_slots.py")
     try:
         x87_manifest = json.loads(x87_manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -540,13 +542,13 @@ def main():
                 host_copies.add(source)
         tasks.append((source, flags))
     if coverage:
-        tasks.append((ROOT / "ext/x86-recomp-lifter/tools/function_coverage_runtime.c", common + ["-std=gnu11", "-Wall"]))
+        tasks.append((port.LIFTER / "tools/function_coverage_runtime.c", common + ["-std=gnu11", "-Wall"]))
     mojo_flags = common + ["-w", "-DMOJOSHADER_FLIP_RENDERTARGET", "-DMOJOSHADER_DEPTH_CLIPPING",
         "-DSUPPORT_PROFILE_HLSL=0", "-DSUPPORT_PROFILE_ARB1=0", "-DSUPPORT_PROFILE_ARB1_NV=0",
         "-DSUPPORT_PROFILE_METAL=0", "-DSUPPORT_PROFILE_SPIRV=0", "-DSUPPORT_PROFILE_GLSPIRV=0",
         "-DSUPPORT_PROFILE_GLSL120=0"]
     for name in MOJO_SOURCES:
-        tasks.append((ROOT / "ext/android-win32-d3d9-host/reference/mojoshader" / name, mojo_flags))
+        tasks.append((port.HOST / "reference/mojoshader" / name, mojo_flags))
 
     def compile_one(task):
         source, flags = task
@@ -566,7 +568,7 @@ def main():
             # Host .inc files are part of the objects that include them (headers are hashed for all).
             text = source.read_bytes()
             for name in sorted(set(re.findall(rb'#include "([A-Za-z0-9_]+\.inc)"', text))):
-                included = next((d / name.decode() for d in HOST_DIRS if (d / name.decode()).is_file()), ROOT / "ext/android-win32-d3d9-host/host" / name.decode())
+                included = next((d / name.decode() for d in HOST_DIRS if (d / name.decode()).is_file()), port.HOST / "host" / name.decode())
                 if included.is_file():
                     extra += included.read_bytes()
                     if name == b"d3d9_thread.inc":
@@ -619,14 +621,14 @@ def main():
     receipt = {"output": str(out), "sha256": sha(out), "compiler": compiler,
                "target": "aarch64-linux-android29", "cflags": common, "generated_cflags": generated_flags,
                "call_protocol": ({"summary": str(args.call_protocol.resolve()), "summary_sha256": sha(args.call_protocol.resolve()),
-                                  "transform_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/protocol_transform.py"),
+                                  "transform_sha256": sha(port.LIFTER / "tools/protocol_transform.py"),
                                   "rewritten_sources": protocol_counts[0], "full_bodies": sorted(protocol.full),
                                   "warm_functions": (str(args.warm_functions.resolve()) if args.warm_functions else None),
                                   "warm_sha256": (sha(args.warm_functions.resolve()) if args.warm_functions else None),
                                   "warm_count": len(protocol.warm),
                                   "check": args.protocol_check} if protocol else None),
                "x87_locals": ({"plan": str(args.x87_locals.resolve()), "plan_sha256": sha(args.x87_locals.resolve()),
-                               "tool_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/x87_locals.py"),
+                               "tool_sha256": sha(port.LIFTER / "tools/x87_locals.py"),
                                "bodies": dict(sorted(x87_plan.stats.items()))} if x87_plan is not None else None),
                "sources": len(tasks), "cached": cached,
                "generated": str(generated), "shared": args.shared,
@@ -635,9 +637,9 @@ def main():
     if coverage:
         receipt["function_coverage"] = {"manifest": str(coverage.manifest_path),
             "identity_sha256": coverage.manifest["identity_sha256"], "entries": len(coverage.manifest["entries"]),
-            "tool_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/function_coverage.py"),
-            "runtime_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/function_coverage_runtime.c"),
-            "header_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/function_coverage_runtime.h")}
+            "tool_sha256": sha(port.LIFTER / "tools/function_coverage.py"),
+            "runtime_sha256": sha(port.LIFTER / "tools/function_coverage_runtime.c"),
+            "header_sha256": sha(port.LIFTER / "tools/function_coverage_runtime.h")}
     out.with_suffix(".json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps(receipt, indent=2))
 

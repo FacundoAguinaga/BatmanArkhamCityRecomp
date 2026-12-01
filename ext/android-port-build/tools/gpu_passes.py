@@ -1,6 +1,12 @@
 """Summarise a Turnip MESA_GPU_TRACES=print file: GPU time per render-pass kind (size, attachments, depth, bytes
 per pixel), per frame. usage: python passes.py trace.txt [seconds to skip at the start]"""
+import sys
 import re, sys, collections
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
+
+ROOT = port.GAME   # the game repository (tools/port.py)
 
 line_re = re.compile(r'^(\d{16})\s+[+-]\d+: (start|end)_(\w+)(?::\s*(.*))?$')
 passes, cur = [], None

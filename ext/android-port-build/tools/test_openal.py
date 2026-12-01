@@ -8,7 +8,10 @@ from pathlib import Path
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
+
+ROOT = port.GAME   # the game repository (tools/port.py)
 OUT = ROOT / "build/openal-test"
 MOJO = ["mojoshader.c", "mojoshader_common.c", "mojoshader_assembler.c",
         "mojoshader_preprocessor.c", "mojoshader_lexer.c", "profiles/mojoshader_profile_common.c",
@@ -26,7 +29,7 @@ def main():
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--serial", default=os.environ.get("PORT_TEST_ANDROID"), required=not os.environ.get("PORT_TEST_ANDROID"))
     args = parser.parse_args()
-    sdk = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
+    sdk = port.android_sdk()
     ndk = sdk / "ndk/27.2.12479018"
     clang = ndk / "toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe"
     if not (ROOT / "ext/android-win32-d3d9-host/host/openal.c").is_file():
@@ -90,7 +93,7 @@ def main():
               "native_runtime": native["runtime"], "device_executed": False}
     if args.run:
         adb = [str(sdk / "platform-tools/adb.exe"), "-s", args.serial]
-        remote = "/data/local/tmp/arkham-audio-bridge"
+        remote = "/data/local/tmp/port-audio-bridge"
         subprocess.run([*adb, "shell", "mkdir", "-p", remote], check=True)
         for path in [binary, *runtime]:
             subprocess.run([*adb, "push", str(path), remote + "/" + path.name], check=True)

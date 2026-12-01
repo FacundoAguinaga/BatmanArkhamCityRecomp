@@ -1,4 +1,5 @@
 """Bounded SurfaceFlinger timestats capture for one already running game process."""
+import sys
 import argparse
 import asyncio
 from datetime import datetime, timezone
@@ -13,7 +14,12 @@ import shutil
 import subprocess
 import time
 
-PACKAGE = "com.arkhamrecomp.port"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
+
+ROOT = port.GAME   # the game repository (tools/port.py)
+
+PACKAGE = port.manifest_package()
 SOURCE = "https://developer.android.com/games/optimize/framerate"
 LATENCY_SOURCE = "https://android.googlesource.com/platform/frameworks/native/+/refs/heads/main/services/surfaceflinger/FrameTracker.cpp"
 INT64_MAX = (1 << 63) - 1
@@ -198,7 +204,7 @@ def dxvk_metrics(text, pid, start, end):
                r"[\d.]+ ms machine wait, [\d.]+ ms process cpu, [\d.]+/[\d.]+ ms native Present cpu/wall, "
                r"\d+ calls, \d+ draws, [\d.]+ query polls; accepted unique vkQueuePresentKHR")
     for line in text.splitlines():
-        found = re.fullmatch(r"\s*(\d+\.\d+)\s+(\d+)\s+\d+\s+I\s+Arkham\s*:\s*(" + message + r")", line)
+        found = re.fullmatch(r"\s*(\d+\.\d+)\s+(\d+)\s+\d+\s+I\s+" + re.escape(port.log_tag()) + r"\s*:\s*(" + message + r")", line)
         if found and int(found[2]) == pid and start <= float(found[1]) <= end:
             metrics.append(line.strip())
     return metrics
@@ -206,7 +212,7 @@ def dxvk_metrics(text, pid, start, end):
 
 class Adb:
     def __init__(self, serial):
-        sdk = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
+        sdk = port.android_sdk()
         self.path = sdk / "platform-tools" / ("adb.exe" if os.name == "nt" else "adb")
         if not self.path.is_file():
             self.path = shutil.which("adb")
@@ -237,7 +243,7 @@ async def verify(adb, pid):
         adb("shell", "run-as", PACKAGE, "cat", f"/proc/{pid}/cmdline"),
         adb("shell", "run-as", PACKAGE, "cat", f"/proc/{pid}/stat"),
         adb("shell", "dumpsys", "window"))
-    found = re.search(r"(?m)^package:com\.arkhamrecomp\.port\s+uid:(\d+)\s*$", package)
+    found = re.search(r"(?m)^package:" + re.escape(PACKAGE) + r"\s+uid:(\d+)\s*$", package)
     uid = int(found[1]) if found else -1
     actual = re.search(r"(?m)^Uid:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)", status)
     if uid < 10000 or not actual or any(int(value) != uid for value in actual.groups()):
@@ -251,9 +257,9 @@ async def verify(adb, pid):
 def installed_paths(paths, maps):
     apks = [line.removeprefix("package:").strip() for line in paths.splitlines() if line.startswith("package:")]
     native = {found[1] for line in maps.splitlines()
-              if (found := re.search(r"\s(/data/app/[^\s]+/libarkham\.so)$", line.strip()))}
+              if (found := re.search(r"\s(/data/app/[^\s]+/" + re.escape(port.LIBRARY_FILE) + r")$", line.strip()))}
     if not apks or len(native) != 1:
-        raise ValueError("Missing APK paths or no unique loaded libarkham.so file")
+        raise ValueError("Missing APK paths or no unique loaded " + port.LIBRARY_FILE + " file")
     return apks, native.pop()
 
 
@@ -327,7 +333,7 @@ async def capture(args):
         if len(layers) != 1 or layers[0]["layer_name"] != layer_name:
             raise ValueError("Selected SurfaceView changed during capture")
         actual_metrics = presents.result()
-        log = await adb("logcat", "-d", "--pid", args.pid, "-v", "epoch", "-T", start_epoch, "UT3:I", "*:S")
+        log = await adb("logcat", "-d", "--pid", args.pid, "-v", "epoch", "-T", start_epoch, port.log_tag() + ":I", "*:S")
         metrics = dxvk_metrics(log, args.pid, float(start_epoch), float(end_epoch))
         (args.out / "target-layer.txt").write_text("\n\n".join(layer.pop("text") for layer in layers) + "\n", encoding="utf-8")
         (args.out / "dxvk-metrics.txt").write_text("\n".join(metrics) + ("\n" if metrics else ""), encoding="utf-8")

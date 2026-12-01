@@ -59,6 +59,6 @@ python -m unittest tests.test_dinput_overflow tests.test_render_thread_cores
 names, wraps and game words in host code.
 
 Most C fixtures in `tests/` link against a game's full build: run them from a game repository (its
-`tools/build_host_test.py`), on a device over adb where they say so. Runners that need the game find it the same
+`android-port-build's tools/build_host_test.py`), on a device over adb where they say so. Runners that need the game find it the same
 way (`PORT_GAME_ROOT`, else two folders up). The `*_windows_oracle.py` scripts run on Windows and record the real
 API's answers the host is checked against.

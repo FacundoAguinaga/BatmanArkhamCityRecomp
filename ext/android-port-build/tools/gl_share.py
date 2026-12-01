@@ -11,8 +11,13 @@ from pathlib import Path
 import subprocess
 import sys
 
-SDK = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
-NDK = Path(os.environ.get("ANDROID_NDK_HOME", SDK / "ndk/27.2.12479018"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
+
+ROOT = port.GAME   # the game repository (tools/port.py)
+
+SDK = port.android_sdk()
+NDK = port.android_ndk()
 VENDOR = ("libGLESv2_adreno", "libgsl", "libEGL_adreno", "libllvm-glnext", "libadreno_utils", "libllvm-qcom",
           "libGLES_mali", "libGLESv2_PVR", "libsrv_um", "libCB")
 
@@ -44,7 +49,7 @@ def main():
         base = dso.rsplit("/", 1)[-1]
         if any(v in base for v in VENDOR):
             return "vendor-gl"
-        if base.startswith("libarkham") and sym in syms:
+        if base == port.LIBRARY_FILE and sym in syms:
             return syms[sym]
         return None
 

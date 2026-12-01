@@ -1,11 +1,12 @@
 """Build one on-device host test of tests/ (a C file that #includes a production source) for ARM64.
 
-The test is linked with every object of the current libarkham.so build except the production sources it
+The test is linked with every object of the current lib<library>.so build except the production sources it
 includes itself (it wins duplicate definitions: its objects come first), so the rest of the host runtime and the lifted game
 are the production ones. Objects come from <--objects> (default: the build/<task>/obj cache).
 
 usage: build_host_test.py tests/test_x.c --objects build/<task>/obj --output build/<task>/tests/test_x
 """
+import sys
 import argparse
 import os
 from pathlib import Path
@@ -13,9 +14,12 @@ import re
 import subprocess
 from build_android import WRAPS
 
-ROOT = Path(__file__).resolve().parents[1]
-SDK = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
-NDK = Path(os.environ.get("ANDROID_NDK_HOME", SDK / "ndk/27.2.12479018"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import port
+
+ROOT = port.GAME   # the game repository (tools/port.py)
+SDK = port.android_sdk()
+NDK = port.android_ndk()
 
 
 def main():

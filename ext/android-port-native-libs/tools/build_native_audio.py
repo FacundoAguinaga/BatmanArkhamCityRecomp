@@ -3,7 +3,7 @@ libc++_shared.so it links against. Sources come from tools/fetch_sources.py (bui
 build/src/oboe, checked against dependencies-sources.json); this tool never downloads.
 
 Outputs build/native-audio/runtime/{libopenal.so,libc++_shared.so}, the licenses the APK carries in
-build/native-audio/licenses, and build/native-audio/build-receipt.json, which tools/build_android.py pins.
+build/native-audio/licenses, and build/native-audio/build-receipt.json, which android-port-build's tools/build_android.py pins.
 """
 from datetime import datetime, timezone
 import hashlib

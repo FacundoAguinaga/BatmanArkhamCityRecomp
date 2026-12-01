@@ -65,7 +65,7 @@ $env:JAVA_HOME = "C:\Path\To\JDK"
    ```powershell
    python tools/make_catalogs.py     # config/<module>.functions.json from analysis/
    python tools/lift_arkham.py       # generated/: C for BatmanAC.exe and its DLLs
-   python tools/build_apk.py         # build/apk/arkhamcity.apk (builds build/android/libarkham.so first)
+   python ext/android-port-build/tools/build_apk.py         # build/apk/arkhamcity.apk (builds build/android/libarkham.so first)
    ```
 
    A full build takes about 15 minutes; after host-only changes, `build_apk.py` takes a minute or two.
@@ -101,10 +101,10 @@ To publish a release:
    use the same keystore; keep it, and its password, outside the repository:
 
    ```powershell
-   $env:ARKHAM_KEYSTORE = "keys\arkham-release.jks"                     # or "keystore" in local.json
-   $env:ARKHAM_KEY_ALIAS = "release"                                   # or "key_alias" in local.json
-   $env:ARKHAM_KEYSTORE_PASSWORD_FILE = "keys\arkham-release.password"  # or "keystore_password_file";
-   python tools/build_apk.py                                           # or ARKHAM_KEYSTORE_PASSWORD
+   $env:PORT_KEYSTORE = "keys\arkham-release.jks"                     # or "keystore" in local.json
+   $env:PORT_KEY_ALIAS = "release"                                   # or "key_alias" in local.json
+   $env:PORT_KEYSTORE_PASSWORD_FILE = "keys\arkham-release.password"  # or "keystore_password_file";
+   python ext/android-port-build/tools/build_apk.py                                           # or PORT_KEYSTORE_PASSWORD
    ```
 
    `keys/` is gitignored; back the keystore and its password up elsewhere too.
@@ -137,7 +137,7 @@ python -m unittest tests.test_touch_controls tests.test_ui_touch_input tests.tes
 python -m unittest tests.test_crash_report tests.test_fps_counter tests.test_pause_hold tests.test_measure_frames
 python -m unittest tests.test_dxvk_query_pools tests.test_dxvk_query_wait tests.test_dxvk_pipeline_cache_prune
 python ext/android-win32-d3d9-host/tools/check_host_generic.py --dir ext/android-port-native-libs/dxvk   # the host and the DXVK bridge name no game
-python tools/test_openal.py --run --serial DEVICE_SERIAL  # actual EAX and AAudio output on a device
+python ext/android-port-build/tools/test_openal.py --run --serial DEVICE_SERIAL  # actual EAX and AAudio output on a device
 ```
 
 Several other tests in `tests/` compile host fixtures with the NDK or Visual Studio's clang, or run them on a

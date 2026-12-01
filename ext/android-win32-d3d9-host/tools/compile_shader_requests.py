@@ -3,7 +3,7 @@
 The device compiles HLSL that no cache holds with vkd3d-shader (ext/android-win32-d3d9-host/host/hlsl_vkd3d.c). A
 request it cannot compile is recorded by ext/android-win32-d3d9-host/host/d3dx9.c: the source, the macros, every file
 the game's include handler served and the cache key. This tool compiles each one on Windows with
-Microsoft's d3dx9_35.dll, the D3DX version UT3 imports, and writes the bytecode (<key>.bin) or the
+Microsoft's D3DX (--dll: the d3dx9_xx.dll version the game imports), and writes the bytecode (<key>.bin) or the
 compiler's error (<key>.err) the way the host's cache reads them; pushed to <data>/shadercache
 they win over the device's results. They are also the reference of tools/test_vkd3d.py.
 

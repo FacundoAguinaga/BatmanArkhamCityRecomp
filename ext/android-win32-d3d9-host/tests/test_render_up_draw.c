@@ -4,7 +4,7 @@
  * them with the record (d3d_gl_draw -> run_draw -> gl_draw) or the render thread measures them (a
  * draw made inside a record: d3d_rt_executing, gl_draw with 0). Run it twice, with
  * VOID_RENDER_THREAD=1 and =0: the same uploads with the render thread and inline.
- * Build: tools/build_host_test.py tests/test_render_up_draw.c --objects build/<task>/obj --exclude android_main */
+ * Build: android-port-build's tools/build_host_test.py tests/test_render_up_draw.c --objects build/<task>/obj --exclude android_main */
 #include "host.h"
 #include <assert.h>
 #include <stdlib.h>

@@ -36,7 +36,7 @@ rights to them. The repository and the APK carry none of the game's assets: the
 builder reads the user's own Steam installation, `libarkham.so` holds native code
 statically translated from BatmanAC.exe and the DLLs it loads, and the game data comes
 from the player. The launcher's icon and backdrop are taken from that installation at
-build time (`tools/build_apk.py`, `tools/launcher_art.py`) and are not in the repository.
+build time (`ext/android-port-build/tools/build_apk.py`, `tools/launcher_art.py`) and are not in the repository.
 
 The launcher in `ext/android-port-launcher` is phys-winner's launcher base, shared with
 their other ports and part of this port under its license.

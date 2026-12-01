@@ -1,4 +1,4 @@
-"""x87 stack slots as C locals in lifted functions (a build step of tools/build_android.py).
+"""x87 stack slots as C locals in lifted functions (a build step of android-port-build's tools/build_android.py).
 
 The lifted code keeps the x87 stack in a global window (fp_push, fp_pop, _st[i], fp_xch: see
 ext/android-win32-d3d9-host/runtime/recomp_types.h, RECOMP_X87_WINDOW): every push and pop moves the window, writes a

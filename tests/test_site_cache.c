@@ -1,6 +1,6 @@
 /* Per-site indirect-call caches (core.c void_resolve_site) against the dispatch table.
  *
- * Linked with a build's objects (tools/build_host_test.py); run with SITE_TEST_DIR naming a folder
+ * Linked with a build's objects (ext/android-port-build/tools/build_host_test.py); run with SITE_TEST_DIR naming a folder
  * whose site-cache file selects the mode (absent = 1, extensions; 0 = single entry; 2 = statistics).
  * Every call emulates RECOMP_SITE_RESOLVE's inline check and must return the target registered for
  * the VA at that moment: monomorphic, alternating, 5- and 6-target cycles, a megamorphic random

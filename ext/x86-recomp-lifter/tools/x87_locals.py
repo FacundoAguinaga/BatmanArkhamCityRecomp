@@ -2,7 +2,7 @@
 
 Ported from the Heroes V port (homm5/tools/x87_locals.py, 0.4-dev) to UT3: the body and CFG
 analysis is tools/call_protocol.py's, the rewrite runs on the masked call protocol's output
-(tools/build_android.py --x87-locals) and replaces the window only where tools/x87_slots.py
+(android-port-build's tools/build_android.py --x87-locals) and replaces the window only where tools/x87_slots.py
 could not (calls with x87 values on the stack, float results, fild qword shadows). From the
 BioShock port: the CRT's x87 imports through the IAT, import-thunk tails, 8192-step result search.
 

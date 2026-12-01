@@ -2,7 +2,7 @@
 
 Builds ext/android-win32-d3d9-host/tests/test_vkd3d_requests.c for Android, pushes it with a folder of recorded
 D3DXCompileShader requests (<data>/shadercache/requests/*.req, "ARKSHADERREQ 2") and the
-bytecode d3dx9_35.dll made from them on Windows (tools/compile_shader_requests.py), runs it in
+bytecode Microsoft's D3DX made from them on Windows (tools/compile_shader_requests.py), runs it in
 parallel shards and sums up: how many compile, how many MojoShader parses, how many constant
 tables match d3dx9's, and how long a compile takes. The requests are made from the game's shader
 sources, so they stay out of the repository like the shaders themselves.
@@ -17,11 +17,12 @@ import statistics
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
+# The game repository whose build this runs against (it holds this repository as ext/android-win32-d3d9-host).
+ROOT = Path(os.environ.get('PORT_GAME_ROOT') or Path(__file__).resolve().parents[3])
 SDK = Path(os.environ.get('ANDROID_SDK_ROOT', Path.home() / 'AppData/Local/Android/Sdk'))
 CLANG = SDK / 'ndk/27.2.12479018/toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe'
 OUT = ROOT / 'ext/android-port-native-libs/build/vkd3d/test/test_vkd3d_requests'
-REMOTE = '/data/local/tmp/arkham-vkd3d'
+REMOTE = '/data/local/tmp/port-vkd3d'
 MOJO = ['mojoshader.c', 'mojoshader_common.c', 'mojoshader_assembler.c', 'mojoshader_preprocessor.c',
         'mojoshader_lexer.c', 'profiles/mojoshader_profile_common.c', 'profiles/mojoshader_profile_glsl.c',
         'profiles/mojoshader_profile_d3d.c', 'profiles/mojoshader_profile_bytecode.c']
