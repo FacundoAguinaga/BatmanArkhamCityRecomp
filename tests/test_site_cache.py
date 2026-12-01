@@ -16,7 +16,7 @@ REMOTE = '/data/local/tmp/arkham-site-cache-test'
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--serial', default=os.environ.get('ARKHAM_TEST_ANDROID'))
+    parser.add_argument('--serial', default=os.environ.get('PORT_TEST_ANDROID'))
     parser.add_argument('--objects', type=Path, required=True)
     args = parser.parse_args()
     if not args.serial:

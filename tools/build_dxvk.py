@@ -77,12 +77,12 @@ def main():
         write(WORK / "src/wsi/wsi_android.cpp", (ROOT / "android/dxvk/wsi_android.cpp").read_bytes())
         replace(WORK / "src/wsi/wsi_platform.h", "  void init();", "#if defined(DXVK_WSI_ANDROID)\n  extern WsiBootstrap AndroidWSI;\n#endif\n\n  void init();")
         replace(WORK / "src/wsi/wsi_platform.cpp", "  static const WsiBootstrap *wsiBootstrap[] = {", "  static const WsiBootstrap *wsiBootstrap[] = {\n#if defined(DXVK_WSI_ANDROID)\n    &AndroidWSI,\n#endif")
-        replace(WORK / "src/d3d9/d3d9.sym", "    Direct3DCreate9;", "    Direct3DCreate9;\n    arkham_dxvk_set_callbacks_v2;\n    arkham_dxvk_set_vulkan_loader;")
+        replace(WORK / "src/d3d9/d3d9.sym", "    Direct3DCreate9;", "    Direct3DCreate9;\n    void_dxvk_set_callbacks_v2;\n    void_dxvk_set_vulkan_loader;")
         replace(WORK / "src/vulkan/vulkan_loader.cpp", "namespace dxvk::vk {",
-                "#if defined(DXVK_WSI_ANDROID)\nextern \"C\" PFN_vkGetInstanceProcAddr arkham_dxvk_native_vulkan_loader();\n#endif\n\nnamespace dxvk::vk {")
+                "#if defined(DXVK_WSI_ANDROID)\nextern \"C\" PFN_vkGetInstanceProcAddr void_dxvk_native_vulkan_loader();\n#endif\n\nnamespace dxvk::vk {")
         replace(WORK / "src/vulkan/vulkan_loader.cpp", "  LibraryLoader::LibraryLoader() {\n",
                 "  LibraryLoader::LibraryLoader() {\n#if defined(DXVK_WSI_ANDROID)\n"
-                "    if (auto loader = arkham_dxvk_native_vulkan_loader()) {\n"
+                "    if (auto loader = void_dxvk_native_vulkan_loader()) {\n"
                 "      m_getInstanceProcAddr = loader;\n      return;\n    }\n#endif\n")
         # textureCompressionBC guarantees the entire BC family, including BC6/7.
         # Android GPUs may support D3D9's BC1-5 individually without that aggregate
@@ -223,7 +223,7 @@ def main():
                     "vk->vkCreateComputePipelines(vk->device(), m_device->usePipelineCache(),", 1)
         replace_all(WORK / "src/dxvk/dxvk_compute.cpp", "vk->vkCreateComputePipelines(vk->device(),\n          VK_NULL_HANDLE,",
                     "vk->vkCreateComputePipelines(vk->device(),\n          m_device->usePipelineCache(),", 1)
-        replace(WORK / "src/util/thread.h", "namespace dxvk {", "#if defined(__ANDROID__)\nextern \"C\" void arkham_dxvk_native_worker_enter();\n#endif\n\nnamespace dxvk {")
+        replace(WORK / "src/util/thread.h", "namespace dxvk {", "#if defined(__ANDROID__)\nextern \"C\" void void_dxvk_native_worker_enter();\n#endif\n\nnamespace dxvk {")
         replace(WORK / "src/util/thread.h", "  class thread : public std::thread {\n  public:\n    using std::thread::thread;", """  class thread : public std::thread {
   public:
 #if defined(__ANDROID__)
@@ -233,15 +233,15 @@ def main():
     template<typename Function>
     explicit thread(Function&& function)
     : std::thread([proc = std::forward<Function>(function)]() mutable {
-        arkham_dxvk_native_worker_enter();
+        void_dxvk_native_worker_enter();
         proc();
       }) { }
 #else
     using std::thread::thread;
 #endif""")
-        replace(WORK / "src/dxvk/dxvk_presenter.cpp", "namespace dxvk {", "#if defined(__ANDROID__)\nextern \"C\" void arkham_dxvk_native_present_notify(const void*, uint64_t, int32_t);\n#endif\nnamespace dxvk {")
-        replace(WORK / "src/dxvk/dxvk_presenter.cpp", "  Presenter::~Presenter() {\n", "  Presenter::~Presenter() {\n#if defined(__ANDROID__)\n    arkham_dxvk_native_present_notify(this, 0, VK_NOT_READY);\n#endif\n")
-        replace(WORK / "src/dxvk/dxvk_presenter.cpp", "    // Try to acquire next image already", "#if defined(__ANDROID__)\n    if (frameId) arkham_dxvk_native_present_notify(this, frameId, status);\n#endif\n\n    // Try to acquire next image already")
+        replace(WORK / "src/dxvk/dxvk_presenter.cpp", "namespace dxvk {", "#if defined(__ANDROID__)\nextern \"C\" void void_dxvk_native_present_notify(const void*, uint64_t, int32_t);\n#endif\nnamespace dxvk {")
+        replace(WORK / "src/dxvk/dxvk_presenter.cpp", "  Presenter::~Presenter() {\n", "  Presenter::~Presenter() {\n#if defined(__ANDROID__)\n    void_dxvk_native_present_notify(this, 0, VK_NOT_READY);\n#endif\n")
+        replace(WORK / "src/dxvk/dxvk_presenter.cpp", "    // Try to acquire next image already", "#if defined(__ANDROID__)\n    if (frameId) void_dxvk_native_present_notify(this, frameId, status);\n#endif\n\n    // Try to acquire next image already")
         replace(WORK / "src/d3d9/d3d9_swapchain.cpp", "    if (status != VK_SUCCESS)\n      RecreateSwapChain();\n  }\n\n  void D3D9SwapChainEx::RecreateSwapChain()", "#if defined(DXVK_WSI_ANDROID)\n    if (status != VK_SUCCESS && status != VK_SUBOPTIMAL_KHR)\n#else\n    if (status != VK_SUCCESS)\n#endif\n      RecreateSwapChain();\n  }\n\n  void D3D9SwapChainEx::RecreateSwapChain()")
         # Compare only final composed bytes; restoring a pristine shared header
         # before patching would unnecessarily invalidate every native DXVK TU.
@@ -288,9 +288,9 @@ cpp_args = ['-fPIC', '{prefix_map}']
         for path in includes:
             command.extend(["-I", path])
         run([*command, "-c", bridge, "-o", OUT / "bridge.o"])
-        run([LLVM / "llvm-ar.exe", "rcs", OUT / "libarkham_dxvk.a", OUT / "bridge.o"])
+        run([LLVM / "llvm-ar.exe", "rcs", OUT / "libport_dxvk.a", OUT / "bridge.o"])
     write(OUT / "libc++_shared.so", (NDK / "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so").read_bytes())
-    outputs = [p for p in [OUT / "libdxvk_d3d9.so", OUT / "libarkham_dxvk.a", OUT / "libc++_shared.so"] if p.exists()]
+    outputs = [p for p in [OUT / "libdxvk_d3d9.so", OUT / "libport_dxvk.a", OUT / "libc++_shared.so"] if p.exists()]
     receipt = {"upstream": "https://github.com/doitsujin/dxvk", "revision": REVISION, "target": "aarch64-linux-android29", "ndk": "27.2.12479018",
                "build_tool_sha256": sha(Path(__file__)), "compiler_sha256": sha(LLVM / "clang++.exe"), "wsi_sha256": sha(ROOT / "android/dxvk/wsi_android.cpp"),
                "worker_entry_callback_abi": 2,

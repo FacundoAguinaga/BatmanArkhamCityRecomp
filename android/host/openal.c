@@ -330,7 +330,7 @@ static uint32_t extension_string(const char *native,int alc)
 static uint32_t guest_proc(const char *name);
 
 /* Private Android lifecycle hooks: no guest calls or context ownership switch. */
-void arkham_openal_pause(int paused)
+void void_openal_pause(int paused)
 {
     pthread_mutex_lock(&bridge_lock);
     int resume=audio_paused&&!paused;
@@ -348,7 +348,7 @@ void arkham_openal_pause(int paused)
     }
     pthread_mutex_unlock(&bridge_lock);
 }
-void arkham_openal_log_stats(void)
+void void_openal_log_stats(void)
 {
     pthread_mutex_lock(&bridge_lock);
     void_log("[openal] stats device_opens=%llu context_creates=%llu generated_buffers=%llu submitted_bytes=%llu nonzero_submissions=%llu play_calls=%llu game_errors=%llu paused=%d",

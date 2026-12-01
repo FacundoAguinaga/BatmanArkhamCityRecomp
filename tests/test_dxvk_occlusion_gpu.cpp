@@ -8,11 +8,11 @@
 #include <thread>
 #include <vector>
 #include "../android/dxvk/turnip.inc"
-#ifndef ARKHAM_ORACLE_CYCLES
-#define ARKHAM_ORACLE_CYCLES 2
+#ifndef VOID_ORACLE_CYCLES
+#define VOID_ORACLE_CYCLES 2
 #endif
-#ifndef ARKHAM_ORACLE_GENERATIONS
-#define ARKHAM_ORACLE_GENERATIONS 2
+#ifndef VOID_ORACLE_GENERATIONS
+#define VOID_ORACLE_GENERATIONS 2
 #endif
 
 static unsigned failures;
@@ -46,8 +46,8 @@ static bool result(IDirect3DQuery9 *query,const char *name,bool visible) {
   DWORD samples=0xa5a55a5a;HRESULT hr=S_FALSE;unsigned polls=0;
   auto start=std::chrono::steady_clock::now();
   while(hr==S_FALSE&&std::chrono::duration<double>(std::chrono::steady_clock::now()-start).count()<10) {
-#if defined(ARKHAM_ORACLE_QUERY_GETDATA)
-    hr=ARKHAM_ORACLE_QUERY_GETDATA(query,&samples,sizeof samples,D3DGETDATA_FLUSH);++polls;
+#if defined(VOID_ORACLE_QUERY_GETDATA)
+    hr=VOID_ORACLE_QUERY_GETDATA(query,&samples,sizeof samples,D3DGETDATA_FLUSH);++polls;
 #else
     hr=query->GetData(&samples,sizeof samples,D3DGETDATA_FLUSH);++polls;
 #endif
@@ -61,9 +61,9 @@ int main() {
   setenv("DXVK_WSI_DRIVER","Android",1);setenv("DXVK_FORCE_WINDOWED","1",1);
   void *library=dlopen("libdxvk_d3d9.so",RTLD_NOW|RTLD_LOCAL);
   if(!library){puts(dlerror());return 2;}
-  if(const char *directory=getenv("ARKHAM_TURNIP_DIR")) {
-    char error[512]{};auto loader=arkham_open_turnip(directory,nullptr,error,sizeof error);
-    auto set_loader=reinterpret_cast<void(*)(PFN_vkGetInstanceProcAddr)>(dlsym(library,"arkham_dxvk_set_vulkan_loader"));
+  if(const char *directory=getenv("VOID_TURNIP_DIR")) {
+    char error[512]{};auto loader=void_open_turnip(directory,nullptr,error,sizeof error);
+    auto set_loader=reinterpret_cast<void(*)(PFN_vkGetInstanceProcAddr)>(dlsym(library,"void_dxvk_set_vulkan_loader"));
     if(!loader||!set_loader){puts(loader?"FAIL custom loader callback missing":error);return 2;}
     set_loader(loader);
   }
@@ -91,9 +91,9 @@ int main() {
   checked(device->SetRenderState(D3DRS_ZWRITEENABLE,FALSE),"ZWriteOff");
   checked(device->SetTextureStageState(0,D3DTSS_COLOROP,D3DTOP_SELECTARG1),"ColorOp");
   checked(device->SetTextureStageState(0,D3DTSS_COLORARG1,D3DTA_DIFFUSE),"ColorArg");
-  for(unsigned cycle=0;cycle<ARKHAM_ORACLE_CYCLES;++cycle) {
-#if defined(ARKHAM_ORACLE_CYCLE_BEGIN)
-    ARKHAM_ORACLE_CYCLE_BEGIN(cycle);
+  for(unsigned cycle=0;cycle<VOID_ORACLE_CYCLES;++cycle) {
+#if defined(VOID_ORACLE_CYCLE_BEGIN)
+    VOID_ORACLE_CYCLE_BEGIN(cycle);
 #endif
     for(unsigned depth_write=0;depth_write<2;++depth_write)for(unsigned color=0;color<2;++color)for(unsigned hidden=0;hidden<2;++hidden) {
     checked(device->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER|D3DCLEAR_STENCIL,0,hidden?0.25f:1.0f,0),"Clear");
@@ -118,9 +118,9 @@ int main() {
   // Reuse every logical query in a second generation, including real zeros.
   std::vector<IDirect3DQuery9*> outstanding(129);
   for(auto &entry:outstanding)if(!checked(device->CreateQuery(D3DQUERYTYPE_OCCLUSION,&entry),"CreateOutstandingQuery"))return 2;
-  for(unsigned generation=0;generation<ARKHAM_ORACLE_GENERATIONS;++generation) {
-#if defined(ARKHAM_ORACLE_BATCH_BEGIN)
-    ARKHAM_ORACLE_BATCH_BEGIN(generation);
+  for(unsigned generation=0;generation<VOID_ORACLE_GENERATIONS;++generation) {
+#if defined(VOID_ORACLE_BATCH_BEGIN)
+    VOID_ORACLE_BATCH_BEGIN(generation);
 #endif
     checked(device->SetRenderState(D3DRS_COLORWRITEENABLE,(generation&1)?0xf:0),"BatchColorWrite");
     checked(device->SetRenderState(D3DRS_ZWRITEENABLE,FALSE),"BatchZWriteOff");

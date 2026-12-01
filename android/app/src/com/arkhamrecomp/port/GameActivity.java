@@ -237,7 +237,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
 
     /** The frame cap: the launcher's "fps_limit" (a number, or "display" for the screen's highest rate),
      *  never above the screen's highest rate; without the launcher 60 (or the nearest screen rate). The host
-     *  limits frames to it with every renderer (ARKHAM_FPS_LIMIT, DXVK_FRAME_RATE). */
+     *  limits frames to it with every renderer (VOID_FPS_LIMIT, DXVK_FRAME_RATE). */
     private int fpsLimit() {
         int[] rates = displayRates();
         int highest = rates.length > 0 ? rates[rates.length - 1] : 60;

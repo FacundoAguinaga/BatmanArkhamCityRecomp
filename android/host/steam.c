@@ -7,7 +7,7 @@ int steam_answer(const char *iface, const char *method, uint32_t args, uint32_t 
                  uint32_t *edx);
 static uint32_t hle_shim_va(const char *iface, recomp_func_t fn) { return void_thunk(fn, iface); }
 int steam_storage_answer(const char *method, uint32_t args, uint32_t *eax, uint32_t *edx);   /* steam_storage.c */
-#define APP_ID 200260u                        /* Batman: Arkham City GOTY */
+#define APP_ID PORT_STEAM_APP_ID
 static const uint64_t STEAM_ID = 76561197960287930ull;
 
 static void st_SteamUser_0(void) {   /* ISteamUser016::GetHSteamUser -> HSteamUser, 0 bytes */

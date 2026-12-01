@@ -11,36 +11,36 @@
 #include <atomic>
 #include <vulkan/vulkan_android.h>
 
-using ArkhamDisplayQuery = int (*)(uint32_t*, uint32_t*, uint32_t*);
-using ArkhamPresentNotify = void (*)(const void*, uint64_t, int32_t);
-using ArkhamWorkerEntry = void (*)();
-static std::atomic<ArkhamDisplayQuery> arkhamDisplayQuery;
-static std::atomic<ArkhamPresentNotify> arkhamPresentNotify;
-static std::atomic<ArkhamWorkerEntry> arkhamWorkerEntry;
-static std::atomic<PFN_vkGetInstanceProcAddr> arkhamVulkanLoader;
-extern "C" __attribute__((visibility("default"))) void arkham_dxvk_set_vulkan_loader(PFN_vkGetInstanceProcAddr loader) {
-  arkhamVulkanLoader.store(loader, std::memory_order_release);
+using VoidDisplayQuery = int (*)(uint32_t*, uint32_t*, uint32_t*);
+using VoidPresentNotify = void (*)(const void*, uint64_t, int32_t);
+using VoidWorkerEntry = void (*)();
+static std::atomic<VoidDisplayQuery> voidDisplayQuery;
+static std::atomic<VoidPresentNotify> voidPresentNotify;
+static std::atomic<VoidWorkerEntry> voidWorkerEntry;
+static std::atomic<PFN_vkGetInstanceProcAddr> voidVulkanLoader;
+extern "C" __attribute__((visibility("default"))) void void_dxvk_set_vulkan_loader(PFN_vkGetInstanceProcAddr loader) {
+  voidVulkanLoader.store(loader, std::memory_order_release);
 }
-extern "C" PFN_vkGetInstanceProcAddr arkham_dxvk_native_vulkan_loader() {
-  return arkhamVulkanLoader.load(std::memory_order_acquire);
+extern "C" PFN_vkGetInstanceProcAddr void_dxvk_native_vulkan_loader() {
+  return voidVulkanLoader.load(std::memory_order_acquire);
 }
-extern "C" __attribute__((visibility("default"))) void arkham_dxvk_set_callbacks_v2(ArkhamDisplayQuery display, ArkhamPresentNotify present, ArkhamWorkerEntry worker) {
-  arkhamDisplayQuery.store(display, std::memory_order_release);
-  arkhamPresentNotify.store(present, std::memory_order_release);
-  arkhamWorkerEntry.store(worker, std::memory_order_release);
+extern "C" __attribute__((visibility("default"))) void void_dxvk_set_callbacks_v2(VoidDisplayQuery display, VoidPresentNotify present, VoidWorkerEntry worker) {
+  voidDisplayQuery.store(display, std::memory_order_release);
+  voidPresentNotify.store(present, std::memory_order_release);
+  voidWorkerEntry.store(worker, std::memory_order_release);
 }
-extern "C" void arkham_dxvk_native_present_notify(const void* presenter, uint64_t frameId, int32_t result) {
-  if (auto notify = arkhamPresentNotify.load(std::memory_order_acquire)) notify(presenter, frameId, result);
+extern "C" void void_dxvk_native_present_notify(const void* presenter, uint64_t frameId, int32_t result) {
+  if (auto notify = voidPresentNotify.load(std::memory_order_acquire)) notify(presenter, frameId, result);
 }
-extern "C" void arkham_dxvk_native_worker_enter() {
-  if (auto enter = arkhamWorkerEntry.load(std::memory_order_acquire)) enter();
+extern "C" void void_dxvk_native_worker_enter() {
+  if (auto enter = voidWorkerEntry.load(std::memory_order_acquire)) enter();
 }
 
 namespace dxvk::wsi {
 static HMONITOR virtualMonitor() { return reinterpret_cast<HMONITOR>(uintptr_t(1)); }
 static bool displayMode(WsiMode* mode) {
   using GetMode = int (*)(uint32_t*, uint32_t*, uint32_t*);
-  auto query = arkhamDisplayQuery.load(std::memory_order_acquire);
+  auto query = voidDisplayQuery.load(std::memory_order_acquire);
   uint32_t width = 0, height = 0, refresh = 0;
   if (!mode || !query || query(&width, &height, &refresh) != 1 || !width || !height || !refresh
       || width > uint32_t(std::numeric_limits<int32_t>::max())

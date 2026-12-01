@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <string.h>
 #define VOID_HOST_H
+#include "../android/game/port_game.h"   /* what host.h would bring: the game's names (PORT_JNI) */
 typedef SRWLOCK pthread_mutex_t;
 #define PTHREAD_MUTEX_INITIALIZER SRWLOCK_INIT
 static void pthread_mutex_lock(pthread_mutex_t *lock) { AcquireSRWLockExclusive(lock); }

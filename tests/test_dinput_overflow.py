@@ -61,10 +61,10 @@ static void *void_com_host(uint32_t value){assert(value==1);return &di_fixture;}
         llvm = Path(os.environ.get('ANDROID_SDK_ROOT', Path.home() / 'AppData/Local/Android/Sdk')) / 'ndk/27.2.12479018/toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe'
         arm = OUT / 'test-dinput-overflow'
         run([str(llvm), '--target=aarch64-linux-android29', '-O2', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
-             '-fno-strict-aliasing', '-fwrapv', '-DRECOMP_X87_WINDOW', '-I' + str(OUT), '-Iandroid/runtime', '-Iandroid/host', '-Igenerated', str(test), '-o', str(arm), '-lm'])
+             '-fno-strict-aliasing', '-fwrapv', '-DRECOMP_X87_WINDOW', '-I' + str(OUT), '-Iandroid/runtime', '-Iandroid/host', '-Iandroid/game', '-Igenerated', str(test), '-o', str(arm), '-lm'])
         for name in ('input.c', 'dinput8.c'):
             run([str(llvm), '--target=aarch64-linux-android29', '-O2', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
-                 '-fno-strict-aliasing', '-fwrapv', '-DRECOMP_X87_WINDOW', '-DPORT_ANDROID_APP', '-Iandroid/runtime', '-Iandroid/host', '-Igenerated',
+                 '-fno-strict-aliasing', '-fwrapv', '-DRECOMP_X87_WINDOW', '-DPORT_ANDROID_APP', '-Iandroid/runtime', '-Iandroid/host', '-Iandroid/game', '-Igenerated',
                  '-c', str(ROOT / 'android/host' / name), '-o', str(OUT / (name + '.o'))])
         java = Path(os.environ['JAVA_HOME'])
         regressions = [ROOT / 'tests' / ('test_touch_' + name + '.c') for name in ('native', 'ui', 'text')]
@@ -79,7 +79,7 @@ static void *void_com_host(uint32_t value){assert(value==1);return &di_fixture;}
             print(run([str(exe)], env).strip())
             run([str(llvm), '--target=aarch64-linux-android29', '-O2', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
                  '-Wno-unused-function', '-fno-strict-aliasing', '-fwrapv', '-DRECOMP_X87_WINDOW',
-                 '-Iandroid/runtime', '-Iandroid/host', '-Igenerated', str(regression), '-o', str(OUT / regression.stem), '-lm'])
+                 '-Iandroid/runtime', '-Iandroid/host', '-Iandroid/game', '-Igenerated', str(regression), '-o', str(OUT / regression.stem), '-lm'])
         (OUT / 'host.log').write_text('\n'.join(logs), encoding='utf-8')
         sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
         paths = [test, Path(__file__), ROOT / 'tests/host_environment.py', ROOT / 'tests/touch_host_win.h', *regressions,

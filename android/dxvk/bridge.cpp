@@ -22,13 +22,13 @@
 #include "turnip.inc"
 
 extern "C" {
-void *arkham_dxvk_guest_memory(uint32_t,uint32_t,int);
-uint32_t arkham_dxvk_guest_alloc(uint32_t);
-void arkham_dxvk_guest_free(uint32_t);
-void arkham_dxvk_host_log(const char *);
-void *arkham_dxvk_unwrap_guest(uint32_t);
-uint32_t arkham_dxvk_wrap_native(unsigned,void *);
-void *arkham_dxvk_native_window();
+void *void_dxvk_guest_memory(uint32_t,uint32_t,int);
+uint32_t void_dxvk_guest_alloc(uint32_t);
+void void_dxvk_guest_free(uint32_t);
+void void_dxvk_host_log(const char *);
+void *void_dxvk_unwrap_guest(uint32_t);
+uint32_t void_dxvk_wrap_native(unsigned,void *);
+void *void_dxvk_native_window();
 void void_android_frame_presented();
 void void_perf_frame_end(uint32_t);
 void void_input_set_screen_size(int,int);
@@ -46,7 +46,7 @@ namespace {
 template<class T>T *memory(uint32_t va,size_t count=1,bool write=false) {
   if(!va)return nullptr;
   if(count>UINT32_MAX/sizeof(T))throw std::runtime_error("guest span overflow");
-  return static_cast<T*>(arkham_dxvk_guest_memory(va,uint32_t(count*sizeof(T)),write));
+  return static_cast<T*>(void_dxvk_guest_memory(va,uint32_t(count*sizeof(T)),write));
 }
 template<class T>T &ref(uint32_t va,bool write=false) {
   if(!va)throw std::runtime_error("NULL required guest pointer");
@@ -57,18 +57,18 @@ template<class T>uint32_t wrap(T *p){
   if(!p)return 0;
   if constexpr(std::is_same_v<T,IDirect3DBaseTexture9>||std::is_same_v<T,IDirect3DResource9>){
     switch(p->GetType()){
-      case D3DRTYPE_TEXTURE:return arkham_dxvk_wrap_native(unsigned(Kind::IDirect3DTexture9),p);
-      case D3DRTYPE_CUBETEXTURE:return arkham_dxvk_wrap_native(unsigned(Kind::IDirect3DCubeTexture9),p);
-      case D3DRTYPE_VOLUMETEXTURE:return arkham_dxvk_wrap_native(unsigned(Kind::IDirect3DVolumeTexture9),p);
-      case D3DRTYPE_SURFACE:return arkham_dxvk_wrap_native(unsigned(Kind::IDirect3DSurface9),p);
-      case D3DRTYPE_VERTEXBUFFER:return arkham_dxvk_wrap_native(unsigned(Kind::IDirect3DVertexBuffer9),p);
-      case D3DRTYPE_INDEXBUFFER:return arkham_dxvk_wrap_native(unsigned(Kind::IDirect3DIndexBuffer9),p);
+      case D3DRTYPE_TEXTURE:return void_dxvk_wrap_native(unsigned(Kind::IDirect3DTexture9),p);
+      case D3DRTYPE_CUBETEXTURE:return void_dxvk_wrap_native(unsigned(Kind::IDirect3DCubeTexture9),p);
+      case D3DRTYPE_VOLUMETEXTURE:return void_dxvk_wrap_native(unsigned(Kind::IDirect3DVolumeTexture9),p);
+      case D3DRTYPE_SURFACE:return void_dxvk_wrap_native(unsigned(Kind::IDirect3DSurface9),p);
+      case D3DRTYPE_VERTEXBUFFER:return void_dxvk_wrap_native(unsigned(Kind::IDirect3DVertexBuffer9),p);
+      case D3DRTYPE_INDEXBUFFER:return void_dxvk_wrap_native(unsigned(Kind::IDirect3DIndexBuffer9),p);
       default:throw std::runtime_error("unknown D3D9 resource type");
     }
   }
-  return arkham_dxvk_wrap_native(unsigned(KindOf<T>::value),p);
+  return void_dxvk_wrap_native(unsigned(KindOf<T>::value),p);
 }
-template<class T>T *object(uint32_t va){return static_cast<T*>(arkham_dxvk_unwrap_guest(va));}
+template<class T>T *object(uint32_t va){return static_cast<T*>(void_dxvk_unwrap_guest(va));}
 struct Context{Kind kind;void *self;unsigned slot;const uint32_t *a;};
 struct WorkerAffinityScope {
   WorkerAffinityScope(){void_native_worker_affinity_begin();}
@@ -110,7 +110,7 @@ std::map<void*,ANativeWindow*> device_windows;
 std::map<void*,std::array<uint32_t,14>> parameters;
 struct WindowLease {
   ANativeWindow *value;
-  WindowLease():value(static_cast<ANativeWindow*>(arkham_dxvk_native_window())){}
+  WindowLease():value(static_cast<ANativeWindow*>(void_dxvk_native_window())){}
   ~WindowLease(){if(value)ANativeWindow_release(value);}
   ANativeWindow *take(){auto *p=value;value=nullptr;return p;}
 };
@@ -217,7 +217,7 @@ uint32_t create_device(Context &c) {
   WindowLease next;if(!next.value)return D3DERR_DEVICELOST;
   D3DPRESENT_PARAMETERS pp=native_parameters(c.a[4],next.value);IDirect3DDevice9 *device=nullptr;
   HRESULT hr=static_cast<IDirect3D9*>(c.self)->CreateDevice(c.a[0],D3DDEVTYPE(c.a[1]),next.value,c.a[3],&pp,&device);
-  if(SUCCEEDED(hr)){save_parameters(device,c.a[4],pp);device_windows[device]=next.take();*out=wrap(device);arkham_dxvk_host_log(("D3D9 device created "+std::to_string(pp.BackBufferWidth)+"x"+std::to_string(pp.BackBufferHeight)+"; Android fullscreen surface, native windowed WSI, original guest parameters retained").c_str());}
+  if(SUCCEEDED(hr)){save_parameters(device,c.a[4],pp);device_windows[device]=next.take();*out=wrap(device);void_dxvk_host_log(("D3D9 device created "+std::to_string(pp.BackBufferWidth)+"x"+std::to_string(pp.BackBufferHeight)+"; Android fullscreen surface, native windowed WSI, original guest parameters retained").c_str());}
   return hr;
 }
 uint32_t reset(Context &c) {
@@ -226,7 +226,7 @@ uint32_t reset(Context &c) {
   D3DPRESENT_PARAMETERS pp=native_parameters(c.a[0],next.value);HRESULT hr=static_cast<IDirect3DDevice9*>(c.self)->Reset(&pp);
   if(SUCCEEDED(hr)){
     save_parameters(c.self,c.a[0],pp);
-    arkham_dxvk_host_log(("D3D9 device reset "+std::to_string(pp.BackBufferWidth)+"x"+std::to_string(pp.BackBufferHeight)).c_str());
+    void_dxvk_host_log(("D3D9 device reset "+std::to_string(pp.BackBufferWidth)+"x"+std::to_string(pp.BackBufferHeight)).c_str());
     auto *old=device_windows[c.self];device_windows[c.self]=next.take();if(old)ANativeWindow_release(old);
   }return hr;
 }
@@ -262,7 +262,7 @@ void presented(const void *presenter,uint64_t id,int32_t result) {
   if(seconds>=5){
     char text[512];double frames=double(present_frames-present_sample_frames);auto current=perf_sample();double scale=1e-6/frames;
     snprintf(text,sizeof text,"frame %llu: %.1f fps; per frame %.2f ms wall, %.2f ms render cpu, %.2f ms machine wait, %.2f ms process cpu, %.2f/%.2f ms native Present cpu/wall, %.0f calls, %.0f draws, %.1f query polls; accepted unique vkQueuePresentKHR",(unsigned long long)present_frames,frames/seconds,seconds*1000/frames,(current.render_cpu-sample_start.render_cpu)*scale,(current.machine_wait-sample_start.machine_wait)*scale,(current.process_cpu-sample_start.process_cpu)*scale,(current.present_cpu-sample_start.present_cpu)*scale,(current.present_wall-sample_start.present_wall)*scale,(current.calls-sample_start.calls)/frames,(current.draws-sample_start.draws)/frames,(current.polls-sample_start.polls)/frames);
-    arkham_dxvk_host_log(text);present_sample=now;present_sample_frames=present_frames;sample_start=current;
+    void_dxvk_host_log(text);present_sample=now;present_sample_frames=present_frames;sample_start=current;
   }
 }
 uint32_t present(Context &c) {
@@ -326,17 +326,17 @@ uint32_t row_bytes(D3DFORMAT f,uint32_t w){switch(f){
 }}
 Mapping map_memory(void *native,uint32_t pitch,uint32_t slice,uint32_t bytes,uint32_t rows,uint32_t slices,uint32_t flags) {
   if(!native||!bytes||!rows||!slices||pitch<bytes||slice<uint64_t(pitch)*(rows-1)+bytes)throw std::runtime_error("invalid native lock geometry");
-  uint32_t length=narrow_size(uint64_t(slice)*(slices-1)+uint64_t(pitch)*(rows-1)+bytes),guest=arkham_dxvk_guest_alloc(length);if(!guest)throw std::bad_alloc();
+  uint32_t length=narrow_size(uint64_t(slice)*(slices-1)+uint64_t(pitch)*(rows-1)+bytes),guest=void_dxvk_guest_alloc(length);if(!guest)throw std::bad_alloc();
   Mapping m{guest,static_cast<uint8_t*>(native),pitch,slice,bytes,rows,slices,(flags&D3DLOCK_READONLY)!=0};
   try {
     auto *destination=memory<uint8_t>(guest,length,true);
     for(uint32_t z=0;z<slices;++z)for(uint32_t y=0;y<rows;++y)memcpy(destination+size_t(z)*slice+size_t(y)*pitch,m.native+size_t(z)*slice+size_t(y)*pitch,bytes);
-  }catch(...){arkham_dxvk_guest_free(guest);throw;}
+  }catch(...){void_dxvk_guest_free(guest);throw;}
   return m;
 }
 void retain_mapping(const std::pair<void*,uint32_t> &key,const Mapping &m) {
   try {if(!mappings.emplace(key,m).second)throw std::runtime_error("duplicate native lock");}
-  catch(...){arkham_dxvk_guest_free(m.guest);throw;}
+  catch(...){void_dxvk_guest_free(m.guest);throw;}
 }
 void flush_mapping(const Mapping &m) {
   if(m.readonly)return;auto *source=memory<const uint8_t>(m.guest,size_t(m.slice_pitch)*(m.slices-1)+size_t(m.row_pitch)*(m.rows-1)+m.row_bytes);
@@ -344,20 +344,20 @@ void flush_mapping(const Mapping &m) {
 }
 uint32_t buffer_lock(Context &c,bool unlock) {
   auto key=std::make_pair(c.self,0u);bool vertex=c.kind==Kind::IDirect3DVertexBuffer9;
-  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=vertex?static_cast<IDirect3DVertexBuffer9*>(c.self)->Unlock():static_cast<IDirect3DIndexBuffer9*>(c.self)->Unlock();if(SUCCEEDED(hr)){arkham_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
+  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=vertex?static_cast<IDirect3DVertexBuffer9*>(c.self)->Unlock():static_cast<IDirect3DIndexBuffer9*>(c.self)->Unlock();if(SUCCEEDED(hr)){void_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
   if(mappings.count(key))return D3DERR_INVALIDCALL;auto *out=memory<uint32_t>(c.a[2],1,true);if(!out)return D3DERR_INVALIDCALL;*out=0;
   uint32_t total=0;if(vertex){D3DVERTEXBUFFER_DESC d;HRESULT hr=static_cast<IDirect3DVertexBuffer9*>(c.self)->GetDesc(&d);if(FAILED(hr))return hr;total=d.Size;}else{D3DINDEXBUFFER_DESC d;HRESULT hr=static_cast<IDirect3DIndexBuffer9*>(c.self)->GetDesc(&d);if(FAILED(hr))return hr;total=d.Size;}
   uint32_t offset=c.a[0],length=c.a[1]?c.a[1]:total-offset;if(offset>total||length>total-offset||!length)return D3DERR_INVALIDCALL;
   void *p=nullptr;HRESULT hr=vertex?static_cast<IDirect3DVertexBuffer9*>(c.self)->Lock(offset,c.a[1],&p,c.a[3]):static_cast<IDirect3DIndexBuffer9*>(c.self)->Lock(offset,c.a[1],&p,c.a[3]);
   if(SUCCEEDED(hr)){
     try{auto m=map_memory(p,length,length,length,1,1,c.a[3]);retain_mapping(key,m);*out=m.guest;}
-    catch(...){HRESULT rollback=vertex?static_cast<IDirect3DVertexBuffer9*>(c.self)->Unlock():static_cast<IDirect3DIndexBuffer9*>(c.self)->Unlock();if(FAILED(rollback))arkham_dxvk_host_log("native buffer Unlock rollback failed");throw;}
+    catch(...){HRESULT rollback=vertex?static_cast<IDirect3DVertexBuffer9*>(c.self)->Unlock():static_cast<IDirect3DIndexBuffer9*>(c.self)->Unlock();if(FAILED(rollback))void_dxvk_host_log("native buffer Unlock rollback failed");throw;}
   }return hr;
 }
 uint32_t texture_lock(Context &c,bool unlock) {
   bool texture=c.kind==Kind::IDirect3DTexture9,cube=c.kind==Kind::IDirect3DCubeTexture9;
   uint32_t face=cube?c.a[0]:0,level=(texture?c.a[0]:cube?c.a[1]:0),sub=(face<<16)|level;auto key=std::make_pair(c.self,sub);
-  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=texture?static_cast<IDirect3DTexture9*>(c.self)->UnlockRect(level):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->UnlockRect(D3DCUBEMAP_FACES(face),level):static_cast<IDirect3DSurface9*>(c.self)->UnlockRect();if(SUCCEEDED(hr)){arkham_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
+  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=texture?static_cast<IDirect3DTexture9*>(c.self)->UnlockRect(level):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->UnlockRect(D3DCUBEMAP_FACES(face),level):static_cast<IDirect3DSurface9*>(c.self)->UnlockRect();if(SUCCEEDED(hr)){void_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
   if(mappings.count(key))return D3DERR_INVALIDCALL;uint32_t shift=texture?1:cube?2:0;auto *out=memory<uint32_t>(c.a[shift],2,true);if(!out)return D3DERR_INVALIDCALL;
   auto *rect=memory<const RECT>(c.a[shift+1]);uint32_t flags=c.a[shift+2];D3DSURFACE_DESC desc{};
   HRESULT hr=texture?static_cast<IDirect3DTexture9*>(c.self)->GetLevelDesc(level,&desc):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->GetLevelDesc(level,&desc):static_cast<IDirect3DSurface9*>(c.self)->GetDesc(&desc);if(FAILED(hr))return hr;
@@ -365,19 +365,19 @@ uint32_t texture_lock(Context &c,bool unlock) {
   D3DLOCKED_RECT lock{};hr=texture?static_cast<IDirect3DTexture9*>(c.self)->LockRect(level,&lock,rect,flags):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->LockRect(D3DCUBEMAP_FACES(face),level,&lock,rect,flags):static_cast<IDirect3DSurface9*>(c.self)->LockRect(&lock,rect,flags);
   if(SUCCEEDED(hr)){
     try{uint32_t rows=rows_for(desc.Format,h),bytes=row_bytes(desc.Format,w);auto m=map_memory(lock.pBits,uint32_t(lock.Pitch),narrow_size(uint64_t(lock.Pitch)*rows),bytes,rows,1,flags);retain_mapping(key,m);out[0]=lock.Pitch;out[1]=m.guest;}
-    catch(...){HRESULT rollback=texture?static_cast<IDirect3DTexture9*>(c.self)->UnlockRect(level):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->UnlockRect(D3DCUBEMAP_FACES(face),level):static_cast<IDirect3DSurface9*>(c.self)->UnlockRect();if(FAILED(rollback))arkham_dxvk_host_log("native texture Unlock rollback failed");throw;}
+    catch(...){HRESULT rollback=texture?static_cast<IDirect3DTexture9*>(c.self)->UnlockRect(level):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->UnlockRect(D3DCUBEMAP_FACES(face),level):static_cast<IDirect3DSurface9*>(c.self)->UnlockRect();if(FAILED(rollback))void_dxvk_host_log("native texture Unlock rollback failed");throw;}
   }return hr;
 }
 uint32_t volume_lock(Context &c,bool unlock) {
   bool texture=c.kind==Kind::IDirect3DVolumeTexture9;uint32_t level=texture?c.a[0]:0;auto key=std::make_pair(c.self,level);
-  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->UnlockBox(level):static_cast<IDirect3DVolume9*>(c.self)->UnlockBox();if(SUCCEEDED(hr)){arkham_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
+  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->UnlockBox(level):static_cast<IDirect3DVolume9*>(c.self)->UnlockBox();if(SUCCEEDED(hr)){void_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
   if(mappings.count(key))return D3DERR_INVALIDCALL;unsigned shift=texture?1:0;auto *out=memory<uint32_t>(c.a[shift],3,true);if(!out)return D3DERR_INVALIDCALL;auto *box=memory<const D3DBOX>(c.a[shift+1]);uint32_t flags=c.a[shift+2];D3DVOLUME_DESC desc{};
   HRESULT hr=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->GetLevelDesc(level,&desc):static_cast<IDirect3DVolume9*>(c.self)->GetDesc(&desc);if(FAILED(hr))return hr;
   uint32_t w=desc.Width,h=desc.Height,z=desc.Depth;if(box){if(box->Right<=box->Left||box->Bottom<=box->Top||box->Back<=box->Front||box->Right>w||box->Bottom>h||box->Back>z)return D3DERR_INVALIDCALL;w=box->Right-box->Left;h=box->Bottom-box->Top;z=box->Back-box->Front;}
   D3DLOCKED_BOX lock{};hr=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->LockBox(level,&lock,box,flags):static_cast<IDirect3DVolume9*>(c.self)->LockBox(&lock,box,flags);
   if(SUCCEEDED(hr)){
     try{auto m=map_memory(lock.pBits,lock.RowPitch,lock.SlicePitch,row_bytes(desc.Format,w),rows_for(desc.Format,h),z,flags);retain_mapping(key,m);out[0]=lock.RowPitch;out[1]=lock.SlicePitch;out[2]=m.guest;}
-    catch(...){HRESULT rollback=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->UnlockBox(level):static_cast<IDirect3DVolume9*>(c.self)->UnlockBox();if(FAILED(rollback))arkham_dxvk_host_log("native volume Unlock rollback failed");throw;}
+    catch(...){HRESULT rollback=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->UnlockBox(level):static_cast<IDirect3DVolume9*>(c.self)->UnlockBox();if(FAILED(rollback))void_dxvk_host_log("native volume Unlock rollback failed");throw;}
   }return hr;
 }
 uint32_t query_interface(Context &c,bool container) {
@@ -388,7 +388,7 @@ uint32_t query_interface(Context &c,bool container) {
   if(SUCCEEDED(hr)){
     if(kind==Kind::IDirect3DBaseTexture9)*out=wrap(static_cast<IDirect3DBaseTexture9*>(native));
     else if(kind==Kind::IDirect3DResource9)*out=wrap(static_cast<IDirect3DResource9*>(native));
-    else *out=arkham_dxvk_wrap_native(unsigned(kind),native);
+    else *out=void_dxvk_wrap_native(unsigned(kind),native);
   }return hr;
 }
 uint32_t special(Context &c,const char *name) {
@@ -428,9 +428,9 @@ template<class T>uint32_t private_data(Context &c,T *p,const char *name) {
 }
 }
 
-extern "C" int arkham_dxvk_get_display_mode(uint32_t *w,uint32_t *h,uint32_t *rate){*w=display_width;*h=display_height;*rate=60;return 1;}
-extern "C" uint32_t arkham_dxvk_native_addref(void *p){native_calls.fetch_add(1,std::memory_order_relaxed);return static_cast<IUnknown*>(p)->AddRef();}
-extern "C" uint32_t arkham_dxvk_native_release(void *p){
+extern "C" int void_dxvk_get_display_mode(uint32_t *w,uint32_t *h,uint32_t *rate){*w=display_width;*h=display_height;*rate=60;return 1;}
+extern "C" uint32_t void_dxvk_native_addref(void *p){native_calls.fetch_add(1,std::memory_order_relaxed);return static_cast<IUnknown*>(p)->AddRef();}
+extern "C" uint32_t void_dxvk_native_release(void *p){
   native_calls.fetch_add(1,std::memory_order_relaxed);
   uint32_t refs=static_cast<IUnknown*>(p)->Release();
   if(!refs){
@@ -438,36 +438,36 @@ extern "C" uint32_t arkham_dxvk_native_release(void *p){
     parameters.erase(p);
   }return refs;
 }
-extern "C" uint32_t arkham_dxvk_native_create9(uint32_t sdk) {
+extern "C" uint32_t void_dxvk_native_create9(uint32_t sdk) {
   try {
     WorkerAffinityScope workers;
     setenv("DXVK_WSI_DRIVER","Android",1);setenv("DXVK_FORCE_WINDOWED","1",1);
-    display_width=render_dimension("ARKHAM_RENDER_WIDTH",640);display_height=render_dimension("ARKHAM_RENDER_HEIGHT",480);
-    if(const char *limit=getenv("ARKHAM_FPS_LIMIT"))setenv("DXVK_FRAME_RATE",limit,1);
-    void *library=dlopen("libdxvk_d3d9.so",RTLD_NOW|RTLD_LOCAL);if(!library){arkham_dxvk_host_log(dlerror());return 0;}
-    if(const char *turnip=getenv("ARKHAM_DXVK_TURNIP");turnip&&!strcmp(turnip,"1")) {
+    display_width=render_dimension("VOID_RENDER_WIDTH",640);display_height=render_dimension("VOID_RENDER_HEIGHT",480);
+    if(const char *limit=getenv("VOID_FPS_LIMIT"))setenv("DXVK_FRAME_RATE",limit,1);
+    void *library=dlopen("libdxvk_d3d9.so",RTLD_NOW|RTLD_LOCAL);if(!library){void_dxvk_host_log(dlerror());return 0;}
+    if(const char *turnip=getenv("VOID_DXVK_TURNIP");turnip&&!strcmp(turnip,"1")) {
       Dl_info info{};char error[512]{};
-      if(!dladdr(reinterpret_cast<void*>(&arkham_dxvk_native_create9),&info)||!info.dli_fname){arkham_dxvk_host_log("Turnip cannot locate native library directory");return 0;}
+      if(!dladdr(reinterpret_cast<void*>(&void_dxvk_native_create9),&info)||!info.dli_fname){void_dxvk_host_log("Turnip cannot locate native library directory");return 0;}
       std::string directory=info.dli_fname;auto slash=directory.find_last_of('/');
-      if(slash==std::string::npos){arkham_dxvk_host_log("Turnip native library directory is invalid");return 0;}
+      if(slash==std::string::npos){void_dxvk_host_log("Turnip native library directory is invalid");return 0;}
       directory.resize(slash);
       const char *custom=getenv("PORT_TURNIP_DRIVER");
-      if(custom&&*custom)arkham_dxvk_host_log((std::string("Turnip: the launcher's own driver ")+custom).c_str());
-      auto loader=arkham_open_turnip(directory.c_str(),custom,error,sizeof error);
+      if(custom&&*custom)void_dxvk_host_log((std::string("Turnip: the launcher's own driver ")+custom).c_str());
+      auto loader=void_open_turnip(directory.c_str(),custom,error,sizeof error);
       using SetLoader=void(*)(PFN_vkGetInstanceProcAddr);
-      auto set_loader=reinterpret_cast<SetLoader>(dlsym(library,"arkham_dxvk_set_vulkan_loader"));
-      if(!loader||!set_loader){arkham_dxvk_host_log(loader?"DXVK custom-loader callback unavailable":error);return 0;}
-      set_loader(loader);arkham_dxvk_host_log("Using verified Turnip Vulkan1.3 custom driver; system driver retained");
+      auto set_loader=reinterpret_cast<SetLoader>(dlsym(library,"void_dxvk_set_vulkan_loader"));
+      if(!loader||!set_loader){void_dxvk_host_log(loader?"DXVK custom-loader callback unavailable":error);return 0;}
+      set_loader(loader);void_dxvk_host_log("Using verified Turnip Vulkan1.3 custom driver; system driver retained");
     }
     using Callbacks=void(*)(int(*)(uint32_t*,uint32_t*,uint32_t*),void(*)(const void*,uint64_t,int32_t),void(*)());
-    auto callbacks=reinterpret_cast<Callbacks>(dlsym(library,"arkham_dxvk_set_callbacks_v2"));
-    if(!callbacks){arkham_dxvk_host_log(dlerror());return 0;}
+    auto callbacks=reinterpret_cast<Callbacks>(dlsym(library,"void_dxvk_set_callbacks_v2"));
+    if(!callbacks){void_dxvk_host_log(dlerror());return 0;}
     callbacks([](uint32_t*w,uint32_t*h,uint32_t*r){*w=display_width.load();*h=display_height.load();*r=60u;return 1;},presented,[]{(void)void_native_worker_affinity_apply();});
-    using Create=IDirect3D9*(*)(UINT);auto create=reinterpret_cast<Create>(dlsym(library,"Direct3DCreate9"));if(!create){arkham_dxvk_host_log(dlerror());return 0;}
+    using Create=IDirect3D9*(*)(UINT);auto create=reinterpret_cast<Create>(dlsym(library,"Direct3DCreate9"));if(!create){void_dxvk_host_log(dlerror());return 0;}
     return wrap(create(sdk));
-  }catch(const std::exception &e){arkham_dxvk_host_log(e.what());return 0;}
+  }catch(const std::exception &e){void_dxvk_host_log(e.what());return 0;}
 }
-extern "C" uint32_t arkham_dxvk_native_call(unsigned kind,void *native,unsigned slot,const uint32_t *args) {
+extern "C" uint32_t void_dxvk_native_call(unsigned kind,void *native,unsigned slot,const uint32_t *args) {
   native_calls.fetch_add(1,std::memory_order_relaxed);
   if(Kind(kind)==Kind::IDirect3DDevice9&&((slot>=81&&slot<=84)||slot==115||slot==116))draw_calls.fetch_add(1,std::memory_order_relaxed);
   try {
@@ -487,7 +487,7 @@ extern "C" uint32_t arkham_dxvk_native_call(unsigned kind,void *native,unsigned 
 #include "bridge_dispatch.inc"
       default:break;
     }
-    arkham_dxvk_host_log("Unsupported DXVK COM slot");return E_NOTIMPL;
-  }catch(const std::bad_alloc &e){arkham_dxvk_host_log(e.what());return E_OUTOFMEMORY;}
-  catch(const std::exception &e){arkham_dxvk_host_log(e.what());return D3DERR_INVALIDCALL;}
+    void_dxvk_host_log("Unsupported DXVK COM slot");return E_NOTIMPL;
+  }catch(const std::bad_alloc &e){void_dxvk_host_log(e.what());return E_OUTOFMEMORY;}
+  catch(const std::exception &e){void_dxvk_host_log(e.what());return D3DERR_INVALIDCALL;}
 }

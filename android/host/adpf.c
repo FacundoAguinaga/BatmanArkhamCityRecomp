@@ -5,7 +5,7 @@
 #include <errno.h>
 #include <time.h>
 #include <string.h>
-#ifdef ARKHAM_ADPF_TEST
+#ifdef VOID_ADPF_TEST
 #include "test_platform.h"
 #else
 #include <stdatomic.h>
@@ -36,7 +36,7 @@ static _Atomic uint64_t adpf_epoch = 1;
 static int64_t adpf_target_ns = INT64_C(16666666);
 
 /* Set before starting the game thread and creating its hint session. */
-void arkham_adpf_set_target(int fps)
+void void_adpf_set_target(int fps)
 {
     if (fps >= 1 && fps <= 1000) adpf_target_ns = INT64_C(1000000000) / fps;
 }
@@ -85,7 +85,7 @@ static int64_t adpf_now(void)
 
 /* UI thread: a pure atomic cancellation, never an API close/report. `blocked`
  * is the combined (paused || Surface missing) snapshot from android_main. */
-void arkham_adpf_cancel(int blocked)
+void void_adpf_cancel(int blocked)
 {
     uint64_t before = atomic_load_explicit(&adpf_epoch, memory_order_acquire), after;
     do {
@@ -96,7 +96,7 @@ void arkham_adpf_cancel(int blocked)
 
 /* Exact begin: original 00407E9D, after the tick limiter returned, including
  * its no-wait path. Never substitute Present-return or generic Sleep-return. */
-void arkham_adpf_work_begin(void)
+void void_adpf_work_begin(void)
 {
     int saved_errno = errno;
     adpf_thread *thread = &adpf_tls;
@@ -133,7 +133,7 @@ done:
 
 /* End of producer work: incoming guest Present, BEFORE the opaque native
  * Present/host limiter. This does not claim GPU or native-submission duration. */
-void arkham_adpf_work_end(void)
+void void_adpf_work_end(void)
 {
     int saved_errno = errno;
     adpf_thread *thread = &adpf_tls;
@@ -155,7 +155,7 @@ done:
 }
 
 /* Owner-only normal shutdown; pthread TLS destruction is the fallback. */
-void arkham_adpf_thread_close(void)
+void void_adpf_thread_close(void)
 {
     int saved_errno = errno;
     if (adpf_tls.session) {

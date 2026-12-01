@@ -15,7 +15,7 @@ def compile_shader(source, entry, profile='ps_3_0'):
     function.restype=ctypes.c_long
     code,error=ctypes.c_void_p(),ctypes.c_void_p()
     data=source.encode('utf-8')
-    result=function(data,len(data),b'arkham_fsr1',None,None,entry.encode(),profile.encode(),1<<15,0,ctypes.byref(code),ctypes.byref(error))
+    result=function(data,len(data),b'void_fsr1',None,None,entry.encode(),profile.encode(),1<<15,0,ctypes.byref(code),ctypes.byref(error))
     def blob(p):
         table=ctypes.cast(p,ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
         address=ctypes.WINFUNCTYPE(ctypes.c_void_p,ctypes.c_void_p)(table[3])(p)

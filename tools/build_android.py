@@ -19,11 +19,6 @@ import x87_slots
 # Arkham City: none yet. The x87-in-locals rewrite needs this game's own proven summaries; it stays off until they
 # are made (the lists keep their shape).
 X87_SLOT_MODULES = ()
-# Lifted bodies the host wraps around (android/host): direct calls reach __wrap_<name>, which calls __real_<name>.
-# sub_00B44610: Scaleform's input entry, whose "from a gamepad" flag picks the button prompts (touch_pad.c).
-UE3_NATIVE_TARGETS = ["sub_00B44610"]
-# Memory-order fences x86 implies (render_ring_native.c: the render command ring).
-WRAPS = ["sub_00416230", "sub_00416AC0", "sub_004162A0", "sub_004162F0"] + UE3_NATIVE_TARGETS
 # These native entries preserve the lifted summary's caller-visible contract (0x17, flags dead).
 NATIVE_CALL_CONTRACT = set()
 # Generated sources over these sizes (bytes) compile at a lower level, largest first.
@@ -81,6 +76,18 @@ def split_giants(text):
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# The game layer (android/game): its C sources are built with the host's; build.json names the lifted bodies it
+# wraps (direct calls reach __wrap_<name>, which calls __real_<name>) and those whose callers may share a unit.
+HOST_DIRS = [ROOT / "android/host", ROOT / "android/game"]
+GAME_BUILD = json.loads((ROOT / "android/game/build.json").read_text(encoding="utf-8"))
+WRAPS = list(GAME_BUILD["wraps"])
+SAME_UNIT_WRAPS = list(GAME_BUILD.get("same_unit_wraps", []))
+
+
+def host_c_sources():
+    """The host's C sources and the game layer's."""
+    return sorted(source for folder in HOST_DIRS for source in folder.glob("*.c"))
+
 # The inputs of the three optimisations of the lifted code that are on by default (see apply_protocol_defaults):
 # a tools/call_protocol.py summary and a tools/x87_locals.py plan (both made on first use, about 15 minutes, from
 # the same PE images and generated sources the build compiles) and the list of the bodies a WAR-Torlan match runs.
@@ -125,7 +132,7 @@ def host_overrides(host_sources):
 def native_same_unit_calls(text, module):
     # --wrap only redirects undefined symbols; a call beside its definition can be bound or inlined first.
     defined = set(re.findall(r'^void (sub_[0-9A-F]{8})\(void\) \{', text, re.M))
-    local = [name for name in UE3_NATIVE_TARGETS if name in defined]
+    local = [name for name in SAME_UNIT_WRAPS if name in defined]
     if not local:
         return text, 0
     called = set()
@@ -188,7 +195,7 @@ def native_dependencies(prepare=False):
             library(path, item["sha256"])
         else:
             pin(path, item["sha256"])
-    archive = ROOT / "build/dxvk/libarkham_dxvk.a"
+    archive = ROOT / "build/dxvk/libport_dxvk.a"
     if archive not in pinned or set(runtime) != {"libopenal.so", "libc++_shared.so", "libdxvk_d3d9.so"}:
         raise ValueError("Native bundle lacks the audio runtime, DXVK D3D9 or its COM adapter")
     turnip = json.loads((ROOT / "build/turnip-runtime/build-receipt.json").read_text())
@@ -342,7 +349,7 @@ def main():
     if args.shared and out == ROOT / "build/android/arkham-arm64":
         out = ROOT / "build/android/libarkham.so"
     out.parent.mkdir(parents=True, exist_ok=True)
-    host_sources = sorted((ROOT / "android/host").glob("*.c"))
+    host_sources = host_c_sources()
     coverage = None
     if args.function_coverage:
         from function_coverage import CoveragePlan
@@ -353,7 +360,7 @@ def main():
     common = ["--target=aarch64-linux-android29", "-march=armv8.2-a", "-O2", "-fno-strict-aliasing", "-fwrapv",
               "-fvisibility=hidden", "-fPIC", "-ffp-contract=off", "-fno-math-errno", "-g0",
               "-DRECOMP_X87_WINDOW", "-DRECOMP_PLAIN_STACK", *([] if args.no_threaded else ["-DRECOMP_THREADED"]),
-              "-Iandroid/runtime", "-Iandroid/host",
+              "-Iandroid/runtime", "-Iandroid/host", "-Iandroid/game",
               "-I" + str(generated), "-Ireference/mojoshader"]
     if args.diagnostics:
         common += ["-DRECOMP_TRACE", "-DRECOMP_CALL_DIAG"]
@@ -549,11 +556,11 @@ def main():
             extra = b"".join(header.read_bytes() for header in sorted((ROOT / "reference/vkd3d/include").glob("*.h")))
         if source.name == "d3d9_dxvk.c":
             extra = (ROOT / "build/dxvk/guest_methods.inc").read_bytes() + (ROOT / "android/dxvk/query_wait.inc").read_bytes()
-        if source.parent == ROOT / "android/host" or source in host_copies:
+        if source.parent in HOST_DIRS or source in host_copies:
             # Host .inc files are part of the objects that include them (headers are hashed for all).
             text = source.read_bytes()
             for name in sorted(set(re.findall(rb'#include "([A-Za-z0-9_]+\.inc)"', text))):
-                included = ROOT / "android/host" / name.decode()
+                included = next((d / name.decode() for d in HOST_DIRS if (d / name.decode()).is_file()), ROOT / "android/host" / name.decode())
                 if included.is_file():
                     extra += included.read_bytes()
                     if name == b"d3d9_thread.inc":
@@ -599,7 +606,7 @@ def main():
                     *["-Wl,--wrap=" + name for name in WRAPS],
                     *(["-shared", "-Wl,-z,defs"] if args.shared else []),
                     "@" + str(response), "-o", str(out), "-lm", "-ldl", "-llog", "-landroid",
-                    str(ROOT / "build/dxvk/libarkham_dxvk.a"),
+                    str(ROOT / "build/dxvk/libport_dxvk.a"),
                     str(ROOT / "build/vkd3d/libvkd3d_shader.a"), "-Wl,--exclude-libs,libvkd3d_shader.a",
                     "-L" + str(runtime["libc++_shared.so"].parent), "-lc++_shared",
                     "-lEGL", "-lGLESv3", "-laaudio", "-lz"], cwd=ROOT, check=True)

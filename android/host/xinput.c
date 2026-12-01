@@ -5,8 +5,6 @@
 extern int void_input_touch_pad(uint32_t index, uint8_t out[16]);
 extern int void_input_pad_connected(uint32_t index);
 extern void void_input_pad_rumble(uint32_t index, uint16_t left, uint16_t right);
-extern void ac_probe_tick(void);
-extern void ac_gameplay_tick(void);
 
 static uint32_t xinput_disconnected(void)
 {
@@ -19,7 +17,7 @@ static uint32_t xinput_disconnected(void)
 WINAPI_ORDINAL("xinput1_3.dll", XInputGetState, 2, 2)
 {
     if (ARG(0) > 3 || !ARG(1)) return 160;
-    if (ARG(0) == 0) { ac_probe_tick(); ac_gameplay_tick(); }   /* the game thread, once a frame */
+    if (ARG(0) == 0) port_game_frame();   /* the game thread, once a frame */
     uint8_t state[16];
     if (!void_input_touch_pad(ARG(0), state)) return xinput_disconnected();
     if (!void_vm_writable(ARG(1), 16)) return 998;

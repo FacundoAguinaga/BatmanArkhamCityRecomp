@@ -11,7 +11,7 @@ static FILE *power_test_open(const char *path, const char *mode);
 #undef fopen
 #include "../android/host/android_main.c"
 
-int arkham_game_main(const char *game, const char *data, int selftest)
+int void_host_main(const char *game, const char *data, int selftest)
 { (void)game; (void)data; (void)selftest; return 0; }
 void void_process_exit(uint32_t code, int detach) { (void)detach; _exit((int)code); }
 
@@ -63,7 +63,7 @@ int main(void)
         {0,1,1,2,3,0,0,50}, {0,1,101,100,3,0,255,255},
     };
     for (unsigned i = 0; i < sizeof cases / sizeof *cases; ++i) {
-        Java_com_arkhamrecomp_port_GameActivity_nativePower(NULL,NULL,cases[i].plugged,cases[i].present,cases[i].level,cases[i].scale,cases[i].status);
+        PORT_JNI(GameActivity, nativePower)(NULL,NULL,cases[i].plugged,cases[i].present,cases[i].level,cases[i].scale,cases[i].status);
         check(out,cases[i].ac,cases[i].flags,cases[i].percent);
     }
     assert(MEM8(allocation) == 0xA5);

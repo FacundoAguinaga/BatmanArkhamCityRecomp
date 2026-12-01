@@ -4,7 +4,6 @@
  * DirectInput read them under the machine lock. */
 #include "host.h"
 #include "input.h"
-#include "ac_objects.h"
 #include <math.h>
 #ifdef PORT_ANDROID_APP
 #include <jni.h>
@@ -1188,7 +1187,7 @@ void void_input_pad_rumble(uint32_t index, uint16_t left, uint16_t right)
 
 #ifdef PORT_ANDROID_APP
 /* Left (low-frequency) motor in the high word, right in the low word, 0-65535 each. */
-JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeRumble(JNIEnv *env, jclass cls)
+JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeRumble)(JNIEnv *env, jclass cls)
 {
     (void)env; (void)cls;
     pthread_mutex_lock(&input_lock);
@@ -1196,7 +1195,7 @@ JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeRumble(JNIE
     pthread_mutex_unlock(&input_lock);
     return (jint)motors;
 }
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeText(JNIEnv *env, jclass cls,
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeText)(JNIEnv *env, jclass cls,
     jstring value, jlong context)
 {
     (void)cls;
@@ -1208,7 +1207,7 @@ JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeText(JN
     if ((*env)->ExceptionCheck(env)) return JNI_FALSE;
     return text_submit(text,length,(uint64_t)context) ? JNI_TRUE : JNI_FALSE;
 }
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTextDialogRequest(JNIEnv *env,jclass cls,
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeTextDialogRequest)(JNIEnv *env,jclass cls,
     jint command,jstring value,jlong context,jlong target)
 {
     (void)cls;
@@ -1238,7 +1237,7 @@ JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTextDia
     pthread_mutex_unlock(&input_lock);
     return valid ? JNI_TRUE : JNI_FALSE;
 }
-JNIEXPORT jobjectArray JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTextDialogState(JNIEnv *env,jclass cls,jlong context)
+JNIEXPORT jobjectArray JNICALL PORT_JNI(GameActivity, nativeTextDialogState)(JNIEnv *env,jclass cls,jlong context)
 {
     (void)cls;
     uint16_t text[257];uint32_t target,flags;int ready;
@@ -1261,13 +1260,13 @@ JNIEXPORT jobjectArray JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTex
     (*env)->SetObjectArrayElement(env,result,2,value);(*env)->DeleteLocalRef(env,value);
     return result;
 }
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTouch(JNIEnv *env, jclass cls,
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeTouch)(JNIEnv *env, jclass cls,
     jfloat x, jfloat y, jfloat dx, jfloat dy, jint held, jlong context)
 {
     (void)env; (void)cls;
     return touch_submit(x, y, dx, dy, (uint32_t)held, (uint64_t)context) ? JNI_TRUE : JNI_FALSE;
 }
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTouchStick(JNIEnv *env, jclass cls,
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeTouchStick)(JNIEnv *env, jclass cls,
     jfloat x, jfloat y, jlong context)
 {
     (void)env; (void)cls;
@@ -1275,44 +1274,44 @@ JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTouchSt
 }
 /* XINPUT_GAMEPAD of the physical gamepad: wButtons, the triggers 0-255, sticks with up positive.
  * True while play shows it to the game. */
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeGamepad(JNIEnv *env, jclass cls,
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeGamepad)(JNIEnv *env, jclass cls,
     jboolean present, jint buttons, jint left_trigger, jint right_trigger, jint lx, jint ly, jint rx, jint ry)
 {
     (void)env; (void)cls;
     return pad_set(present != JNI_FALSE, (uint32_t)buttons, (uint32_t)left_trigger, (uint32_t)right_trigger,
                    lx, ly, rx, ry) ? JNI_TRUE : JNI_FALSE;
 }
-JNIEXPORT void JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTouchReset(JNIEnv *env, jclass cls)
+JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeTouchReset)(JNIEnv *env, jclass cls)
 {
     (void)env; (void)cls; void_input_touch_reset();
 }
-JNIEXPORT jlong JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTouchContext(JNIEnv *env, jclass cls)
+JNIEXPORT jlong JNICALL PORT_JNI(GameActivity, nativeTouchContext)(JNIEnv *env, jclass cls)
 {
     (void)env; (void)cls;
     return (jlong)__atomic_load_n(&touch_cursor_context, __ATOMIC_ACQUIRE);
 }
-JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTouchVehicle(JNIEnv *env, jclass cls)
+JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeTouchVehicle)(JNIEnv *env, jclass cls)
 {
     (void)env; (void)cls;
     return __atomic_load_n(&touch_vehicle, __ATOMIC_ACQUIRE);
 }
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTouchWeapon(JNIEnv *env, jclass cls,
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeTouchWeapon)(JNIEnv *env, jclass cls,
     jint phase, jint slot, jlong context)
 {
     (void)env; (void)cls;
     return touch_weapon(phase, slot, (uint64_t)context) ? JNI_TRUE : JNI_FALSE;
 }
 /* Weapon bar slots in the low word, vehicle flags in the high word. */
-JNIEXPORT jlong JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeTouchDetails(JNIEnv *env, jclass cls)
+JNIEXPORT jlong JNICALL PORT_JNI(GameActivity, nativeTouchDetails)(JNIEnv *env, jclass cls)
 {
     (void)env; (void)cls;
     return (jlong)(((uint64_t)__atomic_load_n(&touch_vehicle_flags, __ATOMIC_ACQUIRE) << 32) |
                    __atomic_load_n(&touch_weapon_slots, __ATOMIC_ACQUIRE));
 }
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeUiBegin(JNIEnv *env,jclass cls,jlong context)
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeUiBegin)(JNIEnv *env,jclass cls,jlong context)
 { (void)env;(void)cls;return ui_begin((uint64_t)context) ? JNI_TRUE : JNI_FALSE; }
-JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeUiControl(JNIEnv *env,jclass cls,jlong context)
+JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeUiControl)(JNIEnv *env,jclass cls,jlong context)
 { (void)env;(void)cls;return ui_control((uint64_t)context); }
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeUiScroll(JNIEnv *env,jclass cls,jint steps,jlong context)
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativeUiScroll)(JNIEnv *env,jclass cls,jint steps,jlong context)
 { (void)env;(void)cls;return ui_scroll(steps,(uint64_t)context) ? JNI_TRUE : JNI_FALSE; }
 #endif

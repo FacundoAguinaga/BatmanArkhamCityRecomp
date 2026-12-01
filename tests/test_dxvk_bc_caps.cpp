@@ -17,7 +17,7 @@ int main(int argc,char** argv) {
   void* module=dlopen(argv[1],RTLD_NOW|RTLD_LOCAL);
   if(!module){std::fprintf(stderr,"%s\n",dlerror());return 2;}
   using Callbacks=void(*)(int(*)(uint32_t*,uint32_t*,uint32_t*),void(*)(const void*,uint64_t,int32_t),void(*)());
-  auto callbacks=reinterpret_cast<Callbacks>(dlsym(module,"arkham_dxvk_set_callbacks_v2"));
+  auto callbacks=reinterpret_cast<Callbacks>(dlsym(module,"void_dxvk_set_callbacks_v2"));
   auto create=reinterpret_cast<IDirect3D9*(*)(UINT)>(dlsym(module,"Direct3DCreate9"));
   if(!callbacks||!create)return 2;
   callbacks(monitor,nullptr,nullptr);

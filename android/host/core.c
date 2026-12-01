@@ -173,7 +173,7 @@ static void log_va(const char *fmt, va_list ap)
     fprintf(stderr, "%s\n", line);
     if (log_file) fprintf(log_file, "%s\n", line);
 #ifdef __ANDROID__
-    __android_log_write(ANDROID_LOG_INFO, "Arkham", line);
+    __android_log_write(ANDROID_LOG_INFO, PORT_LOG_TAG, line);
 #endif
     pthread_mutex_unlock(&log_lock);
 }

@@ -24,7 +24,7 @@ def sha(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--run", action="store_true")
-    parser.add_argument("--serial", default=os.environ.get("ARKHAM_TEST_ANDROID"), required=not os.environ.get("ARKHAM_TEST_ANDROID"))
+    parser.add_argument("--serial", default=os.environ.get("PORT_TEST_ANDROID"), required=not os.environ.get("PORT_TEST_ANDROID"))
     args = parser.parse_args()
     sdk = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
     ndk = sdk / "ndk/27.2.12479018"
@@ -44,9 +44,9 @@ def main():
                 for address in ('00C12290', '00F75DB0', '00C85710', '00486270', '010FC820')))
     common = ["--target=aarch64-linux-android29", "-O1", "-std=gnu11", "-fno-strict-aliasing",
               "-fwrapv", "-ffp-contract=off", "-DRECOMP_X87_WINDOW", "-DRECOMP_TRACE", "-DRECOMP_CALL_DIAG",
-              "-Iandroid/runtime", "-Iandroid/host", "-Igenerated", "-Ireference/mojoshader",
+              "-Iandroid/runtime", "-Iandroid/host", "-Iandroid/game", "-Igenerated", "-Ireference/mojoshader",
               "-Ibuild/src/openal-soft/include", "-I" + str(OUT)]
-    host = [p for p in sorted((ROOT / "android/host").glob("*.c"))
+    host = [p for p in sorted([*(ROOT / "android/host").glob("*.c"), *(ROOT / "android/game").glob("*.c")])
             if p.name not in {"main.c", "android_main.c", "openal.c", "pe.c"}]
     sources = [ROOT / "tests/test_openal.c", OUT / "dispatch.c", *host,
                *(ROOT / "reference/mojoshader" / name for name in MOJO)]
@@ -76,7 +76,7 @@ def main():
     binary = OUT / "test-openal"
     subprocess.run([str(clang), "--target=aarch64-linux-android29", "-Wl,-z,max-page-size=16384",
                     "@" + str(rsp), "-o", str(binary), "-lm", "-ldl", "-llog", "-landroid",
-                    str(ROOT / "build/dxvk/libarkham_dxvk.a"),
+                    str(ROOT / "build/dxvk/libport_dxvk.a"),
                     "-L" + str(ROOT / "build/native-audio/runtime"), "-lc++_shared",
                     "-lEGL", "-lGLESv3", "-laaudio", "-lz"], cwd=ROOT, check=True)
     native = json.loads((ROOT / "build/native-audio/build-receipt.json").read_text())

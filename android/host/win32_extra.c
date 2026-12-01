@@ -74,11 +74,11 @@ WINAPI_EXPORT(K32, GetProcessId, 1) { return (uint32_t)getpid(); }
 WINAPI_EXPORT(K32, OpenProcess, 3) { void_set_last_error(5); return 0; }
 WINAPI_EXPORT(K32, RtlCaptureStackBackTrace, 4) { if (ARG(3)) MEM32(ARG(3)) = 0; return 0; }
 WINAPI_EXPORT(K32, RtlCaptureContext, 1) { return 0; }
-WINAPI_EXPORT(K32, DebugBreak, 0) { void_log("[arkham] DebugBreak ignored"); return 0; }
+WINAPI_EXPORT(K32, DebugBreak, 0) { void_log("[host] DebugBreak ignored"); return 0; }
 WINAPI_EXPORT(K32, FatalAppExitA, 2)
 {
     char *text = void_astr_utf8(ARG(1));
-    void_log("[arkham] FatalAppExit: %s", text ? text : "");
+    void_log("[host] FatalAppExit: %s", text ? text : "");
     free(text);
     void_process_exit(255, 0);
     return 0;

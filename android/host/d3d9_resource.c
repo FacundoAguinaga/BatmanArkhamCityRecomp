@@ -1665,7 +1665,7 @@ COM_METHOD(sc, Release, 1) { return void_com_release(&SC->com); }
 COM_METHOD(sc, Present, 6)
 {
     swapchain_t *s = SC;
-    { extern void arkham_adpf_work_end(void); arkham_adpf_work_end(); }
+    { extern void void_adpf_work_end(void); void_adpf_work_end(); }
     d3d_gl_present(s->dev);
     ++s->dev->frame;
     d3d_gl_frame_pace();

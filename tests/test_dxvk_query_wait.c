@@ -37,10 +37,10 @@ int main(int argc, char **argv)
 {
     assert(argc == 3);
 #ifdef _WIN32
-    assert(!_putenv_s("ARKHAM_DXVK_QUERY_WAIT_US", strcmp(argv[1], "--unset") ? argv[1] : ""));
+    assert(!_putenv_s("VOID_DXVK_QUERY_WAIT_US", strcmp(argv[1], "--unset") ? argv[1] : ""));
 #else
-    if (!strcmp(argv[1], "--unset")) assert(!unsetenv("ARKHAM_DXVK_QUERY_WAIT_US"));
-    else assert(!setenv("ARKHAM_DXVK_QUERY_WAIT_US", argv[1], 1));
+    if (!strcmp(argv[1], "--unset")) assert(!unsetenv("VOID_DXVK_QUERY_WAIT_US"));
+    else assert(!setenv("VOID_DXVK_QUERY_WAIT_US", argv[1], 1));
 #endif
     expected_ns = strtol(argv[2], NULL, 10) * 1000L;
     for (unsigned i = 0; i < 32; ++i) {
@@ -59,9 +59,9 @@ int main(int argc, char **argv)
     assert(logs == 1 && dxvk_query_wait_config() == expected_ns / 1000L);
     /* Configuration is read once, never rescanned during the hot poll loop. */
 #ifdef _WIN32
-    assert(!_putenv_s("ARKHAM_DXVK_QUERY_WAIT_US", "37"));
+    assert(!_putenv_s("VOID_DXVK_QUERY_WAIT_US", "37"));
 #else
-    assert(!setenv("ARKHAM_DXVK_QUERY_WAIT_US", "37", 1));
+    assert(!setenv("VOID_DXVK_QUERY_WAIT_US", "37", 1));
 #endif
     assert(dxvk_query_wait_config() == expected_ns / 1000L && logs == 1);
     unsigned previous = begins;

@@ -51,14 +51,9 @@ static const char *pseudo_names[] = {
     "ws2_32.dll", "wsock32.dll", "setupapi.dll", "iphlpapi.dll", "version.dll", "imm32.dll",
     "comctl32.dll", "comdlg32.dll", "uxtheme.dll", "dwmapi.dll", "xinput1_3.dll",
     "rpcrt4.dll", "wininet.dll", "oleacc.dll", "winspool.drv", "powrprof.dll", "openal32.dll",
-    /* Arkham City */
-    "steam_api.dll", "d3dx9_43.dll", "d3dcompiler_43.dll", "d3dx11_43.dll", "wtsapi32.dll", "faultrep.dll",
 };
 
-#ifndef GAME_BIN
-#define GAME_BIN "Binaries\\Win32"   /* Arkham City: BatmanAC.exe sits in Binaries\Win32 */
-#endif
-#define VIRTUAL_BIN "C:\\Games\\ArkhamCity\\" GAME_BIN
+#define VIRTUAL_BIN PORT_GAME_ROOT "\\" PORT_GAME_BIN
 static uint32_t exe_base;
 
 /* ------------------------------------------------------------ PE helpers */
@@ -80,11 +75,11 @@ static int name_matches(const char *want, const char *module_name)
 
 static void_module *find_by_name(const char *name)
 {
-    /* Arkham City: PhysX and APEX import the VC80 CRT; the lifted VC90 one answers them (as on the PC port). */
+    /* The game's DLL aliases (port_game.h), e.g. an older CRT that a lifted newer one answers. */
     const char *file = name;
     for (const char *p = name; *p; ++p) if (*p == '\\' || *p == '/') file = p + 1;
-    if (!strcasecmp(file, "msvcr80.dll") || !strcasecmp(file, "msvcr80")) name = "msvcr90.dll";
-    else if (!strcasecmp(file, "msvcp80.dll") || !strcasecmp(file, "msvcp80")) name = "msvcp90.dll";
+    for (size_t i = 0; i < port_game_dll_alias_count; ++i)
+        if (!strcasecmp(file, port_game_dll_aliases[i].from)) { name = port_game_dll_aliases[i].to; break; }
     for (int i = 0; i < module_count; ++i) if (name_matches(name, modules[i].name)) return &modules[i];
     return NULL;
 }
@@ -145,7 +140,7 @@ const void_shim *void_shim_find(const char *dll, const char *name, uint32_t ordi
     if (!strcasecmp(dll, "d3dx9_35.dll") && name &&
         (!strcmp(name, "D3DXCompileShader") || !strcmp(name, "D3DXDisassembleShader")))
         return void_shim_find("d3dx9_25.dll", name, ordinal);
-    /* Arkham City links the June 2010 D3DX (d3dx9_43): its signatures are those the port's D3DX answers. */
+    /* The June 2010 D3DX (d3dx9_43): its signatures are those the port's D3DX answers. */
     if (!strcasecmp(dll, "d3dx9_43.dll") && name) {
         const void_shim *s = void_shim_find("d3dx9_25.dll", name, ordinal);
         return s ? s : void_shim_find("d3dx9_35.dll", name, ordinal);
@@ -266,7 +261,7 @@ static int map_image(void_module *m, const char *path, uint8_t *file, size_t fil
     uint64_t table_end = (uint64_t)lfanew + 0x18 + optional + 40u * sections;
     if (optional < 0xE0 || table_end > file_size || headers > file_size || headers > image_size ||
         !image_size || (uint64_t)image_base + image_size > void_vm_user_top() || entry_rva >= image_size) {
-        void_log("[arkham] malformed PE headers in %s", path);
+        void_log("[host] malformed PE headers in %s", path);
         free(file);
         return 0;
     }
@@ -288,7 +283,7 @@ static int map_image(void_module *m, const char *path, uint8_t *file, size_t fil
         uint32_t virtual_size = *(uint32_t *)(s + 8);
         uint32_t copy = raw_size;
         if ((uint64_t)va + virtual_size > image_size) {
-            void_log("[arkham] %s: section %u virtual span out of bounds", path, i);
+            void_log("[host] %s: section %u virtual span out of bounds", path, i);
             free(file);
             return 0;
         }
@@ -356,7 +351,7 @@ static int bind_table(void_module *m, uint32_t dll_va, uint32_t names, uint32_t 
         if (target && target->kind != MOD_PSEUDO) {
             value = export_lookup(target->base, name ? name : entry & 0xFFFFu);
             if (!value) {
-                void_log("[arkham] %s: unresolved lifted import %s!%s", m->name, dll,
+                void_log("[host] %s: unresolved lifted import %s!%s", m->name, dll,
                          name ? (const char *)GPTR(name) : "#ordinal");
                 return 0;
             }
@@ -446,6 +441,8 @@ static void add_system_pseudos(void)
 {
     for (size_t i = 0; i < sizeof pseudo_names / sizeof pseudo_names[0]; ++i)
         if (!is_lifted_name(pseudo_names[i])) add_pseudo(pseudo_names[i]);
+    for (size_t i = 0; i < port_game_pseudo_dll_count; ++i)
+        if (!is_lifted_name(port_game_pseudo_dlls[i])) add_pseudo(port_game_pseudo_dlls[i]);
 }
 
 /* The images come from the game data and the library (pe_images.c), not from a folder: the parameter

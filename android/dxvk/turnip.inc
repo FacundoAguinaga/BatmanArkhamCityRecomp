@@ -1,6 +1,6 @@
 /* The caller retains this process-lifetime custom loader before creating DXVK. `custom` is the
  * player's own driver chosen in the launcher (PORT_TURNIP_DRIVER, a full path), else the port's
- * libarkham_turnip.so beside the native libraries; adrenotools' hooks stay the port's either way. */
+ * libport_turnip.so beside the native libraries; adrenotools' hooks stay the port's either way. */
 #pragma once
 #include <vulkan/vulkan.h>
 #include <dlfcn.h>
@@ -8,9 +8,9 @@
 #include <cstring>
 #include <string>
 
-inline PFN_vkGetInstanceProcAddr arkham_open_turnip(const char *directory,const char *custom,char *error,size_t error_size) {
+inline PFN_vkGetInstanceProcAddr void_open_turnip(const char *directory,const char *custom,char *error,size_t error_size) {
   if(!directory||!*directory){snprintf(error,error_size,"Turnip native library directory is empty");return nullptr;}
-  std::string path=std::string(directory)+"/",folder=path,driver="libarkham_turnip.so";
+  std::string path=std::string(directory)+"/",folder=path,driver="libport_turnip.so";
   if(custom&&*custom=='/'){std::string own=custom;auto slash=own.find_last_of('/');folder=own.substr(0,slash+1);driver=own.substr(slash+1);}
   void *helper=dlopen((path+"libadrenotools.so").c_str(),RTLD_NOW|RTLD_LOCAL);
   using Open=void*(*)(int,int,const char*,const char*,const char*,const char*,const char*,void**);
@@ -19,7 +19,7 @@ inline PFN_vkGetInstanceProcAddr arkham_open_turnip(const char *directory,const 
   auto get=loader?reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(loader,"vkGetInstanceProcAddr")):nullptr;
   if(!get){const char *detail=dlerror();snprintf(error,error_size,"Turnip loader failed: %s",detail?detail:"no custom driver returned");return nullptr;}
   auto create=reinterpret_cast<PFN_vkCreateInstance>(get(nullptr,"vkCreateInstance"));
-  VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};app.pApplicationName="Arkham driver validation";app.apiVersion=VK_API_VERSION_1_3;
+  VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};app.pApplicationName="Port driver validation";app.apiVersion=VK_API_VERSION_1_3;
   VkInstanceCreateInfo ci{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};ci.pApplicationInfo=&app;
   VkInstance instance{};VkResult hr=create?create(&ci,nullptr,&instance):VK_ERROR_INITIALIZATION_FAILED;
   if(hr!=VK_SUCCESS){snprintf(error,error_size,"Turnip Vulkan1.3 instance failed: %d",hr);return nullptr;}

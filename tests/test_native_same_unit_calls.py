@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from build_android import UE3_NATIVE_TARGETS, WRAPS, native_same_unit_calls
+from build_android import SAME_UNIT_WRAPS, WRAPS, native_same_unit_calls
 from tests.host_environment import CLANG, environment
 
 
@@ -16,10 +16,10 @@ class NativeSameUnitCallsTest(unittest.TestCase):
         text = 'void sub_12345678(void) {\n    RECOMP_CALL(sub_00486030);\n}\n'
         self.assertEqual(native_same_unit_calls(text, 'batman'), (text, 0))
         self.assertEqual(len(WRAPS), len(set(WRAPS)))
-        self.assertTrue(set(UE3_NATIVE_TARGETS) <= set(WRAPS))
+        self.assertTrue(set(SAME_UNIT_WRAPS) <= set(WRAPS))
 
     def test_declarations_definition_and_cached_include(self):
-        target = UE3_NATIVE_TARGETS[0]
+        target = SAME_UNIT_WRAPS[0]
         body = 'void ' + target + '(void) {\n    value += 7;\n}\n'
         source = ('#include "functions.h"\n' + body + 'void caller(void) { RECOMP_CALL(' + target + '); RECOMP_CALL(' + target +
                   '); RECOMP_CALL(sub_12345678); }\n')
@@ -34,12 +34,12 @@ class NativeSameUnitCallsTest(unittest.TestCase):
 
     def test_compiled_same_unit_call_uses_native_and_keeps_fallback(self):
         definitions = ''.join(f'void {name}(void) {{\n    value += {i + 1};\n}}\n'
-                              for i, name in enumerate(UE3_NATIVE_TARGETS))
-        caller = 'static void caller(void) {\n' + ''.join('    RECOMP_CALL(' + name + ');\n' for name in UE3_NATIVE_TARGETS) + '}\n'
+                              for i, name in enumerate(SAME_UNIT_WRAPS))
+        caller = 'static void caller(void) {\n' + ''.join('    RECOMP_CALL(' + name + ');\n' for name in SAME_UNIT_WRAPS) + '}\n'
         source, count = native_same_unit_calls(definitions + caller, 'batman')
-        self.assertEqual(count, len(UE3_NATIVE_TARGETS))
+        self.assertEqual(count, len(SAME_UNIT_WRAPS))
         wrappers = ''.join('void __wrap_' + name + '(void) { ++calls; if (mode == 1) value += 100; else ' + name + '(); }\n'
-                           for name in UE3_NATIVE_TARGETS)
+                           for name in SAME_UNIT_WRAPS)
         total = sum(range(1, count + 1))
         program = '#include <assert.h>\nstatic int value, calls, mode;\n#define RECOMP_CALL(f) f()\n' + source + wrappers + f'''
 int main(void) {{
@@ -48,7 +48,7 @@ int main(void) {{
         assert(calls == {count}); assert(value == (mode == 1 ? {100 * count} : {total}));
     }}
     value = calls = 0;
-''' + ''.join(name + '();\n' for name in UE3_NATIVE_TARGETS) + f'assert(value == {total} && !calls); return 0; }}\n'
+''' + ''.join(name + '();\n' for name in SAME_UNIT_WRAPS) + f'assert(value == {total} && !calls); return 0; }}\n'
         env, linker = environment('x64')
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)

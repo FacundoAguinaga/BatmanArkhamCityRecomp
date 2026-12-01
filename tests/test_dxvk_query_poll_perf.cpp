@@ -19,9 +19,9 @@ int main(int argc,char **argv) {
      (strcmp(submit,"explicit")&&strcmp(submit,"implicit")))return 2;
   setenv("DXVK_WSI_DRIVER","Android",1);setenv("DXVK_FORCE_WINDOWED","1",1);
   void *library=dlopen("libdxvk_d3d9.so",RTLD_NOW|RTLD_LOCAL);if(!library){puts(dlerror());return 2;}
-  if(const char *directory=getenv("ARKHAM_TURNIP_DIR")) {
-    char error[512]{};auto loader=arkham_open_turnip(directory,nullptr,error,sizeof error);
-    auto set_loader=reinterpret_cast<void(*)(PFN_vkGetInstanceProcAddr)>(dlsym(library,"arkham_dxvk_set_vulkan_loader"));
+  if(const char *directory=getenv("VOID_TURNIP_DIR")) {
+    char error[512]{};auto loader=void_open_turnip(directory,nullptr,error,sizeof error);
+    auto set_loader=reinterpret_cast<void(*)(PFN_vkGetInstanceProcAddr)>(dlsym(library,"void_dxvk_set_vulkan_loader"));
     if(!loader||!set_loader){puts(loader?"FAIL custom loader callback missing":error);return 2;}
     set_loader(loader);
   }

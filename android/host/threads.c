@@ -20,7 +20,7 @@
 #define TLS_SLOTS 1088
 #define STATIC_TLS_MODULES 64
 #define GUEST_STACK_DEFAULT (1u << 20)
-#define HOST_STACK_SIZE (256u << 20)   /* Arkham City: -O0 bodies of oversized files (build_android.OPT_LIMITS) have large frames and recurse */
+#define HOST_STACK_SIZE PORT_HOST_STACK_SIZE
 
 struct void_thread {
     void_regs regs;

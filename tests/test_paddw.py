@@ -107,7 +107,7 @@ class PaddwTest(unittest.TestCase):
             with self.subTest(opcode=raw):
                 self.assertIn("void_lift_trap", lift(bytes.fromhex(raw)))
 
-    @unittest.skipUnless(os.environ.get("ARKHAM_TEST_ANDROID"), "set ARKHAM_TEST_ANDROID to execute lifted C on Android")
+    @unittest.skipUnless(os.environ.get("PORT_TEST_ANDROID"), "set PORT_TEST_ANDROID to execute lifted C on Android")
     def test_lifted_c_on_android(self):
         sdk = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
         ndk = Path(os.environ.get("ANDROID_NDK_HOME", sdk / "ndk/27.2.12479018"))
@@ -118,7 +118,7 @@ class PaddwTest(unittest.TestCase):
             source, binary = Path(directory) / "probe.c", Path(directory) / "probe"
             source.write_text(c_probe())
             subprocess.run([str(clang), "--target=aarch64-linux-android29", "-O2", "-I", str(ROOT / "android/runtime"), str(source), "-o", str(binary)], check=True)
-            target = [str(adb), "-s", os.environ["ARKHAM_TEST_ANDROID"]]
+            target = [str(adb), "-s", os.environ["PORT_TEST_ANDROID"]]
             subprocess.run([*target, "push", str(binary), remote], check=True, capture_output=True)
             subprocess.run([*target, "shell", "chmod", "755", remote], check=True)
             subprocess.run([*target, "shell", remote], check=True)

@@ -1025,9 +1025,9 @@ WINAPI_EXPORT(K32, ExpandEnvironmentStringsA, 3)
 static uint32_t command_line_a, command_line_w;
 static const char *guest_command_line(void)
 {
-    const char *value = getenv("ARKHAM_COMMAND_LINE");
+    const char *value = getenv("VOID_COMMAND_LINE");
     /* Diagnostic bring-up map; tokens and flags were verified in the original UT3 parser. */
-    return value && *value ? value : "\"C:\\Games\\ArkhamCity\\Binaries\\Win32\\BatmanAC.exe\" -nostartupmovies -forcelogflush";
+    return value && *value ? value : "\"" PORT_GAME_EXE_PATH "\" -nostartupmovies " PORT_GAME_ARGS;
 }
 WINAPI_EXPORT(K32, GetCommandLineA, 0)
 {

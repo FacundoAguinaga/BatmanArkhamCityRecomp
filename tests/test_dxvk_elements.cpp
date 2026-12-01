@@ -24,7 +24,7 @@ struct Span { uint32_t address,bytes;int write;
 static std::array<uint8_t,65536> guest;
 static std::vector<Span> spans;
 static bool deny_read,read_only;
-extern "C" void *arkham_dxvk_guest_memory(uint32_t address,uint32_t bytes,int write) {
+extern "C" void *void_dxvk_guest_memory(uint32_t address,uint32_t bytes,int write) {
   spans.push_back({address,bytes,write});
   if(bytes&&(deny_read||uint64_t(address)+bytes>guest.size()||(write&&read_only)))throw std::runtime_error("fixture guest access");
   return reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(guest.data())+address);

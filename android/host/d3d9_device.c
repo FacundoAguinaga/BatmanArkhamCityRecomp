@@ -7,7 +7,7 @@
 d3d_device *g_d3d_device;
 /* The APK supplies physical window dimensions; the shell keeps input's size. */
 extern int void_android_display_size(int *w, int *h) __attribute__((weak));
-extern uint32_t arkham_dxvk_create9(uint32_t sdk) __attribute__((weak));
+extern uint32_t void_dxvk_create9(uint32_t sdk) __attribute__((weak));
 extern void d3d_gl_set_present_interval(uint32_t interval);
 extern void void_native_worker_affinity_begin(void);
 extern void void_native_worker_affinity_end(void);
@@ -101,7 +101,7 @@ static uint32_t adapter_refresh_rate(void)
 {
     /* This is the selected virtual mode's rate; Android separately negotiates
      * the physical Surface refresh. Shell/legacy profiles retain 60 Hz. */
-    const char *text = getenv("ARKHAM_FPS_LIMIT");
+    const char *text = getenv("VOID_FPS_LIMIT");
     if (!text || !*text || *text < '0' || *text > '9') return 60;
     char *end;
     unsigned long value = strtoul(text, &end, 10);
@@ -111,8 +111,8 @@ static uint32_t adapter_refresh_rate(void)
 static int adapter_display_size(uint32_t size[2])
 {
     uint32_t limit = d3d_gl_limits.max_texture ? d3d_gl_limits.max_texture : 8192;
-    uint32_t width = configured_dimension("ARKHAM_RENDER_WIDTH", limit);
-    uint32_t height = configured_dimension("ARKHAM_RENDER_HEIGHT", limit);
+    uint32_t width = configured_dimension("VOID_RENDER_WIDTH", limit);
+    uint32_t height = configured_dimension("VOID_RENDER_HEIGHT", limit);
     /* UE3's fullscreen chooser requires an enumerated 1056x480 mode. Offering
      * only the physical 2780x1264 Surface made it retain legacy 640x480. */
     if (width && height && width >= height) {
@@ -253,13 +253,13 @@ static void_com_class d3d9_class = { "IDirect3D9", 17, d3d9_methods, 0 };
 
 WINAPI_EXPORT("d3d9.dll", Direct3DCreate9, 1)
 {
-    const char *renderer = getenv("ARKHAM_RENDERER");
+    const char *renderer = getenv("VOID_RENDERER");
     if (renderer && !strcmp(renderer, "dxvk")) {
-        if (!arkham_dxvk_create9) {
+        if (!void_dxvk_create9) {
             void_log("[d3d9] DXVK requested but its bridge is unavailable");
             return 0;
         }
-        return arkham_dxvk_create9(ARG(0));
+        return void_dxvk_create9(ARG(0));
     }
     void_log("[d3d9] renderer=gles");
     d3d9_t *d = (d3d9_t *)calloc(1, sizeof *d);
@@ -466,7 +466,7 @@ COM_METHOD(dev, Present, 5)
     d3d_device *d = DEV;
     extern void void_postfx_present(uint32_t);
     void_postfx_present(THIS_);
-    { extern void arkham_adpf_work_end(void); arkham_adpf_work_end(); }
+    { extern void void_adpf_work_end(void); void_adpf_work_end(); }
     d3d_gl_present(d);
     ++d->frame;
     d3d_gl_frame_pace();

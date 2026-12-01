@@ -1,0 +1,16 @@
+{
+  "comment": [
+    "Game-specific inputs of tools/build_android.py.",
+    "wraps: lifted bodies the game layer (android/game) wraps; direct calls reach __wrap_<name>, which calls __real_<name>.",
+    "same_unit_wraps: those of the wraps whose callers may share a translation unit with the lifted body; their calls",
+    "are rewritten to __wrap_<name> before compiling, since --wrap only redirects undefined symbols."
+  ],
+  "wraps": {
+    "sub_00416230": "render_ring_native.c: AllocationContext constructor, acquire after",
+    "sub_00416AC0": "render_ring_native.c: AllocationContext::Commit, release before",
+    "sub_004162A0": "render_ring_native.c: BeginRead, acquire after",
+    "sub_004162F0": "render_ring_native.c: FinishRead, release before",
+    "sub_00B44610": "scaleform_prompts.c: Scaleform's input entry, whose gamepad flag picks the button prompts"
+  },
+  "same_unit_wraps": ["sub_00B44610"]
+}

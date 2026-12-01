@@ -12,7 +12,7 @@ static unsigned calls;
 
 void void_process_exit(uint32_t code, int detach) { (void)detach; _exit((int)code); }
 /* This audio CLI owns no Android surface; graphics calls are fixture errors. */
-void *arkham_dxvk_native_window(void) { void_fatal("graphics call in isolated audio fixture"); }
+void *void_dxvk_native_window(void) { void_fatal("graphics call in isolated audio fixture"); }
 int void_android_render_ready(void) { void_fatal("graphics call in isolated audio fixture"); }
 
 static uint32_t procedure(const char *name)
@@ -176,19 +176,19 @@ int main(void)
     assert(source_integer(source, AL_SOURCE_STATE, scratch + 4) == AL_PAUSED);
     API(alSourcePlay, 1, source);
     noerror(); nap(200);
-    arkham_openal_pause(1); nap(30);
+    void_openal_pause(1); nap(30);
     audio_metrics paused = {0}, still_paused = {0}, m = {0};
     assert(get_metrics(&paused, sizeof paused)); nap(60);
     assert(get_metrics(&still_paused, sizeof still_paused));
     assert(still_paused.callbacks <= paused.callbacks + 2);
-    arkham_openal_pause(0); nap(120);
+    void_openal_pause(0); nap(120);
     assert(get_metrics(&m, sizeof m));
     assert(m.audio_api == 2 && m.stream_state == 4 && m.callbacks > still_paused.callbacks);
     assert(m.frames > 0 && m.nonzero_samples > 0 && !m.nonfinite_samples && m.peak_abs > 0.0001);
     for(unsigned cycle=0;cycle<3;++cycle) {
-        arkham_openal_pause(1);
+        void_openal_pause(1);
         assert(API(alIsSource,1,source) && API(alIsBuffer,1,MEM32(ids)));
-        arkham_openal_pause(0);arkham_openal_pause(0);
+        void_openal_pause(0);void_openal_pause(0);
         API(alSourcePlay,1,source);nap(40);
         audio_metrics next={0};assert(get_metrics(&next,sizeof next));
         assert(next.audio_api==2 && next.stream_state==4 && next.callbacks>m.callbacks);
@@ -233,7 +233,7 @@ int main(void)
     API(alDeleteEffects, 2, 1, ids + 20);
     API(alDeleteFilters, 2, 1, ids + 24);
     API(alDeleteBuffers, 2, 4, ids); noerror();
-    arkham_openal_log_stats();
+    void_openal_log_stats();
     assert(API(alcMakeContextCurrent, 1, 0));
     API(alcDestroyContext, 1, ctx);
     assert(!API(alcMakeContextCurrent, 1, ctx));

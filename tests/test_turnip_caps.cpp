@@ -10,7 +10,7 @@ int main(int argc,char **argv) {
   std::string directory=std::string(argv[1])+"/";
   void *helper=dlopen((directory+"libadrenotools.so").c_str(),RTLD_NOW|RTLD_LOCAL);
   auto open=helper?reinterpret_cast<OpenVulkan>(dlsym(helper,"adrenotools_open_libvulkan")):nullptr;
-  void *loader=open?open(RTLD_NOW|RTLD_LOCAL,1,nullptr,directory.c_str(),directory.c_str(),"libarkham_turnip.so",nullptr,nullptr):nullptr;
+  void *loader=open?open(RTLD_NOW|RTLD_LOCAL,1,nullptr,directory.c_str(),directory.c_str(),"libport_turnip.so",nullptr,nullptr):nullptr;
   auto get=loader?reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(loader,"vkGetInstanceProcAddr")):nullptr;
   if(!get){printf("FAIL custom loader: %s\n",dlerror());return 2;}
   VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};app.pApplicationName="Turnip actual capability probe";app.apiVersion=VK_API_VERSION_1_3;

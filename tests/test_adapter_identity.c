@@ -62,17 +62,17 @@ int main(void)
 {
     alarm(10); assert(void_guest_reserve()); void_threads_init(); void_dispatch_init(); void_machine_enter();
     uint32_t info = void_galloc(1296), size = void_galloc(4); assert(info && size);
-    unsetenv("ARKHAM_ADAPTER_MAC"); online(info, size, 0);
-    setenv("ARKHAM_ADAPTER_MAC", "02AABBCCDDEE", 1); online(info, size, 1);
+    unsetenv("VOID_ADAPTER_MAC"); online(info, size, 0);
+    setenv("VOID_ADAPTER_MAC", "02AABBCCDDEE", 1); online(info, size, 1);
     first_ip = 0xc0a8649a; online(info, size, 1);
-    unsetenv("ARKHAM_ADAPTER_MAC"); online(info, size, 0);
+    unsetenv("VOID_ADAPTER_MAC"); online(info, size, 0);
     const char *invalid[] = {"", "02AABBCCDD", "02AABBCCDDEEFF", "02AABBCCDDEG", "01AABBCCDDEE", "00AABBCCDDEE", "03AABBCCDDEE", "02AABBCCDD+1"};
     for (unsigned i = 0; i < sizeof invalid / sizeof *invalid; ++i) {
-        setenv("ARKHAM_ADAPTER_MAC", invalid[i], 1); online(info, size, 0);
+        setenv("VOID_ADAPTER_MAC", invalid[i], 1); online(info, size, 0);
         interface_mode = 1; MEM32(size) = 0x1234;
         assert(invoke(info, size) == 232 && MEM32(size) == 0x1234); interface_mode = 0;
     }
-    setenv("ARKHAM_ADAPTER_MAC", "02aabbccddee", 1);
+    setenv("VOID_ADAPTER_MAC", "02aabbccddee", 1);
     MEM32(size) = 0; assert(invoke(0, size) == 111 && MEM32(size) == 1280);
     memset(GPTR(info), 0xa5, 1296); MEM32(size) = 1279;
     assert(invoke(info, size) == 111 && MEM32(size) == 1280); unchanged(info, 1296);
@@ -88,7 +88,7 @@ int main(void)
         const uint8_t fixed[] = {2, 0xaa, 0xbb, 0xcc, 0xdd, 0xee}; assert(!memcmp(GPTR(info + 404), fixed, 6));
         assert(!strcmp((char *)GPTR(info + 432), "0.0.0.0") && !strcmp((char *)GPTR(info + 448), "0.0.0.0"));
     }
-    setenv("ARKHAM_ADAPTER_MAC", "aE1122334455", 1); uint8_t parsed[6];
+    setenv("VOID_ADAPTER_MAC", "aE1122334455", 1); uint8_t parsed[6];
     assert(adapter_identity(parsed) && parsed[0] == 0xae && parsed[5] == 0x55);
     void_machine_leave();
     puts("PASS production adapter identity: strict12hex/local-unicast, first MAC stable across IPv4 changes, real online addresses/masks/list, unique virtual records, offline record, old fallback, guarded sizing and 2arg stdcall; synthetic interfaces only");

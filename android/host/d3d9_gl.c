@@ -232,7 +232,7 @@ static void run_gl_init(void *ok) { *(int *)ok = gl_init(); }
  * owns it from here on. */
 int d3d_gl_init(void)
 {
-    const char *limit = getenv("ARKHAM_FPS_LIMIT");
+    const char *limit = getenv("VOID_FPS_LIMIT");
     if (limit) {
         char *end;
         float value = strtof(limit, &end);

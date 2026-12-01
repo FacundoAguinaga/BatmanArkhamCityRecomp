@@ -1,7 +1,7 @@
 /* Files: Windows paths over host directories, file handles, directory
  * enumeration and file mappings.
  *
- * The guest sees one drive. "C:\Games\ArkhamCity" is the read-mostly game
+ * The guest sees one drive. PORT_GAME_ROOT (port_game.h) is the read-mostly game
  * installation; profile folders and the rest of C: are writable directories
  * under the host data root. Every component is resolved case-insensitively,
  * as NTFS lookups are.
@@ -53,10 +53,7 @@ static int mount_count;
 static char game_root[1024], data_root[1024], overlay_root[1024];
 static zm_mount *game_zip;    /* the game part played straight from a stored ZIP */
 static int zip_lookup(const char *windows_path, const zm_entry **entry);
-#ifndef GAME_BIN
-#define GAME_BIN "Binaries\\Win32"   /* Arkham City: BatmanAC.exe sits in Binaries\Win32 */
-#endif
-static char cwd[WIN_MAX_PATH] = "C:\\Games\\ArkhamCity\\" GAME_BIN;
+static char cwd[WIN_MAX_PATH] = PORT_GAME_ROOT "\\" PORT_GAME_BIN;
 static pthread_mutex_t cwd_lock = PTHREAD_MUTEX_INITIALIZER;
 
 const char *void_root_dir(void) { return game_root; }
@@ -308,7 +305,7 @@ int void_files_init(const char *game, const char *data)
     add_mount("C:\\Users\\Player\\AppData", "%s/AppData", data);
     add_mount("C:\\Users\\Public\\Documents", "%s/PublicDocuments", data);
     add_mount("C:\\ProgramData", "%s/ProgramData", data);
-    add_mount("C:\\Games\\ArkhamCity", "%s", game);
+    add_mount(PORT_GAME_ROOT, "%s", game);
     add_mount("C:", "%s/drive_c", data);
     /* PORT_MOUNT_GAME: the folder is the archive's sidecar, which may not exist yet. */
     game_zip = zm_from_env("game");
@@ -505,7 +502,7 @@ static char *overlay_dir(const char *windows_dir)
 {
     char norm[1024];
     if (!overlay_root[0] || !normalize(windows_dir, norm, sizeof norm)) return NULL;
-    static const char game_mount[] = "C:\\Games\\ArkhamCity";
+    static const char game_mount[] = PORT_GAME_ROOT;
     size_t l = sizeof game_mount - 1;
     if (strncasecmp(norm, game_mount, l) || (norm[l] && norm[l] != '\\')) return NULL;
     char *host = (char *)malloc(2048);
@@ -571,7 +568,7 @@ static int zip_any(const zm_entry *e, void *user) { (void)e; (void)user; return 
 /* 1: a stored file of the archive (*entry), 2: one of its directories, 0: neither. */
 static int zip_lookup(const char *windows_path, const zm_entry **entry)
 {
-    static const char game_mount[] = "C:\\Games\\ArkhamCity";
+    static const char game_mount[] = PORT_GAME_ROOT;
     const size_t l = sizeof game_mount - 1;
     char norm[1024];
     if (!game_zip || !windows_path || !normalize(windows_path, norm, sizeof norm) ||
@@ -604,7 +601,7 @@ static void zip_stat(const zm_entry *e, struct stat *st)
 uint8_t *void_files_read_game(const char *relative, size_t *size)
 {
     char windows[1024];
-    int n = snprintf(windows, sizeof windows, "C:\\Games\\ArkhamCity\\%s", relative);
+    int n = snprintf(windows, sizeof windows, PORT_GAME_ROOT "\\%s", relative);
     if (n < 0 || n >= (int)sizeof windows) { errno = ENAMETOOLONG; return NULL; }
     for (char *p = windows; *p; ++p) if (*p == '/') *p = '\\';
     int leaf = 0, error = ENOENT;
@@ -799,21 +796,14 @@ void void_files_std_init(void)
 #define FILE_FLAG_DELETE_ON_CLOSE_ 0x04000000u
 #define FILE_FLAG_BACKUP_SEMANTICS_ 0x02000000u
 
-/* Arkham City's startup movies, which it plays whatever its command line says (-nostartupmovies does
- * nothing): Startup.swf (the WB Games, DC Comics and Rocksteady logos, bac_logo.usm) and, since the port
- * reports an NVIDIA adapter, StartupNV.swf (NVIDIA_TWIMTBP_Bats.usm). The NVIDIA one never plays; the logos
- * are skipped with the launcher's "skip intro" (PORT_SKIP_INTRO, skipping when absent). A missing movie is
- * one the game passes over. */
+/* Files the game hides (port_game_hidden_file), e.g. startup movies: a missing one is passed over. */
 static int skipped_movie(const char *path)
 {
     const char *name = strrchr(path, '\\');
     name = name ? name + 1 : path;
     const char *slash = strrchr(name, '/');
     if (slash) name = slash + 1;
-    if (!strcasecmp(name, "StartupNV.swf")) return 1;
-    if (strcasecmp(name, "Startup.swf")) return 0;
-    const char *value = getenv("PORT_SKIP_INTRO");
-    return !value || !*value || (strcmp(value, "0") && strcmp(value, "false"));
+    return port_game_hidden_file(name);
 }
 
 /* Host side of CreateFile: runs with the guest machine released, so it only
@@ -1830,7 +1820,7 @@ static int zip_child(const zm_entry *e, void *user)
 
 static void zip_gather(find_t *f, const char *norm_dir, const char *pattern, int dots)
 {
-    const char *folder = norm_dir + sizeof "C:\\Games\\ArkhamCity" - 1;
+    const char *folder = norm_dir + sizeof PORT_GAME_ROOT - 1;
     while (*folder == '\\') ++folder;
     zip_children c = { f, pattern, *folder ? strlen(folder) + 1 : 0, 0, "" };
     static const char *const dot_names[] = {".", ".."};
@@ -2177,44 +2167,9 @@ WINAPI_EXPORT(K32, SetFileTime, 4)
     return 1;
 }
 
-/* PC texts that do not fit a handheld: the title's "Click to Start" ([UI] PressStart, shown alternating with the
- * consoles' "Press START" while a pad is connected) and the quit confirmations that mention the desktop ([UI] Exit
- * from the pause menu, ExitToDesktopMsg from the main menu), all in BmGame/Localization/<LANG>/PC.<LANG>
- * (UTF-16 with a BOM). The port serves copies with those lines changed from the overlay (userdata/Overlay, which
- * replaces installation files for reading); a copy is rewritten only when it differs. */
-static const struct { const char *folder, *file, *key, *text; } port_texts[] = {
-    {"INT", "PC.int", "PressStart", "Tap to Start"},
-    {"INT", "PC.int", "Exit", "Are you sure you wish to quit the game? Any unsaved progress will be lost."},
-    {"INT", "PC.int", "ExitToDesktopMsg", "Are you sure you wish to quit the game?"},
-    {"DEU", "PC.DEU", "PressStart", "Zum Starten tippen"},
-    {"DEU", "PC.DEU", "Exit", "Bist du sicher, dass du das Spiel beenden m\xC3\xB6" "chtest? Jeglicher nicht gespeicherte Fortschritt geht verloren."},
-    {"DEU", "PC.DEU", "ExitToDesktopMsg", "Bist du sicher, dass du das Spiel beenden m\xC3\xB6" "chtest?"},
-    {"ESM", "PC.ESM", "PressStart", "Toca para Iniciar"},
-    {"ESM", "PC.ESM", "Exit", "\xC2\xBFSeguro que deseas salir del juego? Se perder\xC3\xA1 todo el progreso que no haya sido guardado."},
-    {"ESM", "PC.ESM", "ExitToDesktopMsg", "\xC2\xBFSeguro que deseas salir del juego?"},
-    {"ESN", "PC.ESN", "PressStart", "Toca para empezar"},
-    {"ESN", "PC.ESN", "Exit", "\xC2\xBFSeguro que deseas salir del juego? Se perder\xC3\xA1n todos los avances no guardados."},
-    {"ESN", "PC.ESN", "ExitToDesktopMsg", "\xC2\xBF" "Est\xC3\xA1s seguro de que quieres salir del juego?"},
-    {"FRA", "PC.FRA", "PressStart", "Touchez pour commencer"},
-    {"FRA", "PC.FRA", "Exit", "Voulez-vous vraiment quitter le jeu ? Toute progression non sauvegard\xC3\xA9" "e sera perdue."},
-    {"FRA", "PC.FRA", "ExitToDesktopMsg", "Voulez-vous vraiment quitter le jeu ?"},
-    {"ITA", "PC.ITA", "PressStart", "Tocca per iniziare"},
-    {"ITA", "PC.ITA", "ExitToDesktopMsg", "Vuoi davvero uscire dal gioco?"},
-    {"JPN", "PC.JPN", "PressStart", "\xE3\x82\xBF\xE3\x83\x83\xE3\x83\x97\xE3\x81\x97\xE3\x81\xA6\xE3\x82\xB9\xE3\x82\xBF\xE3\x83\xBC\xE3\x83\x88"},
-    {"JPN", "PC.JPN", "Exit", "\xE6\x9C\xAC\xE5\xBD\x93\xE3\x81\xAB\xE3\x82\xB2\xE3\x83\xBC\xE3\x83\xA0\xE3\x82\x92\xE7\xB5\x82\xE4\xBA\x86\xE3\x81\x97\xE3\x81\xBE\xE3\x81\x99\xE3\x81\x8B?\\n\xE3\x82\xBB\xE3\x83\xBC\xE3\x83\x96\xE3\x81\x95\xE3\x82\x8C\xE3\x81\xA6\xE3\x81\x84\xE3\x81\xAA\xE3\x81\x84\xE5\x86\x85\xE5\xAE\xB9\xE3\x81\xAF\xE5\xA4\xB1\xE3\x82\x8F\xE3\x82\x8C\xE3\x81\xBE\xE3\x81\x99\xE3\x80\x82"},
-    {"JPN", "PC.JPN", "ExitToDesktopMsg", "\xE6\x9C\xAC\xE5\xBD\x93\xE3\x81\xAB\xE3\x82\xB2\xE3\x83\xBC\xE3\x83\xA0\xE3\x82\x92\xE7\xB5\x82\xE4\xBA\x86\xE3\x81\x97\xE3\x81\xBE\xE3\x81\x99\xE3\x81\x8B?"},
-    {"KOR", "PC.KOR", "PressStart", "\xEC\x8B\x9C\xEC\x9E\x91\xED\x95\x98\xEB\xA0\xA4\xEB\xA9\xB4 \xED\x83\xAD\xED\x95\x98\xEC\x8B\xAD\xEC\x8B\x9C\xEC\x98\xA4"},
-    {"KOR", "PC.KOR", "Exit", "\xEA\xB2\x8C\xEC\x9E\x84\xEC\x9D\x84 \xEC\xA2\x85\xEB\xA3\x8C\xED\x95\x98\xEC\x8B\x9C\xEA\xB2\xA0\xEC\x8A\xB5\xEB\x8B\x88\xEA\xB9\x8C? \xEC\xA0\x80\xEC\x9E\xA5\xEB\x90\x98\xEC\xA7\x80 \xEC\x95\x8A\xEC\x9D\x80 \xEB\x82\xB4\xEC\x9A\xA9\xEC\x9D\x80 \xEC\x82\xAC\xEB\x9D\xBC\xEC\xA7\x91\xEB\x8B\x88\xEB\x8B\xA4."},
-    {"KOR", "PC.KOR", "ExitToDesktopMsg", "\xEA\xB2\x8C\xEC\x9E\x84\xEC\x9D\x84 \xEC\xA2\x85\xEB\xA3\x8C\xED\x95\x98\xEC\x8B\x9C\xEA\xB2\xA0\xEC\x8A\xB5\xEB\x8B\x88\xEA\xB9\x8C?"},
-    {"POL", "PC.POL", "PressStart", "Dotknij, \xC5\xBC" "eby zacz\xC4\x85\xC4\x87"},
-    {"POR", "PC.POR", "PressStart", "Toque para Iniciar"},
-    {"POR", "PC.POR", "Exit", "Tem certeza de que quer sair do jogo? Qualquer progresso n\xC3\xA3o salvo ser\xC3\xA1 perdido."},
-    {"POR", "PC.POR", "ExitToDesktopMsg", "Tem certeza de que quer sair do jogo?"},
-    {"RUS", "PC.RUS", "PressStart", "\xD0\x9A\xD0\xBE\xD1\x81\xD0\xBD\xD0\xB8\xD1\x82\xD0\xB5\xD1\x81\xD1\x8C, \xD1\x87\xD1\x82\xD0\xBE\xD0\xB1\xD1\x8B \xD0\xBD\xD0\xB0\xD1\x87\xD0\xB0\xD1\x82\xD1\x8C"},
-    {"RUS", "PC.RUS", "Exit", "\xD0\x92\xD1\x8B \xD1\x83\xD0\xB2\xD0\xB5\xD1\x80\xD0\xB5\xD0\xBD\xD1\x8B, \xD1\x87\xD1\x82\xD0\xBE \xD1\x85\xD0\xBE\xD1\x82\xD0\xB8\xD1\x82\xD0\xB5 \xD0\xB2\xD1\x8B\xD0\xB9\xD1\x82\xD0\xB8 \xD0\xB8\xD0\xB7 \xD0\xB8\xD0\xB3\xD1\x80\xD1\x8B? \xD0\x92\xD1\x81\xD0\xB5 \xD0\xBD\xD0\xB5\xD1\x81\xD0\xBE\xD1\x85\xD1\x80\xD0\xB0\xD0\xBD\xD0\xB5\xD0\xBD\xD0\xBD\xD1\x8B\xD0\xB5 \xD0\xB4\xD0\xB0\xD0\xBD\xD0\xBD\xD1\x8B\xD0\xB5 \xD0\xB1\xD1\x83\xD0\xB4\xD1\x83\xD1\x82 \xD0\xBF\xD0\xBE\xD1\x82\xD0\xB5\xD1\x80\xD1\x8F\xD0\xBD\xD1\x8B."},
-    {"RUS", "PC.RUS", "ExitToDesktopMsg", "\xD0\x92\xD1\x8B \xD1\x83\xD0\xB2\xD0\xB5\xD1\x80\xD0\xB5\xD0\xBD\xD1\x8B, \xD1\x87\xD1\x82\xD0\xBE \xD1\x85\xD0\xBE\xD1\x82\xD0\xB8\xD1\x82\xD0\xB5 \xD0\xB2\xD1\x8B\xD0\xB9\xD1\x82\xD0\xB8 \xD0\xB8\xD0\xB7 \xD0\xB8\xD0\xB3\xD1\x80\xD1\x8B?"},
-};
-
+/* Lines of the installation's UTF-16 text files the port serves changed (port_game_texts, port_game.h), e.g.
+ * PC texts that do not fit a handheld. The copies come from the overlay (userdata/Overlay, which replaces
+ * installation files for reading); a copy is rewritten only when it differs. */
 /* UTF-8 (BMP only) to UTF-16LE; returns the units written. */
 static size_t utf16_from_utf8(const char *s, uint16_t *out, size_t cap)
 {
@@ -2290,12 +2245,13 @@ void void_files_port_texts(void)
     char root[1024];
     snprintf(root, sizeof root, "%s/Overlay", data_root);
     int written = 0, kept = 0, missing = 0;
-    const size_t count = sizeof port_texts / sizeof port_texts[0];
+    const port_text *port_texts = port_game_texts;
+    const size_t count = port_game_text_count;
     for (size_t i = 0; i < count; ) {
         size_t next = i;
-        while (next < count && !strcmp(port_texts[next].file, port_texts[i].file)) ++next;
+        while (next < count && !strcmp(port_texts[next].path, port_texts[i].path)) ++next;
         char win[256];
-        snprintf(win, sizeof win, "C:\\Games\\ArkhamCity\\BmGame\\Localization\\%s\\%s", port_texts[i].folder, port_texts[i].file);
+        snprintf(win, sizeof win, PORT_GAME_ROOT "\\%s", port_texts[i].path);
         size_t size = 0;
         unsigned char *data = read_game_file(win, &size);
         if (!data || size < 4 || data[0] != 0xFF || data[1] != 0xFE) { free(data); i = next; continue; }
@@ -2310,8 +2266,10 @@ void void_files_port_texts(void)
         char *host = to_host_ex(win, 0, NULL, NULL, NULL);
         if (host && !strncmp(host, game_root, strlen(game_root)))
             snprintf(path, sizeof path, "%s%s", root, host + strlen(game_root));
-        else
-            snprintf(path, sizeof path, "%s/BmGame/Localization/%s/%s", root, port_texts[i].folder, port_texts[i].file);
+        else {
+            snprintf(path, sizeof path, "%s/%s", root, port_texts[i].path);
+            for (char *c = path + strlen(root); *c; ++c) if (*c == '\\') *c = '/';
+        }
         free(host);
         snprintf(dir, sizeof dir, "%s", path);
         char *slash = strrchr(dir, '/');
@@ -2332,6 +2290,6 @@ void void_files_port_texts(void)
         i = next;
     }
     void_files_set_overlay(root);
-    void_log("[void] port texts: %d PC localization file(s) written, %d current, %d line(s) not found; overlay %s",
+    void_log("[void] port texts: %d text file(s) written, %d current, %d line(s) not found; overlay %s",
              written, kept, missing, root);
 }

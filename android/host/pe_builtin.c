@@ -9,7 +9,7 @@
 #define LINKED(symbol, file) \
     ".globl " #symbol "\n.hidden " #symbol "\n.balign 16\n" #symbol ":\n.incbin \"" file "\"\n" \
     ".globl " #symbol "_end\n.hidden " #symbol "_end\n" #symbol "_end:\n"
-__asm__(".pushsection .rodata.arkham_images,\"a\"\n"
+__asm__(".pushsection .rodata.void_images,\"a\"\n"
 #define PE_TABLE_LINKED
 #include "pe_tables.inc"
 #undef PE_TABLE_LINKED

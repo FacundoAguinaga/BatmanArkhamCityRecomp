@@ -11,13 +11,13 @@ static HRESULT bridge_query_getdata(IDirect3DQuery9 *query, void *out, DWORD byt
     uint32_t args[] = {guest, bytes, flags};
     memcpy(memory<uint8_t>(guest, bytes, true), out, bytes);
     uint32_t before = *memory<uint32_t>(guest);
-    uint32_t hr = arkham_dxvk_native_call(unsigned(Kind::IDirect3DQuery9), query, 7, args);
+    uint32_t hr = void_dxvk_native_call(unsigned(Kind::IDirect3DQuery9), query, 7, args);
     if (hr == S_FALSE) assert(*memory<uint32_t>(guest) == before);
     memcpy(out, memory<uint8_t>(guest, bytes), bytes);
     return HRESULT(hr);
 }
 
-#define ARKHAM_ORACLE_QUERY_GETDATA bridge_query_getdata
+#define VOID_ORACLE_QUERY_GETDATA bridge_query_getdata
 #define main native_gpu_oracle_main
 #include "test_dxvk_occlusion_gpu.cpp"
 #undef main

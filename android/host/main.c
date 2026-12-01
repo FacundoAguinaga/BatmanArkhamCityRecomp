@@ -16,13 +16,13 @@ extern int void_function_coverage_start(const char *userdata);
 void void_process_exit(uint32_t code, int run_detach)
 {
     if (run_detach) void_modules_detach_all(1);
-    void_log("[arkham] process exit %u", code);
+    void_log("[host] process exit %u", code);
     void_log_flush();
     void_crash_exit(code);
     _exit((int)code);
 }
 
-int arkham_game_main(const char *game, const char *data, int selftest)
+int void_host_main(const char *game, const char *data, int selftest)
 {
     setvbuf(stderr, NULL, _IONBF, 0);
     void_install_fault_handlers();
@@ -31,12 +31,12 @@ int arkham_game_main(const char *game, const char *data, int selftest)
         return 66;
     }
     char log_path[1024];
-    if (snprintf(log_path, sizeof log_path, "%s/arkham.log", data) >= (int)sizeof log_path) return 64;
+    if (snprintf(log_path, sizeof log_path, "%s/" PORT_LOG_FILE, data) >= (int)sizeof log_path) return 64;
     void_log_open(log_path);
 #ifdef VOID_FUNCTION_COVERAGE
     if (!void_function_coverage_start(data)) return 69;
 #endif
-    void_log("[arkham] ARM64 static host: game=%s data=%s", game, data);
+    void_log("[host] ARM64 static host (" PORT_GAME_NAME "): game=%s data=%s", game, data);
     if (!void_guest_reserve()) return 65;
     void_threads_init();
     void_dispatch_init();
@@ -60,20 +60,20 @@ int arkham_game_main(const char *game, const char *data, int selftest)
         void_machine_leave();
         return 0;
     }
-    void_log("[arkham] starting lifted BatmanAC.exe at %08X", entry);
+    void_log("[host] starting lifted " PORT_GAME_EXE " at %08X", entry);
     uint32_t result = void_call_guest(entry, 0, NULL, 1);
-    void_log("[arkham] BatmanAC.exe entry returned %08X", result);
+    void_log("[host] " PORT_GAME_EXE " entry returned %08X", result);
     void_machine_leave();
     return (int)result;
 }
 
 #ifndef PORT_ANDROID_APP
 /* The command-line build has no window: DXVK (android/dxvk/bridge.cpp) gets none. */
-void *arkham_dxvk_native_window(void) { return NULL; }
+void *void_dxvk_native_window(void) { return NULL; }
 
 int main(int argc, char **argv)
 {
-    const char *game = "/sdcard/ArkhamCity/game", *data = "/sdcard/ArkhamCity/userdata";
+    const char *game = PORT_GAME_STORAGE "/game", *data = PORT_GAME_STORAGE "/userdata";
     int selftest = 0;
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--game") && i + 1 < argc) game = argv[++i];
@@ -82,7 +82,7 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "-v")) void_verbose = 1;
         else { fprintf(stderr, "unknown or incomplete option %s\n", argv[i]); return 64; }
     }
-    int code = arkham_game_main(game, data, selftest);
+    int code = void_host_main(game, data, selftest);
     void_process_exit((uint32_t)code, 0);
 }
 #endif

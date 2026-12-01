@@ -14,7 +14,7 @@
 #include <time.h>
 #include <unistd.h>
 
-int arkham_game_main(const char *, const char *, int);
+int void_host_main(const char *, const char *, int);
 static ANativeWindow *window;
 static pthread_mutex_t window_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t window_cond = PTHREAD_COND_INITIALIZER;
@@ -29,11 +29,11 @@ static char game_dir[1024], data_dir[1024];
 static JavaVM *crypto_vm;
 static jclass crypto_class;
 static jmethodID crypto_transform, crypto_adapter_mac;
-extern void arkham_openal_pause(int paused) __attribute__((weak));
-extern void arkham_openal_log_stats(void) __attribute__((weak));
-extern void arkham_adpf_cancel(int blocked);
-extern void arkham_adpf_thread_close(void);
-extern void arkham_adpf_set_target(int fps);
+extern void void_openal_pause(int paused) __attribute__((weak));
+extern void void_openal_log_stats(void) __attribute__((weak));
+extern void void_adpf_cancel(int blocked);
+extern void void_adpf_thread_close(void);
+extern void void_adpf_set_target(int fps);
 
 static int crypto_exception(JNIEnv *env)
 {
@@ -47,7 +47,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved)
     (void)reserved;
     JNIEnv *env = NULL;
     if ((*vm)->GetEnv(vm, (void **)&env, JNI_VERSION_1_6) != JNI_OK) return JNI_ERR;
-    jclass local = (*env)->FindClass(env, "com/arkhamrecomp/port/PortCrypto");
+    jclass local = (*env)->FindClass(env, PORT_JAVA_PACKAGE "/PortCrypto");
     int failed = crypto_exception(env);
     if (!local || failed) return JNI_ERR;
     crypto_class = (jclass)(*env)->NewGlobalRef(env, local);
@@ -159,7 +159,7 @@ static int crypto_set_adapter_identity(JNIEnv *env)
     if (!value || failed) error = ENOMEM;
     else {
         if (strlen(value) != 12 || strspn(value, "0123456789abcdefABCDEF") != 12) error = EINVAL;
-        else if (setenv("ARKHAM_ADAPTER_MAC", value, 1)) error = errno;
+        else if (setenv("VOID_ADAPTER_MAC", value, 1)) error = errno;
         (*env)->ReleaseStringUTFChars(env, identity, value);
     }
     (*env)->DeleteLocalRef(env, identity);
@@ -186,9 +186,9 @@ void void_android_frame_presented(void)
         __atomic_store_n(&frame_intervals, n + 1, __ATOMIC_RELEASE);
     }
     last_present = now;
-    if (arkham_openal_log_stats && now - last_audio_stats >= UINT64_C(5000000000)) {
+    if (void_openal_log_stats && now - last_audio_stats >= UINT64_C(5000000000)) {
         last_audio_stats = now;
-        arkham_openal_log_stats();
+        void_openal_log_stats();
     }
 }
 
@@ -204,7 +204,7 @@ void void_android_gpu_strings(const char *renderer, const char *version)
     pthread_mutex_unlock(&gpu_strings_lock);
 }
 
-JNIEXPORT jstring JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeGpuStrings(JNIEnv *env, jclass type)
+JNIEXPORT jstring JNICALL PORT_JNI(GameActivity, nativeGpuStrings)(JNIEnv *env, jclass type)
 {
     (void)type;
     char text[sizeof gpu_renderer + sizeof gpu_version + 2];
@@ -216,7 +216,7 @@ JNIEXPORT jstring JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeGpuStrin
     return (*env)->NewStringUTF(env, text);
 }
 
-JNIEXPORT jlong JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeFrameTimes(JNIEnv *env, jclass type, jintArray out)
+JNIEXPORT jlong JNICALL PORT_JNI(GameActivity, nativeFrameTimes)(JNIEnv *env, jclass type, jintArray out)
 {
     (void)type;
     uint64_t n = __atomic_load_n(&frame_intervals, __ATOMIC_ACQUIRE);
@@ -267,7 +267,7 @@ void *void_android_window(void)
     return void_android_window_current(&serial, 1);
 }
 
-void *arkham_dxvk_native_window(void)
+void *void_dxvk_native_window(void)
 {
     pthread_mutex_lock(&window_lock);
     ANativeWindow *result = window;
@@ -284,7 +284,7 @@ void void_android_window_ack(uint32_t serial)
     pthread_mutex_unlock(&window_lock);
 }
 
-JNIEXPORT void JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeSurface(JNIEnv *env, jclass type, jobject surface)
+JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeSurface)(JNIEnv *env, jclass type, jobject surface)
 {
     (void)type;
     ANativeWindow *next = surface ? ANativeWindow_fromSurface(env, surface) : NULL;
@@ -299,7 +299,7 @@ JNIEXPORT void JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeSurface(JNI
     if (window) { display_width = ANativeWindow_getWidth(window); display_height = ANativeWindow_getHeight(window); }
     uint32_t serial = ++window_serial;
     /* Atomic epoch invalidation only: no API/TLS/session work under this lock. */
-    arkham_adpf_cancel(!window || (void_audio_pause_state() & 1u));
+    void_adpf_cancel(!window || (void_audio_pause_state() & 1u));
     pthread_cond_broadcast(&window_cond);
     if (!surface && old) {
         struct timespec until;
@@ -322,7 +322,7 @@ static void release_input(void)
     void_input_mouse_snapshot(&dx, &dy, &dz, buttons);
 }
 
-JNIEXPORT void JNICALL Java_com_arkhamrecomp_port_GameActivity_nativePause(JNIEnv *env, jclass type, jboolean pause)
+JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativePause)(JNIEnv *env, jclass type, jboolean pause)
 {
     (void)env; (void)type;
     uint64_t state = void_audio_pause_state(), next;
@@ -330,9 +330,9 @@ JNIEXPORT void JNICALL Java_com_arkhamrecomp_port_GameActivity_nativePause(JNIEn
         if ((state & 1u) == (pause ? 1u : 0u)) break;
         next = ((state & ~UINT64_C(1)) + 2u) | (pause ? 1u : 0u);
     } while (!__atomic_compare_exchange_n(&pause_state, &state, next, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
-    arkham_adpf_cancel(!void_android_render_ready());
+    void_adpf_cancel(!void_android_render_ready());
     if (pause) release_input();
-    if (arkham_openal_pause) arkham_openal_pause(pause != JNI_FALSE);
+    if (void_openal_pause) void_openal_pause(pause != JNI_FALSE);
 }
 
 /* A part's folder as the launcher chose it (PORT_PART_<ID>, launcher/native/port_env.h), else
@@ -358,26 +358,26 @@ static int skip_intro(void)
 static void *run_game(void *unused)
 {
     (void)unused;
-    int result = arkham_game_main(game_dir, data_dir, 0);
-    arkham_adpf_thread_close();
+    int result = void_host_main(game_dir, data_dir, 0);
+    void_adpf_thread_close();
     __atomic_store_n(&game_result, result, __ATOMIC_RELEASE);
-    void_log("[arkham] Android game thread returned %d", result);
+    void_log("[host] Android game thread returned %d", result);
     return NULL;
 }
 
-JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeConfigure(JNIEnv *env, jclass type, jint fps, jint query_wait_us, jint precache_wait_us, jboolean benchmark)
+JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeConfigure)(JNIEnv *env, jclass type, jint fps, jint query_wait_us, jint precache_wait_us, jboolean benchmark)
 {
     (void)env; (void)type;
     if (game_started) return EBUSY;
     if (fps < 1 || fps > 1000 || query_wait_us < 0 || query_wait_us > 1000 || precache_wait_us < 0 || precache_wait_us > 1000) return EINVAL;
     char wait_value[16];
     snprintf(wait_value, sizeof wait_value, "%d", query_wait_us);
-    if (setenv("ARKHAM_DXVK_QUERY_WAIT_US", wait_value, 1)) return errno;
+    if (setenv("VOID_DXVK_QUERY_WAIT_US", wait_value, 1)) return errno;
     snprintf(wait_value, sizeof wait_value, "%d", precache_wait_us);
-    if (setenv("ARKHAM_PRECACHE_WAIT_US", wait_value, 1)) return errno;
+    if (setenv("VOID_PRECACHE_WAIT_US", wait_value, 1)) return errno;
     selected_fps = fps;
     benchmark_start = benchmark != JNI_FALSE;
-    arkham_adpf_set_target(fps);
+    void_adpf_set_target(fps);
     pthread_mutex_lock(&window_lock);
     if (window) {
         typedef int32_t (*set_frame_rate_fn)(ANativeWindow *, float, int8_t);
@@ -388,7 +388,7 @@ JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeConfigure(J
     return 0;
 }
 
-JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeStart(JNIEnv *env, jclass type, jstring data, jstring renderer, jboolean fixed_seed, jint render_width, jint render_height, jint execution_mode)
+JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeStart)(JNIEnv *env, jclass type, jstring data, jstring renderer, jboolean fixed_seed, jint render_width, jint render_height, jint execution_mode)
 {
     (void)type;
     if (!renderer || !data || render_width < 8 || render_width > 8192 || render_height < 8 || render_height > 8192 || render_width < render_height || execution_mode < 0 || execution_mode > 1) return EINVAL;
@@ -399,32 +399,32 @@ JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeStart(JNIEn
     int valid = !strcmp(mode, "gles") || !strcmp(mode, "dxvk") || turnip;
     int mode_error = 0;
     if (valid && !game_started &&
-        (setenv("ARKHAM_RENDERER", turnip ? "dxvk" : mode, 1) ||
-         setenv("ARKHAM_VULKAN_DRIVER", turnip ? "turnip" : "system", 1) ||
-         setenv("ARKHAM_DXVK_TURNIP", turnip ? "1" : "0", 1))) mode_error = errno;
+        (setenv("VOID_RENDERER", turnip ? "dxvk" : mode, 1) ||
+         setenv("VOID_VULKAN_DRIVER", turnip ? "turnip" : "system", 1) ||
+         setenv("VOID_DXVK_TURNIP", turnip ? "1" : "0", 1))) mode_error = errno;
     (*env)->ReleaseStringUTFChars(env, renderer, mode);
     if (!valid) return EINVAL;
     if (mode_error) return mode_error;
     if (game_started) return 0;
-    if (setenv("ARKHAM_EXECUTION_MODE", execution_mode ? "exact" : "optimal", 1)) return errno;
+    if (setenv("VOID_EXECUTION_MODE", execution_mode ? "exact" : "optimal", 1)) return errno;
     /* Keep the serialized guest on the strongest-core policy to avoid
      * migration/lower-capacity placement; native workers retain Android's mask. */
     if (setenv("VOID_BIG_CORES", "1", 1)) return errno;
     char render_size[16];
     snprintf(render_size, sizeof render_size, "%d", render_width);
-    if (setenv("ARKHAM_RENDER_WIDTH", render_size, 1)) return errno;
+    if (setenv("VOID_RENDER_WIDTH", render_size, 1)) return errno;
     snprintf(render_size, sizeof render_size, "%d", render_height);
-    if (setenv("ARKHAM_RENDER_HEIGHT", render_size, 1)) return errno;
+    if (setenv("VOID_RENDER_HEIGHT", render_size, 1)) return errno;
     snprintf(render_size, sizeof render_size, "%d", selected_fps);
-    if (setenv("ARKHAM_FPS_LIMIT", render_size, 1) || setenv("DXVK_FRAME_RATE", render_size, 1)) return errno;
-    /* Arkham City: no map argument (the front end). The resolution is the game's own (BmEngine.ini
-     * [SystemSettings] ResX/ResY); the Android surface scales the frame to the screen. */
+    if (setenv("VOID_FPS_LIMIT", render_size, 1) || setenv("DXVK_FRAME_RATE", render_size, 1)) return errno;
+    /* The game's own arguments (port_game.h). The resolution is the game's own (its ini); the Android surface
+     * scales the frame to the screen. */
     char command_line[256];
     int command_size = snprintf(command_line, sizeof command_line,
-        "\"C:\\Games\\ArkhamCity\\Binaries\\Win32\\BatmanAC.exe\"%s -forcelogflush%s",
+        "\"" PORT_GAME_EXE_PATH "\" " PORT_GAME_ARGS "%s%s",
         skip_intro() ? " -nostartupmovies" : "", fixed_seed ? " -fixedseed" : "");
     if (command_size < 0 || command_size >= (int)sizeof command_line) return EOVERFLOW;
-    if (setenv("ARKHAM_COMMAND_LINE", command_line, 1)) return errno;
+    if (setenv("VOID_COMMAND_LINE", command_line, 1)) return errno;
     const char *user = (*env)->GetStringUTFChars(env, data, NULL);
     if (!user) return -1;
     int size = snprintf(data_dir, sizeof data_dir, "%s", user);
@@ -501,18 +501,20 @@ JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeStart(JNIEn
                 void_log("[dxvk] TU_DEBUG from turnip-flags.txt: %s", flags);
             }
         }
-        /* Arkham City on the Adreno 650: a submission of the title scene fails in Turnip's GMEM (tiled)
-         * path and DXVK then deadlocks in finishCmdLists -> waitForIdle; with sysmem rendering the title
-         * runs (nolrz and noubwc alone do not help). A turnip-flags.txt with "gmem" keeps tiling. */
+        /* PORT_TURNIP_SYSMEM (port_game.h): the game renders through Turnip's sysmem path unless
+         * turnip-flags.txt says "gmem" (Arkham City: the title scene's submission fails in GMEM on the
+         * Adreno 650 and DXVK then deadlocks in finishCmdLists -> waitForIdle). */
         if (!getenv("TU_DEBUG")) setenv("TU_DEBUG", "", 1);
+#if PORT_TURNIP_SYSMEM
         if (!strstr(getenv("TU_DEBUG"), "sysmem") && !strstr(getenv("TU_DEBUG"), "gmem")) {
             char tu_debug[300];
             snprintf(tu_debug, sizeof tu_debug, "%s,sysmem", getenv("TU_DEBUG"));
             if (setenv("TU_DEBUG", tu_debug, 1)) return errno;
         }
+#endif
         void_log("[dxvk] TU_DEBUG=%s", getenv("TU_DEBUG"));
     } else unsetenv("TU_DEBUG_FILE");
-    int folder_error = part_folder(game_dir, sizeof game_dir, "PORT_PART_GAME", "/sdcard/ArkhamCity/game");
+    int folder_error = part_folder(game_dir, sizeof game_dir, "PORT_PART_GAME", PORT_GAME_STORAGE "/game");
     if (folder_error) return folder_error;
     pthread_attr_t attr;
     pthread_attr_init(&attr);
@@ -526,7 +528,7 @@ JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeStart(JNIEn
     return 0;
 }
 
-JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeStatus(JNIEnv *env, jclass type)
+JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeStatus)(JNIEnv *env, jclass type)
 {
     (void)env; (void)type;
     int result = __atomic_load_n(&game_result, __ATOMIC_ACQUIRE);
@@ -534,27 +536,27 @@ JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeStatus(JNIE
     return __atomic_load_n(&frame_ready, __ATOMIC_ACQUIRE) ? INT_MAX : INT_MIN;
 }
 
-JNIEXPORT void JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeKey(JNIEnv *env, jclass type, jint vk, jboolean down)
+JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeKey)(JNIEnv *env, jclass type, jint vk, jboolean down)
 {
     (void)env; (void)type;
     if (vk > 0 && vk < 256) void_input_key((uint32_t)vk, down);
 }
 
-JNIEXPORT void JNICALL Java_com_arkhamrecomp_port_GameActivity_nativeButton(JNIEnv *env, jclass type, jboolean down)
+JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativeButton)(JNIEnv *env, jclass type, jboolean down)
 {
     (void)env; (void)type;
     void_input_mouse_button(0, down);
 }
 
 extern void void_power_android_snapshot(int plugged, int present, int level, int scale, int status);
-JNIEXPORT void JNICALL Java_com_arkhamrecomp_port_GameActivity_nativePower(JNIEnv *env, jclass type,
+JNIEXPORT void JNICALL PORT_JNI(GameActivity, nativePower)(JNIEnv *env, jclass type,
     jint plugged, jint present, jint level, jint scale, jint status)
 {
     (void)env; (void)type;
     void_power_android_snapshot(plugged, present, level, scale, status);
 }
 
-JNIEXPORT jboolean JNICALL Java_com_arkhamrecomp_port_GameActivity_nativePointer(JNIEnv *env, jclass type,
+JNIEXPORT jboolean JNICALL PORT_JNI(GameActivity, nativePointer)(JNIEnv *env, jclass type,
     jfloat x, jfloat y, jboolean relative)
 {
     (void)env; (void)type;

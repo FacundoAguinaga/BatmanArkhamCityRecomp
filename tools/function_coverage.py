@@ -296,9 +296,9 @@ def main():
     report.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "inventory":
-        from build_android import generated_sources, WRAPS
+        from build_android import generated_sources, host_c_sources, WRAPS
         sources, _ = generated_sources(args.generated.resolve())
-        plan = CoveragePlan.create(args.generated, sources, (ROOT / "android/host").glob("*.c"), WRAPS, args.output)
+        plan = CoveragePlan.create(args.generated, sources, host_c_sources(), WRAPS, args.output)
         print(json.dumps({"entries": len(plan.manifest["entries"]), "identity_sha256": plan.manifest["identity_sha256"],
                           "manifest": str(plan.manifest_path)}))
     else:

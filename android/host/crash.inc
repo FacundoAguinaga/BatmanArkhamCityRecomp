@@ -15,7 +15,7 @@ void void_crash_open(const char *log_path)
     char path[1100];
     const char *name = strrchr(log_path, '/');
     if (!name || (size_t)(name - log_path) > sizeof path - 32) return;
-    snprintf(path, sizeof path, "%.*s/arkham-crash.txt", (int)(name - log_path), log_path);
+    snprintf(path, sizeof path, "%.*s/" PORT_CRASH_FILE, (int)(name - log_path), log_path);
     if (crash_fd >= 0) close(crash_fd);
     crash_fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0600);
     __atomic_store_n(&crash_written, 0, __ATOMIC_RELAXED);

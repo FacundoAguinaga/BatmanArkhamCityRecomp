@@ -27,25 +27,25 @@ int main(int argc, char **argv)
     (void)argv;
     alarm(10);
     assert(void_guest_reserve()); void_threads_init(); void_dispatch_init(); void_machine_enter();
-    unsetenv("ARKHAM_RENDERER"); unsetenv("ARKHAM_RENDER_WIDTH"); unsetenv("ARKHAM_RENDER_HEIGHT"); unsetenv("ARKHAM_FPS_LIMIT");
+    unsetenv("VOID_RENDERER"); unsetenv("VOID_RENDER_WIDTH"); unsetenv("VOID_RENDER_HEIGHT"); unsetenv("VOID_FPS_LIMIT");
     void_input_set_screen_size(640, 480);
     const void_shim *create = void_shim_find("d3d9.dll", "Direct3DCreate9", 0); assert(create);
     uint32_t sdk = 32, parent = void_call_guest(void_thunk(create->fn, create->name), 1, &sdk, 1); assert(parent);
     uint32_t output = void_galloc(64), pp = void_galloc(56), slot = void_galloc(4);
     display(parent, output, 2780, 1264, 60);
-    assert(!setenv("ARKHAM_RENDER_WIDTH", "1056", 1) && !setenv("ARKHAM_RENDER_HEIGHT", "480", 1));
-    assert(!setenv("ARKHAM_FPS_LIMIT", "120", 1));
+    assert(!setenv("VOID_RENDER_WIDTH", "1056", 1) && !setenv("VOID_RENDER_HEIGHT", "480", 1));
+    assert(!setenv("VOID_FPS_LIMIT", "120", 1));
     display(parent, output, 1056, 480, 120);
     const char *invalid[] = {"", "0", "-1", "1056x", "99999999999999999999999999", "8193"};
     for (unsigned i = 0; i < sizeof invalid / sizeof *invalid; ++i) {
-        assert(!setenv("ARKHAM_RENDER_WIDTH", invalid[i], 1)); display(parent, output, 2780, 1264, 120);
+        assert(!setenv("VOID_RENDER_WIDTH", invalid[i], 1)); display(parent, output, 2780, 1264, 120);
     }
-    assert(!setenv("ARKHAM_RENDER_WIDTH", "1056", 1));
+    assert(!setenv("VOID_RENDER_WIDTH", "1056", 1));
     /* A configured mode already in the table must not be enumerated twice. */
     uint32_t count_args[3] = {parent, 0, 22};
-    assert(!setenv("ARKHAM_RENDER_WIDTH", "640", 1));
+    assert(!setenv("VOID_RENDER_WIDTH", "640", 1));
     assert(method(parent, 6, 3, count_args) == MODE_COUNT);
-    assert(!setenv("ARKHAM_RENDER_WIDTH", "1056", 1));
+    assert(!setenv("VOID_RENDER_WIDTH", "1056", 1));
     uint32_t count = method(parent, 6, 3, count_args); assert(count == MODE_COUNT + 1);
     uint32_t matches = 0, chosen_w = 0, chosen_h = 0, dx = UINT32_MAX, dy = UINT32_MAX;
     for (uint32_t i = 0; i < count; ++i) {

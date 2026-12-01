@@ -21,18 +21,18 @@ static int postfx_enabled(void)
 {
     int choices = __atomic_load_n(&postfx_choices, __ATOMIC_RELAXED);
     if (choices < 0) {
-        const char *fsr = getenv("ARKHAM_FSR1"), *aa = getenv("ARKHAM_ANTIALIAS");
+        const char *fsr = getenv("VOID_FSR1"), *aa = getenv("VOID_ANTIALIAS");
         choices = (fsr && atoi(fsr) ? POSTFX_FSR1 : 0) | (aa && atoi(aa) ? POSTFX_FXAA : 0);
         __atomic_store_n(&postfx_choices, choices, __ATOMIC_RELAXED);
     }
     return choices;
 }
 
-JNIEXPORT jint JNICALL Java_com_arkhamrecomp_port_GameActivity_nativePostfx(JNIEnv *env,jclass cls,jboolean fsr,jboolean aa)
+JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativePostfx)(JNIEnv *env,jclass cls,jboolean fsr,jboolean aa)
 {
     (void)env;(void)cls;
     __atomic_store_n(&postfx_choices, -1, __ATOMIC_RELAXED);
-    return setenv("ARKHAM_FSR1",fsr?"1":"0",1)||setenv("ARKHAM_ANTIALIAS",aa?"1":"0",1)?errno:0;
+    return setenv("VOID_FSR1",fsr?"1":"0",1)||setenv("VOID_ANTIALIAS",aa?"1":"0",1)?errno:0;
 }
 
 static uint32_t fxcall(uint32_t object,unsigned slot,unsigned count,const uint32_t *values)

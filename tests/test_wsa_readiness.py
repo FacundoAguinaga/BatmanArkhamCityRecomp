@@ -14,7 +14,7 @@ def main():
     ndk = Path(os.environ.get('ANDROID_NDK_HOME', sdk / 'ndk/27.2.12479018'))
     clang = ndk / 'toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe'
     flags = ['--target=aarch64-linux-android29', '-O1', '-DRECOMP_X87_WINDOW', '-DRECOMP_TRACE',
-             '-Iandroid/runtime', '-Iandroid/host', '-Ibuild/host-smoke']
+             '-Iandroid/runtime', '-Iandroid/host', '-Iandroid/game', '-Ibuild/host-smoke']
     sources = [ROOT / 'tests/test_wsa_readiness.c', ROOT / 'android/host/core.c', ROOT / 'android/host/threads.c']
     own = []
     for index, source in enumerate(sources):
@@ -28,7 +28,7 @@ def main():
     subprocess.run([str(clang), '--target=aarch64-linux-android29', '-Wl,-z,nostart-stop-gc',
                     '@' + str(response), '-o', str(binary), '-lm', '-ldl', '-llog', '-landroid',
                     '-lEGL', '-lGLESv3', '-laaudio', '-lz'], cwd=ROOT, check=True)
-    adb = [str(sdk / 'platform-tools/adb.exe'), '-s', os.environ['ARKHAM_TEST_ANDROID']]
+    adb = [str(sdk / 'platform-tools/adb.exe'), '-s', os.environ['PORT_TEST_ANDROID']]
     remote = '/data/local/tmp/arkham-test-wsa-readiness'
     subprocess.run([*adb, 'push', str(binary), remote], check=True)
     subprocess.run([*adb, 'shell', 'chmod', '755', remote], check=True)

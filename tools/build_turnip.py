@@ -26,7 +26,7 @@ MESA_OPTIONS = ["-Dbuildtype=release", "-Dplatforms=android", "-Dplatform-sdk-ve
                 "-Dglx=disabled", "-Dgles1=disabled", "-Dgles2=disabled", "-Dopengl=false", "-Dllvm=disabled",
                 "-Dzstd=disabled", "-Dvulkan-beta=true"]
 LIBRARIES = ("libadrenotools.so", "libhook_impl.so", "libmain_hook.so",
-             "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libarkham_turnip.so")
+             "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libport_turnip.so")
 
 
 def sha(path):
@@ -97,7 +97,7 @@ def main():
         "-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"]], check=True)
     subprocess.run([str(cmake), "--build", str(native), "--parallel", "4"], check=True)
     runtime.mkdir(parents=True, exist_ok=True)
-    sources = {"libadrenotools.so": native / "libadrenotools.so", "libarkham_turnip.so": driver}
+    sources = {"libadrenotools.so": native / "libadrenotools.so", "libport_turnip.so": driver}
     sources.update({name: native / "src/hook" / name for name in LIBRARIES[1:-1]})
     for name, source in sources.items():
         data = source.read_bytes()

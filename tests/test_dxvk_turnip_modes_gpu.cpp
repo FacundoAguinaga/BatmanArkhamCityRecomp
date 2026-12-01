@@ -16,7 +16,7 @@ static void driver_state(const char *policy)
     char line[1024]; unsigned long long start, end, offset; char permissions[8];
     uintptr_t base = 0;
     while (fgets(line, sizeof line, maps))
-        if (strstr(line, "/libarkham_turnip.so") &&
+        if (strstr(line, "/libport_turnip.so") &&
             sscanf(line, "%llx-%llx %7s %llx", &start, &end, permissions, &offset) == 4 && !offset) {
             base = uintptr_t(start); break;
         }
@@ -48,17 +48,17 @@ static HRESULT mode_bridge_getdata(IDirect3DQuery9 *query, void *out, DWORD byte
     uint32_t args[] = {guest, bytes, flags};
     memcpy(memory<uint8_t>(guest, bytes, true), out, bytes);
     uint32_t before = *memory<uint32_t>(guest);
-    uint32_t hr = arkham_dxvk_native_call(unsigned(Kind::IDirect3DQuery9), query, 7, args);
+    uint32_t hr = void_dxvk_native_call(unsigned(Kind::IDirect3DQuery9), query, 7, args);
     if (hr == S_FALSE) assert(*memory<uint32_t>(guest) == before);
     memcpy(out, memory<uint8_t>(guest, bytes), bytes);
     return HRESULT(hr);
 }
 
-#define ARKHAM_ORACLE_QUERY_GETDATA mode_bridge_getdata
-#define ARKHAM_ORACLE_CYCLES 3
-#define ARKHAM_ORACLE_GENERATIONS 6
-#define ARKHAM_ORACLE_CYCLE_BEGIN(cycle) change_mode(cycle)
-#define ARKHAM_ORACLE_BATCH_BEGIN(generation) change_mode((generation)/2)
+#define VOID_ORACLE_QUERY_GETDATA mode_bridge_getdata
+#define VOID_ORACLE_CYCLES 3
+#define VOID_ORACLE_GENERATIONS 6
+#define VOID_ORACLE_CYCLE_BEGIN(cycle) change_mode(cycle)
+#define VOID_ORACLE_BATCH_BEGIN(generation) change_mode((generation)/2)
 #define main same_device_oracle_main
 #include "test_dxvk_occlusion_gpu.cpp"
 #undef main

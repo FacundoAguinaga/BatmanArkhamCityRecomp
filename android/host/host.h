@@ -11,6 +11,7 @@
 #define VOID_HOST_H
 
 #include "recomp_types.h"
+#include "port_game.h"   /* the game this host runs (android/game) */
 #include <stdarg.h>
 #include <stdbool.h>
 #include <pthread.h>

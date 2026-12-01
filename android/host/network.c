@@ -1126,7 +1126,7 @@ WINAPI_EXPORT("ws2_32.dll", WSAIoctl, 9) { return do_wsaioctl(ARG(0), ARG(1), AR
 
 static int adapter_identity(uint8_t mac[6])
 {
-    const char *value = getenv("ARKHAM_ADAPTER_MAC");
+    const char *value = getenv("VOID_ADAPTER_MAC");
     static const char hex[] = "0123456789abcdef";
     if (!value || strlen(value) != 12) return 0;
     for (unsigned i = 0; i < 6; ++i) {

@@ -12,10 +12,10 @@ static unsigned dxvk_object_bucket(unsigned kind,void *native)
     uintptr_t key=(uintptr_t)native>>4;
     return (unsigned)(key^(key>>11)^((uintptr_t)kind*0x9E3779B1u))&(DXVK_OBJECT_BUCKETS-1u);
 }
-extern uint32_t arkham_dxvk_native_call(unsigned,void *,unsigned,const uint32_t *);
-extern uint32_t arkham_dxvk_native_create9(uint32_t);
-extern uint32_t arkham_dxvk_native_addref(void *);
-extern uint32_t arkham_dxvk_native_release(void *);
+extern uint32_t void_dxvk_native_call(unsigned,void *,unsigned,const uint32_t *);
+extern uint32_t void_dxvk_native_create9(uint32_t);
+extern uint32_t void_dxvk_native_addref(void *);
+extern uint32_t void_dxvk_native_release(void *);
 static uint32_t dxvk_guest_call(uint32_t,unsigned,unsigned,const uint32_t *);
 /* Direct3D runs outside the host lock (core.c skips the gate of DXVK:: methods): the render thread makes some
  * 15,000 calls a frame and waited ~11 ms a frame for that lock. The bridge's tables and DXVK (not created
@@ -66,16 +66,16 @@ static void dxvk_return_float(uint32_t bits)
 }
 #include "../../build/dxvk/guest_methods.inc"
 
-void *arkham_dxvk_guest_memory(uint32_t va,uint32_t bytes,int write)
+void *void_dxvk_guest_memory(uint32_t va,uint32_t bytes,int write)
 {
     if(!va||!(write?void_vm_writable(va,bytes):void_vm_readable(va,bytes)))
         void_lift_trap(g_cur_func,"DXVK invalid guest memory span");
     return GPTR(va);
 }
-uint32_t arkham_dxvk_guest_alloc(uint32_t bytes){int t=void_host_gate_enter();uint32_t va=void_galloc(bytes);void_host_gate_leave(t);return va;}
-void arkham_dxvk_guest_free(uint32_t va){int t=void_host_gate_enter();void_gfree(va);void_host_gate_leave(t);}
-void arkham_dxvk_host_log(const char *text){void_log("[dxvk] %s",text);}
-void *arkham_dxvk_unwrap_guest(uint32_t guest)
+uint32_t void_dxvk_guest_alloc(uint32_t bytes){int t=void_host_gate_enter();uint32_t va=void_galloc(bytes);void_host_gate_leave(t);return va;}
+void void_dxvk_guest_free(uint32_t va){int t=void_host_gate_enter();void_gfree(va);void_host_gate_leave(t);}
+void void_dxvk_host_log(const char *text){void_log("[dxvk] %s",text);}
+void *void_dxvk_unwrap_guest(uint32_t guest)
 {
     if(!guest)return NULL;
     void_com_object *base=void_com_host(guest);
@@ -97,7 +97,7 @@ static void dxvk_destroy(void_com_object *base)
 }
 /* Each incoming native pointer already owns one reference. */
 static uint32_t dxvk_wrap_native(unsigned,void *);
-uint32_t arkham_dxvk_wrap_native(unsigned kind,void *native)
+uint32_t void_dxvk_wrap_native(unsigned kind,void *native)
 {
     int t=void_host_gate_enter();uint32_t guest=dxvk_wrap_native(kind,native);void_host_gate_leave(t);return guest;
 }
@@ -141,7 +141,7 @@ static uint32_t dxvk_guest_call(uint32_t guest,unsigned kind,unsigned slot,const
 static unsigned dxvk_modes(uint32_t *w,uint32_t *h)
 {
     static const uint32_t sizes[][2]={{854,480},{960,540},{1024,576},{1280,720},{1366,768},{1600,900}};
-    const char *dw=getenv("ARKHAM_RENDER_WIDTH"),*dh=getenv("ARKHAM_RENDER_HEIGHT");
+    const char *dw=getenv("VOID_RENDER_WIDTH"),*dh=getenv("VOID_RENDER_HEIGHT");
     uint32_t width=dw?(uint32_t)atoi(dw):0,height=dh?(uint32_t)atoi(dh):0;
     unsigned n=0;
     for(unsigned i=0;i<sizeof sizes/sizeof*sizes;++i)
@@ -153,9 +153,9 @@ static uint32_t dxvk_guest_call_locked(uint32_t guest,unsigned kind,unsigned slo
 {
     if(kind==1u&&(slot==6u||slot==7u)){
         dxvk_object *d3d=void_com_host(guest);
-        uint32_t native_count=arkham_dxvk_native_call(1u,d3d->native,6u,args);
+        uint32_t native_count=void_dxvk_native_call(1u,d3d->native,6u,args);
         uint32_t w[8],h[8];unsigned n=dxvk_modes(w,h);
-        if(!native_count||!n)return slot==6u?native_count:arkham_dxvk_native_call(1u,d3d->native,7u,args);
+        if(!native_count||!n)return slot==6u?native_count:void_dxvk_native_call(1u,d3d->native,7u,args);
         if(slot==6u)return n;
         if(args[2]>=n||!args[3]||!void_vm_writable(args[3],16))return 0x8876086Cu;   /* D3DERR_INVALIDCALL */
         MEM32(args[3])=w[args[2]];MEM32(args[3]+4u)=h[args[2]];MEM32(args[3]+8u)=60u;MEM32(args[3]+12u)=args[1];
@@ -165,15 +165,15 @@ static uint32_t dxvk_guest_call_locked(uint32_t guest,unsigned kind,unsigned slo
     if(object->kind!=kind||object->com.cls!=&dxvk_classes[kind])void_lift_trap(g_cur_func,"DXVK vtable/interface mismatch");
     /* Verified guest_methods.inc: Device9 kind 2/Present 17; SwapChain9 kind 17/Present 3. */
     if((kind==2u&&slot==17u)||(kind==17u&&slot==3u)) {
-        extern void arkham_adpf_work_end(void);
+        extern void void_adpf_work_end(void);
         extern void void_postfx_present(uint32_t);
         void_postfx_present(kind==2u?guest:0);
-        arkham_adpf_work_end();
+        void_adpf_work_end();
     }
-    if(slot==1){arkham_dxvk_native_addref(object->native);return void_com_addref(&object->com);}
+    if(slot==1){void_dxvk_native_addref(object->native);return void_com_addref(&object->com);}
     if(slot==2){
         if(kind==2u&&object->com.refs==1){extern void void_postfx_reset(uint32_t);void_postfx_reset(guest);}
-        arkham_dxvk_native_release(object->native);return void_com_release(&object->com);
+        void_dxvk_native_release(object->native);return void_com_release(&object->com);
     }
     extern int void_postfx_draw(uint32_t,unsigned,const uint32_t*,uint32_t*);
     extern void void_postfx_reset(uint32_t);
@@ -182,7 +182,7 @@ static uint32_t dxvk_guest_call_locked(uint32_t guest,unsigned kind,unsigned slo
     /* DrawPrimitiveUP 83 / DrawIndexedPrimitiveUP 84: postfx allocates guest memory. */
     if(kind==2u&&(slot==83u||slot==84u)&&!void_host_gate_owned())*gate=void_host_gate_enter();
     if(!(kind==2u&&(slot==83u||slot==84u)&&void_postfx_draw(guest,slot,args,&result)))
-        result=arkham_dxvk_native_call(kind,object->native,slot,args);
+        result=void_dxvk_native_call(kind,object->native,slot,args);
     /* Verified guest_methods.inc: Query9 kind 16/GetData slot 7. No native
      * query or guest output pointer remains live across the machine unlock. */
     if(kind==16u&&slot==7u)dxvk_query_wait(result,args[2]);
@@ -201,4 +201,4 @@ static uint32_t dxvk_guest_call_locked(uint32_t guest,unsigned kind,unsigned slo
     }
     return result;
 }
-uint32_t arkham_dxvk_create9(uint32_t sdk){return arkham_dxvk_native_create9(sdk);}
+uint32_t void_dxvk_create9(uint32_t sdk){return void_dxvk_native_create9(sdk);}

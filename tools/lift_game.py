@@ -149,7 +149,7 @@ class CheckedLifter(Lifter):
             if (len(lines) != 2 or not lines[0].startswith("RECOMP_CALL(sub_00407B20);")
                     or lines[1] != "RECOMP_FLAGS_IN();"):
                 raise ValueError("UT3 frame-limiter call emission changed")
-            lines.append("{ extern void arkham_adpf_work_begin(void); arkham_adpf_work_begin(); } "
+            lines.append("{ extern void void_adpf_work_begin(void); void_adpf_work_begin(); } "
                          "/* 0x00407E9D: after original frame limiter */")
         unsupported = ("UNIMPLEMENTED:", "unknown reg ", "unknown condition:")
         if any(marker in line for line in lines for marker in unsupported) or instruction.mnemonic == "int3":

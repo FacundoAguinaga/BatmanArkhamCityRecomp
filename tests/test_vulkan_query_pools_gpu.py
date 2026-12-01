@@ -1,4 +1,4 @@
-"""DEVICE-run the raw Vulkan occlusion query oracle (tests/test_vulkan_query_pools_gpu.cpp) on ARKHAM_TEST_ANDROID.
+"""DEVICE-run the raw Vulkan occlusion query oracle (tests/test_vulkan_query_pools_gpu.cpp) on PORT_TEST_ANDROID.
 
 Built with the NDK (glslc for its two shaders, clang++ with 16 KB page alignment, which Android 15+ phones such
 as the Pixel 10a need) and run from /data/local/tmp. It checks the system driver's occlusion queries that
@@ -6,7 +6,7 @@ android/dxvk/query_pools.inc relies on: every slot of pools up to 4096 entries (
 sample count, a depth-hidden draw returns 0. The render-split cost of query pool changes inside a render is
 printed (the measurement behind query_pools.inc), not asserted: it is the driver's property, not the port's.
 
-Skipped without ARKHAM_TEST_ANDROID. No window is used: a locked phone runs it as well."""
+Skipped without PORT_TEST_ANDROID. No window is used: a locked phone runs it as well."""
 import os
 from pathlib import Path
 import re
@@ -53,12 +53,12 @@ def build():
     return binary
 
 
-@unittest.skipUnless(os.environ.get("ARKHAM_TEST_ANDROID"), "set ARKHAM_TEST_ANDROID to a phone's adb serial")
+@unittest.skipUnless(os.environ.get("PORT_TEST_ANDROID"), "set PORT_TEST_ANDROID to a phone's adb serial")
 class VulkanQueryPoolsGpuTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         binary = build()
-        cls.adb = [str(ADB), "-s", os.environ["ARKHAM_TEST_ANDROID"]]
+        cls.adb = [str(ADB), "-s", os.environ["PORT_TEST_ANDROID"]]
         subprocess.run([*cls.adb, "shell", "mkdir", "-p", REMOTE], check=True)
         subprocess.run([*cls.adb, "push", str(binary), REMOTE + "/"], check=True, capture_output=True)
         subprocess.run([*cls.adb, "shell", "chmod", "755", REMOTE + "/test_vulkan_query_pools_gpu"], check=True)

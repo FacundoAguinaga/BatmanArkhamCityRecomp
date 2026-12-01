@@ -1,6 +1,6 @@
 /* Native Windows x64 d3dx10_35.dll results; inputs and outputs are float32 bits. */
-#ifndef ARKHAM_TEST_D3DX_MATRIX_VECTORS_H
-#define ARKHAM_TEST_D3DX_MATRIX_VECTORS_H
+#ifndef VOID_TEST_D3DX_MATRIX_VECTORS_H
+#define VOID_TEST_D3DX_MATRIX_VECTORS_H
 #include <stdint.h>
 typedef struct { const char *name; uint32_t input[16], output[16], determinant; int success; } d3dx_matrix_vector;
 static const d3dx_matrix_vector d3dx_matrix_vectors[] = {

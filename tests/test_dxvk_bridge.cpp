@@ -9,22 +9,22 @@ static bool fixture_fail_alloc;
 static unsigned fixture_frees;
 static std::map<uint32_t,std::pair<unsigned,void*>> fixture_objects;
 static uint32_t fixture_object_id=0x100000;
-extern "C" void *arkham_dxvk_guest_memory(uint32_t va,uint32_t n,int) {
+extern "C" void *void_dxvk_guest_memory(uint32_t va,uint32_t n,int) {
   if(!va||uint64_t(va)+n>fixture_memory.size())throw std::runtime_error("fixture guest bounds");
   return fixture_memory.data()+va;
 }
-extern "C" uint32_t arkham_dxvk_guest_alloc(uint32_t n){if(fixture_fail_alloc)return 0;uint32_t v=fixture_next;fixture_next=(fixture_next+n+15)&~15u;assert(fixture_next<0x100000);return v;}
-extern "C" void arkham_dxvk_guest_free(uint32_t){++fixture_frees;}
-extern "C" void arkham_dxvk_host_log(const char *s){puts(s);}
-extern "C" void *arkham_dxvk_unwrap_guest(uint32_t v){return v?fixture_objects.at(v).second:nullptr;}
-extern "C" uint32_t arkham_dxvk_wrap_native(unsigned kind,void *p){if(!p)return 0;uint32_t v=fixture_object_id++;fixture_objects[v]={kind,p};return v;}
+extern "C" uint32_t void_dxvk_guest_alloc(uint32_t n){if(fixture_fail_alloc)return 0;uint32_t v=fixture_next;fixture_next=(fixture_next+n+15)&~15u;assert(fixture_next<0x100000);return v;}
+extern "C" void void_dxvk_guest_free(uint32_t){++fixture_frees;}
+extern "C" void void_dxvk_host_log(const char *s){puts(s);}
+extern "C" void *void_dxvk_unwrap_guest(uint32_t v){return v?fixture_objects.at(v).second:nullptr;}
+extern "C" uint32_t void_dxvk_wrap_native(unsigned kind,void *p){if(!p)return 0;uint32_t v=fixture_object_id++;fixture_objects[v]={kind,p};return v;}
 struct FixtureWindow {int refs=1;};
 static FixtureWindow *fixture_window;
 static FixtureWindow *fixture_current_window;
 static bool fixture_render_ready=true;
 extern "C" void ANativeWindow_acquire(ANativeWindow *window){++reinterpret_cast<FixtureWindow*>(window)->refs;}
 extern "C" void ANativeWindow_release(ANativeWindow *window){assert(reinterpret_cast<FixtureWindow*>(window)->refs>0);--reinterpret_cast<FixtureWindow*>(window)->refs;}
-extern "C" void *arkham_dxvk_native_window(){if(fixture_window)++fixture_window->refs;return fixture_window;}
+extern "C" void *void_dxvk_native_window(){if(fixture_window)++fixture_window->refs;return fixture_window;}
 extern "C" void void_android_frame_presented(){}
 extern "C" void void_perf_frame_end(uint32_t){}
 extern "C" void void_input_set_screen_size(int,int){}
@@ -59,8 +59,8 @@ int main(){
   static_assert(sizeof(D3DSURFACE_DESC)==32);static_assert(sizeof(D3DVOLUME_DESC)==28);
   RECT wide=aspect_destination(2780,1264,1056,480);assert(wide.left==0&&wide.top==0&&wide.right==2780&&wide.bottom==1264);
   RECT legacy=aspect_destination(2780,1264,640,480);assert(legacy.left==547&&legacy.top==0&&legacy.right==2232&&legacy.bottom==1264);
-  setenv("ARKHAM_RENDER_WIDTH","1056",1);setenv("ARKHAM_RENDER_HEIGHT","480",1);setenv("ARKHAM_FPS_LIMIT","120",1);
-  assert(render_dimension("ARKHAM_RENDER_WIDTH",640)==1056);setenv("ARKHAM_RENDER_WIDTH","-1",1);assert(render_dimension("ARKHAM_RENDER_WIDTH",640)==640);setenv("ARKHAM_RENDER_WIDTH","1056junk",1);assert(render_dimension("ARKHAM_RENDER_WIDTH",640)==640);setenv("ARKHAM_RENDER_WIDTH","1056",1);
+  setenv("VOID_RENDER_WIDTH","1056",1);setenv("VOID_RENDER_HEIGHT","480",1);setenv("VOID_FPS_LIMIT","120",1);
+  assert(render_dimension("VOID_RENDER_WIDTH",640)==1056);setenv("VOID_RENDER_WIDTH","-1",1);assert(render_dimension("VOID_RENDER_WIDTH",640)==640);setenv("VOID_RENDER_WIDTH","1056junk",1);assert(render_dimension("VOID_RENDER_WIDTH",640)==640);setenv("VOID_RENDER_WIDTH","1056",1);
   sample_render_thread();uint64_t cpu_before=render_cpu_ns.load(),present_before=present_wall_ns.load();
   {PresentTime measured;volatile uint64_t work=0;for(unsigned i=0;i<10000;++i)work=work+i;assert(work);}
   assert(render_cpu_ns.load()>=cpu_before&&present_wall_ns.load()>present_before&&perf_sample().process_cpu>0);
@@ -72,7 +72,7 @@ int main(){
   const uint32_t a[]={0x80000000,0x3f800000,12,0};Context c{Kind::IDirect3DDevice9,nullptr,0,a};
   assert(float(Argument<float>(c,1,"test"))==1.f);assert(int32_t(Argument<INT>(c,0,"test"))==INT32_MIN);
   assert(elements(c,"SetVertexShaderConstantF",1)==48);assert(elements(c,"GetPixelShaderConstantI",1)==48);assert(elements(c,"SetVertexShaderConstantB",1)==12);
-  auto shader=arkham_dxvk_guest_alloc(24);const uint32_t valid[]={0xffff0300,0x02000001,0x80000000,0x0000ffff,0x0000ffff};memcpy(memory<uint32_t>(shader,5,true),valid,20);
+  auto shader=void_dxvk_guest_alloc(24);const uint32_t valid[]={0xffff0300,0x02000001,0x80000000,0x0000ffff,0x0000ffff};memcpy(memory<uint32_t>(shader,5,true),valid,20);
   assert(shader_bytes(shader)==20); // END-shaped immediate is skipped with its instruction's operands.
   const uint32_t comment[]={0xfffe0300,0x0002fffe,0x0000ffff,0x12345678,0xffff};memcpy(memory<uint32_t>(shader,5,true),comment,20);assert(shader_bytes(shader)==20);
   assert(row_bytes(D3DFMT_DXT1,9)==24&&rows_for(D3DFMT_DXT1,9)==3);assert(row_bytes(D3DFMT_A16B16G16R16F,9)==72);
@@ -92,24 +92,24 @@ int main(){
   fixture_current_window=&first;assert(!surface_status(display_context));
   fixture_render_ready=false;assert(surface_status(display_context)==uint32_t(D3DERR_DEVICELOST));
   fixture_render_ready=true;assert(!surface_status(display_context));fixture_current_window=nullptr;device_windows.clear();
-  FixtureBuffer buffer;uint32_t lockout=arkham_dxvk_guest_alloc(4),lockargs[]={0,0,lockout,0};
-  fixture_fail_alloc=true;auto failure=arkham_dxvk_native_call(unsigned(Kind::IDirect3DVertexBuffer9),&buffer,11,lockargs);fixture_fail_alloc=false;
+  FixtureBuffer buffer;uint32_t lockout=void_dxvk_guest_alloc(4),lockargs[]={0,0,lockout,0};
+  fixture_fail_alloc=true;auto failure=void_dxvk_native_call(unsigned(Kind::IDirect3DVertexBuffer9),&buffer,11,lockargs);fixture_fail_alloc=false;
   assert(failure==uint32_t(E_OUTOFMEMORY)&&!buffer.locked&&buffer.unlocks==1&&!ref<uint32_t>(lockout));
   assert(mappings.empty());
-  assert(!arkham_dxvk_native_call(unsigned(Kind::IDirect3DVertexBuffer9),&buffer,11,lockargs));assert(buffer.locked);
+  assert(!void_dxvk_native_call(unsigned(Kind::IDirect3DVertexBuffer9),&buffer,11,lockargs));assert(buffer.locked);
   memory<uint8_t>(ref<uint32_t>(lockout),64,true)[9]=123;
-  assert(!arkham_dxvk_native_call(unsigned(Kind::IDirect3DVertexBuffer9),&buffer,12,lockargs));assert(!buffer.locked&&buffer.unlocks==2&&buffer.data[9]==123&&mappings.empty());
+  assert(!void_dxvk_native_call(unsigned(Kind::IDirect3DVertexBuffer9),&buffer,12,lockargs));assert(!buffer.locked&&buffer.unlocks==2&&buffer.data[9]==123&&mappings.empty());
   // Actual native implementation: no Android surface or fake device is supplied.
-  uint32_t guest=arkham_dxvk_native_create9(32);assert(guest);void *d3d=fixture_objects.at(guest).second;
+  uint32_t guest=void_dxvk_native_create9(32);assert(guest);void *d3d=fixture_objects.at(guest).second;
   assert(display_width.load()==1056&&display_height.load()==480);assert(!strcmp(getenv("DXVK_FRAME_RATE"),"120"));
-  uint32_t out=arkham_dxvk_guest_alloc(1200);uint32_t cap_args[]={0,D3DDEVTYPE_HAL,out};
-  uint32_t hr=arkham_dxvk_native_call(unsigned(Kind::IDirect3D9),d3d,14,cap_args);assert(SUCCEEDED(HRESULT(hr)));
+  uint32_t out=void_dxvk_guest_alloc(1200);uint32_t cap_args[]={0,D3DDEVTYPE_HAL,out};
+  uint32_t hr=void_dxvk_native_call(unsigned(Kind::IDirect3D9),d3d,14,cap_args);assert(SUCCEEDED(HRESULT(hr)));
   auto &caps=ref<D3DCAPS9>(out);assert(caps.VertexShaderVersion>=D3DVS_VERSION(3,0)&&caps.PixelShaderVersion>=D3DPS_VERSION(3,0));
   memset(memory<uint8_t>(out,1200,true),0xa5,1200);
-  uint32_t id_args[]={0,0,out};hr=arkham_dxvk_native_call(unsigned(Kind::IDirect3D9),d3d,5,id_args);assert(SUCCEEDED(HRESULT(hr)));
+  uint32_t id_args[]={0,0,out};hr=void_dxvk_native_call(unsigned(Kind::IDirect3D9),d3d,5,id_args);assert(SUCCEEDED(HRESULT(hr)));
   for(unsigned i=1100;i<1200;++i)assert(*memory<uint8_t>(out+i)==0xa5);
   auto &id=ref<D3DADAPTER_IDENTIFIER9>(out);printf("Native DXVK adapter: %s vendor=%04x device=%04x; x86 1100-byte identifier guards intact\n",id.Description,id.VendorId,id.DeviceId);
-  arkham_dxvk_native_release(d3d);
+  void_dxvk_native_release(d3d);
   puts("PASS production x86 scalar/span/SM3/count/strided-lock guards, native-lock allocation-failure rollback/retry, acquired-window release, lost/new-surface/not-reset/paused state, 1100-byte identifier, 1056x480 full-display aspect and native120fps option + real DXVK D3D9 Vulkan adapter/caps");
   return 0;
 }

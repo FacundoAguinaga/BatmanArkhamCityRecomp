@@ -136,12 +136,12 @@
           600,
           799
         ],
-        "driver": "libarkham_turnip.so",
+        "driver": "libport_turnip.so",
         "libraries": [
           "libdxvk_d3d9.so",
           "libc++_shared.so",
           "libadrenotools.so",
-          "libarkham_turnip.so",
+          "libport_turnip.so",
           "libhook_impl.so",
           "libmain_hook.so",
           "libfile_redirect_hook.so",

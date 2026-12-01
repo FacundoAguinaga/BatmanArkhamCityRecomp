@@ -43,7 +43,7 @@ class NativeBundleTest(unittest.TestCase):
             path = "build/native-audio/runtime/" + name
             self.write(path, self.elf)
             self.audio["runtime"][name] = self.digest(path)
-        for name in ("libdxvk_d3d9.so", "libc++_shared.so", "libarkham_dxvk.a"):
+        for name in ("libdxvk_d3d9.so", "libc++_shared.so", "libport_dxvk.a"):
             path = "build/dxvk/" + name
             self.write(path, self.elf if name.endswith(".so") else b"!<arch>\n")
             self.dxvk["outputs"].append({"path": path, "sha256": self.digest(path)})
@@ -58,7 +58,7 @@ class NativeBundleTest(unittest.TestCase):
         self.turnip = {"build_tool_sha256": self.digest("tools/build_turnip.py"),
                        "input_pins_sha256": self.digest("dependencies-turnip.json"),
                        "outputs": [], "licenses": []}
-        for name in ("libadrenotools.so", "libhook_impl.so", "libmain_hook.so", "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libarkham_turnip.so"):
+        for name in ("libadrenotools.so", "libhook_impl.so", "libmain_hook.so", "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libport_turnip.so"):
             path = "build/turnip-runtime/runtime/" + name
             self.write(path, self.elf)
             self.turnip["outputs"].append({"path": path, "sha256": self.digest(path)})
@@ -92,13 +92,13 @@ class NativeBundleTest(unittest.TestCase):
 
     def test_complete_bundle_deduplicates_identical_cpp_runtime(self):
         runtime, pins, licenses = build_android.native_dependencies()
-        self.assertEqual(set(runtime), {"libopenal.so", "libc++_shared.so", "libdxvk_d3d9.so", "libadrenotools.so", "libhook_impl.so", "libmain_hook.so", "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libarkham_turnip.so"})
-        self.assertIn(self.root / "build/dxvk/libarkham_dxvk.a", pins)
+        self.assertEqual(set(runtime), {"libopenal.so", "libc++_shared.so", "libdxvk_d3d9.so", "libadrenotools.so", "libhook_impl.so", "libmain_hook.so", "libfile_redirect_hook.so", "libgsl_alloc_hook.so", "libport_turnip.so"})
+        self.assertIn(self.root / "build/dxvk/libport_dxvk.a", pins)
         self.assertIn(self.root / "build/vkd3d/libvkd3d_shader.a", pins)
         self.assertEqual(len(licenses), 7)
 
     def test_modified_turnip_driver_is_rejected(self):
-        self.write("build/turnip-runtime/runtime/libarkham_turnip.so", self.elf + b"changed")
+        self.write("build/turnip-runtime/runtime/libport_turnip.so", self.elf + b"changed")
         with self.assertRaisesRegex(ValueError, "hash mismatch"):
             build_android.native_dependencies()
 

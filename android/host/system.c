@@ -19,14 +19,12 @@
 #define REG_SZ_ 1u
 #define REG_DWORD_ 4u
 
-typedef struct { const char *key; const char *name; uint32_t type; uint32_t dword; const char *text; } reg_value;
-static const reg_value registry[] = {
-    {"HKLM\\Software\\Epic Games\\Unreal Tournament 3", "InstalledDirectory", REG_SZ_, 0, "C:\\Games\\ArkhamCity"},
-};
-static const char *registry_keys[] = {
-    "HKLM\\Software\\Epic Games\\Unreal Tournament 3",
-    "HKLM\\Software\\Epic Games",
-};
+typedef port_reg_value reg_value;
+/* The game's values and keys (port_game.h). */
+#define registry port_game_registry
+#define registry_count port_game_registry_count
+#define registry_keys port_game_registry_keys
+#define registry_key_count port_game_registry_key_count
 
 /* A registry key has its own handle type. Other native object payloads must
  * never be interpreted as paths or closed by RegCloseKey. */
@@ -77,7 +75,7 @@ static int reg_known_key(const char *path)
 {
     if (!strcmp(path, "HKCR") || !strcmp(path, "HKCU") || !strcmp(path, "HKLM")) return 1;
     size_t length = strlen(path);
-    for (size_t i = 0; i < sizeof registry_keys / sizeof registry_keys[0]; ++i)
+    for (size_t i = 0; i < registry_key_count; ++i)
         if (!strncasecmp(registry_keys[i], path, length) &&
             (!registry_keys[i][length] || registry_keys[i][length] == '\\')) return 1;
     return 0;
@@ -128,7 +126,7 @@ static uint32_t reg_query(uint32_t key, const char *name, uint32_t type_out, uin
     if (data && !size_ptr) return ERROR_INVALID_PARAMETER_;
     if ((type_out && !void_vm_writable(type_out, 4)) ||
         (size_ptr && (!void_vm_writable(size_ptr, 4) || (data && !void_vm_readable(size_ptr, 4))))) return 998;
-    for (size_t i = 0; i < sizeof registry / sizeof registry[0]; ++i) {
+    for (size_t i = 0; i < registry_count; ++i) {
         const reg_value *v = &registry[i];
         if (strcasecmp(v->key, path) || strcasecmp(v->name, name ? name : "")) continue;
         uint32_t need = v->type == REG_DWORD_ ? 4u : (uint32_t)((strlen(v->text) + 1) * (wide ? 2 : 1));
@@ -201,10 +199,10 @@ WINAPI_EXPORT(ADV, RegCreateKeyW, 3) { return reg_create_legacy(1); }
 
 static int reg_subkey(const char *path, uint32_t index, char name[256])
 {
-    char seen[sizeof registry_keys / sizeof registry_keys[0]][256];
+    char seen[registry_key_count ? registry_key_count : 1][256];
     uint32_t count = 0;
     size_t length = strlen(path);
-    for (size_t i = 0; i < sizeof registry_keys / sizeof registry_keys[0]; ++i) {
+    for (size_t i = 0; i < registry_key_count; ++i) {
         const char *key = registry_keys[i];
         if (strncasecmp(key, path, length) || key[length] != '\\') continue;
         const char *from = key + length + 1, *end = strchr(from, '\\');
@@ -220,7 +218,7 @@ static int reg_subkey(const char *path, uint32_t index, char name[256])
 }
 static const reg_value *reg_value_at(const char *path, uint32_t index)
 {
-    for (size_t i = 0; i < sizeof registry / sizeof registry[0]; ++i)
+    for (size_t i = 0; i < registry_count; ++i)
         if (!strcasecmp(registry[i].key, path) && !index--) return &registry[i];
     return NULL;
 }

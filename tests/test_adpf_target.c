@@ -31,15 +31,15 @@ static void work(void)
 static int session(int64_t target)
 {
     expected_target=target;errno=1234;
-    arkham_adpf_cancel(0);arkham_adpf_work_begin();
+    void_adpf_cancel(0);void_adpf_work_begin();
     if(!adpf_tls.session) {
         fprintf(stderr,"UNAVAILABLE native session target_ns=%lld pid=%d uid=%d\n",(long long)target,getpid(),getuid());return 0;
     }
     assert(!adpf_tls.failed&&errno==1234);
-    unsigned before=reports;arkham_adpf_work_begin();work();arkham_adpf_work_end();
+    unsigned before=reports;void_adpf_work_begin();work();void_adpf_work_end();
     assert(reports==before+1&&errno==1234);
-    arkham_adpf_work_begin();work();arkham_adpf_cancel(1);arkham_adpf_work_end();assert(reports==before+1);
-    arkham_adpf_thread_close();assert(!adpf_tls.session&&errno==1234);
+    void_adpf_work_begin();work();void_adpf_cancel(1);void_adpf_work_end();assert(reports==before+1);
+    void_adpf_thread_close();assert(!adpf_tls.session&&errno==1234);
     return 1;
 }
 static void *owner_session(void *target)
@@ -50,19 +50,19 @@ int main(void)
 {
     setvbuf(stdout,NULL,_IONBF,0);alarm(10);assert(adpf_target_ns==16666666);
     const int invalid[]={0,-1,1001,INT_MIN,INT_MAX};
-    for(unsigned i=0;i<sizeof invalid/sizeof *invalid;++i){arkham_adpf_set_target(invalid[i]);assert(adpf_target_ns==16666666);}
+    for(unsigned i=0;i<sizeof invalid/sizeof *invalid;++i){void_adpf_set_target(invalid[i]);assert(adpf_target_ns==16666666);}
     pthread_once(&adpf_once,adpf_load);
     if(!adpf_api.ready){fprintf(stderr,"UNAVAILABLE real ADPF manager pid=%d uid=%d\n",getpid(),getuid());return 2;}
     real_create=adpf_api.create;real_report=adpf_api.report;
     adpf_api.create=capture_create;adpf_api.report=capture_report;
     int64_t targets[]={16666666,22222222,8333333};const int fps[]={60,45,120};unsigned accepted=0;
     for(unsigned i=0;i<3;++i) {
-        if(i)arkham_adpf_set_target(fps[i]);
+        if(i)void_adpf_set_target(fps[i]);
         assert(adpf_target_ns==targets[i]);
         pthread_t thread;assert(!pthread_create(&thread,NULL,owner_session,&targets[i]));
         void *result;assert(!pthread_join(thread,&result));accepted+=(unsigned)(uintptr_t)result;
     }
-    arkham_adpf_set_target(0);assert(adpf_target_ns==8333333);
+    void_adpf_set_target(0);assert(adpf_target_ns==8333333);
     assert(creates==3&&reports==accepted);
     if(accepted!=3) {
         fprintf(stderr,"UNAVAILABLE framework accepted %u/3 sessions; all 3 real native target arguments verified\n",accepted);return 2;

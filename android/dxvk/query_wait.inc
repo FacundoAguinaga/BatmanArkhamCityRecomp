@@ -6,7 +6,7 @@ static int dxvk_query_wait_config(void)
     static int configured = -1;
     if (configured < 0) {
         configured = 0;
-        const char *value = getenv("ARKHAM_DXVK_QUERY_WAIT_US");
+        const char *value = getenv("VOID_DXVK_QUERY_WAIT_US");
         if (value && *value) {
             char *end;
             errno = 0;
