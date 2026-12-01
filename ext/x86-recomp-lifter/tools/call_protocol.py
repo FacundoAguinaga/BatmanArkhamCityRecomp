@@ -24,6 +24,7 @@ UT3 copy of homm5/tools/call_protocol.py (SHA-256 5a1e6119e3faf6a74cbcdd9ba6d7e6
 analysis is unchanged; module discovery follows generated/modules.inc, config/modules.json and each
 module's report.json, and the game has a single edition.
 """
+import os
 import argparse
 from collections import defaultdict
 import hashlib
@@ -37,13 +38,18 @@ import capstone
 from capstone import x86_const as X
 
 ROOT = Path(__file__).resolve().parents[1]
-EDITION = 'arkham'
-GENERATED = ROOT / 'generated'
+# The game repository whose lift this works on (generated/, config/, build/): the one that holds this
+# repository as ext/x86-recomp-lifter, unless PORT_GAME_ROOT names another.
+GAME = Path(os.environ.get("PORT_GAME_ROOT") or ROOT.parents[1])
+# The game's edition tag (android/game/build.json "edition"): summaries and x87 plans of another are refused.
+EDITION = (json.loads((GAME / 'android/game/build.json').read_text()).get('edition', 'game')
+           if (GAME / 'android/game/build.json').is_file() else 'game')
+GENERATED = GAME / 'generated'
 
 
 def module_manifest():
     """The lifted modules in build order: generated/modules.inc names them, config/modules.json describes them."""
-    specs = {row['file']: row for row in json.loads((ROOT / 'config/modules.json').read_text())['modules']}
+    specs = {row['file']: row for row in json.loads((GAME / 'config/modules.json').read_text())['modules']}
     included = re.findall(r'^\s*\{\s*"([^"]+)"', (GENERATED / 'modules.inc').read_text(), re.M)
     if not included or len(set(included)) != len(included) or set(included) - specs.keys():
         raise ValueError('Generated module list is empty, duplicated or unknown')
@@ -949,7 +955,7 @@ def analyze(out_dir):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--out', type=Path, default=ROOT / 'build/call-protocol/summary.json')
+    parser.add_argument('--out', type=Path, default=GAME / 'build/call-protocol/summary.json')
     args = parser.parse_args()
     functions, bodies, flags_in, flags_out, problems, cs_in, cs_out, helpers, fragments = analyze(args.out.parent)
     nonabi = {f.va for name, f in functions.items() if cs_in.get(name) or cs_out.get(name)}

@@ -24,13 +24,23 @@ UT3 rules on top:
 The summary is produced from the canonical generated sources; this pass only rewrites statements
 whose shape it recognises and leaves anything else on the full protocol.
 """
+import os
 import json
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-GENERATED = ROOT / 'generated'
-SUMMARY = ROOT / 'build/call-protocol/summary.json'
+# The game repository whose lift this works on (generated/, config/, build/): the one that holds this
+# repository as ext/x86-recomp-lifter, unless PORT_GAME_ROOT names another.
+GAME = Path(os.environ.get("PORT_GAME_ROOT") or ROOT.parents[1])
+GENERATED = GAME / 'generated'
+
+
+def call_protocol_edition():
+    """The game's edition tag (android/game/build.json \"edition\"), as call_protocol.py writes it."""
+    path = GAME / 'android/game/build.json'
+    return json.loads(path.read_text()).get('edition', 'game') if path.is_file() else 'game'
+SUMMARY = GAME / 'build/call-protocol/summary.json'
 
 ABI4 = 0x01 | 0x02 | 0x04 | 0x10        # eax ecx edx esp
 CS = 0x08 | 0x20 | 0x40 | 0x80          # ebx ebp esi edi
@@ -55,7 +65,7 @@ EXIT = re.compile(rb'RECOMP_REGS_OUT\(\);( return;|\r?\n\}\r?\n$)')
 def import_slots(summary):
     """IAT slot VA -> exporting function name, for slots whose exporter is lifted."""
     import pefile
-    specs = {row['file'].lower(): row for row in json.loads((ROOT / 'config/modules.json').read_text())['modules']}
+    specs = {row['file'].lower(): row for row in json.loads((GAME / 'config/modules.json').read_text())['modules']}
     exports = {}
     for spec in specs.values():
         path = GENERATED / 'input' / spec['file']
@@ -95,7 +105,7 @@ def import_slots(summary):
 class Protocol:
     def __init__(self, path=SUMMARY, full=(), warm=(), masked_native=()):
         data = json.loads(Path(path).read_text())
-        if data.get('edition') != 'arkham':
+        if data.get('edition') != call_protocol_edition():
             raise ValueError('Call protocol summary does not belong to UT3')
         self.flags_in = set(data['flags_in'])
         self.flags_out = set(data['flags_out'])

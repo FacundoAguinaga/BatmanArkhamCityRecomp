@@ -4,8 +4,8 @@ The lift (`tools/lift_arkham.py`) needs to know where the functions of each x86 
 comes from a one-time analysis of your own copy of the game, written to `analysis/` (and `game_pc/` for the
 inputs it needs). Both folders are derived from the game and stay out of the repository.
 
-Tools: the pcrecomp copy in `reference/pcrecomp/tools` (MIT), Python with `requirements.txt`.
-Paths below are relative to the repository root; `T=reference/pcrecomp/tools`.
+Tools: the pcrecomp copy in `ext/x86-recomp-lifter/reference/pcrecomp/tools` (MIT), Python with `requirements.txt`.
+Paths below are relative to the repository root; `T=ext/x86-recomp-lifter/reference/pcrecomp/tools`.
 
 ## 1. Inputs
 
@@ -30,8 +30,8 @@ python $T/pe/pe_analyze.py $E --json analysis/pe_analysis.json
 python $T/cpp/rtti.py $E -o analysis/rtti.json
 python $T/cpp/vtable_scan.py $E -o analysis/vtables.json
 python $T/disasm/disasm32.py $E -o analysis/functions.json > analysis/disasm32.log
-python tools/augment_catalog.py $E analysis/functions.json analysis/vtables.json -o analysis/functions_aug.json
-python tools/gap_seeds.py $E analysis/functions_aug.json -o analysis/seeds_gaps.json
+python ext/x86-recomp-lifter/tools/augment_catalog.py $E analysis/functions.json analysis/vtables.json -o analysis/functions_aug.json
+python ext/x86-recomp-lifter/tools/gap_seeds.py $E analysis/functions_aug.json -o analysis/seeds_gaps.json
 ```
 
 `disasm32.py` takes about an hour on one core and peaks at about 6.3 GB of memory. `augment_catalog.py` adds

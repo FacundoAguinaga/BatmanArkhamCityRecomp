@@ -140,8 +140,8 @@ def xmm_live_after(bodies, functions, targets):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--summary', type=Path, default=cp.ROOT / 'build/call-protocol/summary.json')
-    parser.add_argument('--out', type=Path, default=cp.ROOT / 'build/call-protocol/volatile.json')
+    parser.add_argument('--summary', type=Path, default=cp.GAME / 'build/call-protocol/summary.json')
+    parser.add_argument('--out', type=Path, default=cp.GAME / 'build/call-protocol/volatile.json')
     parser.add_argument('--xmm', nargs='*', default=[], help='also report XMM registers live after direct calls to these')
     parser.add_argument('names', nargs='*', help='functions to report (default: all with a non-ABI result)')
     args = parser.parse_args()

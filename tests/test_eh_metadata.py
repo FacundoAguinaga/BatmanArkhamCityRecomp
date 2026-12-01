@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location("eh32", ROOT / "reference/pcrecomp/tools/lift/eh32.py")
+spec = importlib.util.spec_from_file_location("eh32", ROOT / "ext/x86-recomp-lifter/reference/pcrecomp/tools/lift/eh32.py")
 eh32 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(eh32)
 

@@ -14,6 +14,7 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EFLAGS
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "ext/x86-recomp-lifter/tools"))
 from lift_game import CheckedLifter
 
 CODE, DATA, FLAGS = 0x1000, 0x2000, 0xED7

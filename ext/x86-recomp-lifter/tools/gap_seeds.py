@@ -7,6 +7,7 @@ usage: python tools/gap_seeds.py EXE functions.json -o seeds.json
 """
 import argparse
 import json
+import pefile
 from capstone import Cs, CS_ARCH_X86, CS_MODE_32
 
 ap = argparse.ArgumentParser()
@@ -14,10 +15,15 @@ ap.add_argument('exe')
 ap.add_argument('functions')
 ap.add_argument('-o', '--output', required=True)
 args = ap.parse_args()
-data = open(args.exe, 'rb').read()
+pe = pefile.PE(args.exe, fast_load=True)
+data = pe.__data__
+base = pe.OPTIONAL_HEADER.ImageBase
 cat = json.load(open(args.functions))
 code_start, code_end = cat['code_start'], cat['code_end']
-TEXT_VA, TEXT_RAW = 0x401000, 0x400          # BatmanAC.exe .text
+# Addresses map through the section that holds code_start (the code section, .text for MSVC images), also past
+# its end, as the catalog's code range was scanned.
+text = next(s for s in pe.sections if s.VirtualAddress <= code_start - base < s.VirtualAddress + s.Misc_VirtualSize)
+TEXT_VA, TEXT_RAW = base + text.VirtualAddress, text.PointerToRawData
 def rd(va, n):
     o = va - TEXT_VA + TEXT_RAW
     return data[o:o + n]

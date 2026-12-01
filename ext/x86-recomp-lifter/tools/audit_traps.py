@@ -1,10 +1,14 @@
 """Audit explicit traps in generated static C, deduplicating overlapping functions."""
 from collections import Counter
+import os
 import json
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
+# The game repository whose lift this works on (generated/, config/, build/): the one that holds this
+# repository as ext/x86-recomp-lifter, unless PORT_GAME_ROOT names another.
+GAME = Path(os.environ.get("PORT_GAME_ROOT") or ROOT.parents[1])
 TRAP = re.compile(r'void_lift_trap\(\s*(0x[0-9a-fA-F]+)u?\s*,\s*("(?:[^"\\]|\\.)*")')
 
 
@@ -13,10 +17,10 @@ def parse_traps(source):
 
 
 def main():
-    specs = json.loads((ROOT / "config/modules.json").read_text())["modules"]
+    specs = json.loads((GAME / "config/modules.json").read_text())["modules"]
     modules, incomplete = [], []
     for spec in specs:
-        directory = ROOT / "generated" / spec["name"]
+        directory = GAME / "generated" / spec["name"]
         path = directory / "report.json"
         if not path.exists():
             incomplete.append(spec["name"])
@@ -39,7 +43,7 @@ def main():
                         "sites": sites})
     result = {"generation_complete": not incomplete, "incomplete_modules": incomplete,
               "modules": modules, "scope": "Explicit void_lift_trap sites in generated C; not a proof of ISA coverage or reachability."}
-    target = ROOT / "research/static-trap-audit.json"
+    target = GAME / "research/static-trap-audit.json"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     rows = ["# Explicit static trap audit", "", result["scope"], "",

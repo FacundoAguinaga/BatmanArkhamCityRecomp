@@ -5,15 +5,21 @@ guest-entry wrappers have separate IDs, then are unioned by (module, guest VA) i
 the report. Native Android libraries/drivers and ordinary host helpers are outside
 this inventory. The source transform also covers direct calls within one C file.
 """
+import os
 import argparse
 from collections import Counter
 import hashlib
 import json
+import sys
 from pathlib import Path
 import re
 import struct
 
 ROOT = Path(__file__).resolve().parents[1]
+# The game repository whose lift this works on (generated/, config/, build/): the one that holds this
+# repository as ext/x86-recomp-lifter, unless PORT_GAME_ROOT names another.
+GAME = Path(os.environ.get("PORT_GAME_ROOT") or ROOT.parents[1])
+HOST = GAME / "ext/android-win32-d3d9-host/host"
 DEFINITION = re.compile(r"^void (sub_([0-9A-F]{8}))\(void\)\s*\{", re.M)
 ENTRY = re.compile(r"\bRECOMP_ENTER\(0x([0-9A-Fa-f]{8})u\);")
 WRAPPER = re.compile(r"\bvoid (__wrap_sub_([0-9A-F]{8}))\s*\(void\)\s*\{")
@@ -65,9 +71,9 @@ def wrapper_entries(text):
 
 def included_host_text(text):
     """The .inc files of ext/android-win32-d3d9-host/host a host source includes (a replacement may be defined in one)."""
-    return "\n".join((ROOT / "ext/android-win32-d3d9-host/host" / name).read_text(encoding="utf-8", errors="replace")
+    return "\n".join((HOST / name).read_text(encoding="utf-8", errors="replace")
                      for name in re.findall(r'#include "([A-Za-z0-9_]+\.inc)"', text)
-                     if (ROOT / "ext/android-win32-d3d9-host/host" / name).is_file())
+                     if (HOST / name).is_file())
 
 
 def override_entries(text):
@@ -122,7 +128,7 @@ class CoveragePlan:
     def create(cls, generated, lifted, host_sources, wraps, output, specs=None):
         generated = Path(generated).resolve()
         if specs is None:
-            specs = json.loads((ROOT / "config/modules.json").read_text())["modules"]
+            specs = json.loads((GAME / "config/modules.json").read_text())["modules"]
         modules = {r["name"]: r for r in specs}
         entries, addresses, module_counts = [], {}, Counter()
         for path in sorted(map(Path, lifted)):
@@ -288,7 +294,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
     inventory = sub.add_parser("inventory", help="Make a checked inventory without changing production sources")
-    inventory.add_argument("--generated", type=Path, default=ROOT / "generated")
+    inventory.add_argument("--generated", type=Path, default=GAME / "generated")
     inventory.add_argument("--output", type=Path, required=True)
     report = sub.add_parser("decode", help="Verify and decode one closed runtime bitmap")
     report.add_argument("--manifest", type=Path, required=True)
@@ -296,6 +302,7 @@ def main():
     report.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "inventory":
+        sys.path.insert(0, str(GAME / "tools"))   # the game's build driver
         from build_android import generated_sources, host_c_sources, WRAPS
         sources, _ = generated_sources(args.generated.resolve())
         plan = CoveragePlan.create(args.generated, sources, host_c_sources(), WRAPS, args.output)

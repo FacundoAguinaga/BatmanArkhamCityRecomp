@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 import call_protocol as cp
 
-X87_JSON = ROOT / 'build/call-protocol-v2/x87.json'
+X87_JSON = cp.GAME / 'build/call-protocol-v2/x87.json'
 
 PUSH = {'fld', 'fild', 'fbld', 'fldz', 'fld1', 'fldpi', 'fldl2e', 'fldl2t', 'fldlg2', 'fldln2'}
 POP1 = {'fstp', 'fistp', 'fisttp', 'fbstp', 'fcomp', 'fucomp', 'ficomp', 'fcompi', 'fucompi', 'fcomip',

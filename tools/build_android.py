@@ -10,9 +10,11 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+# The lifter's passes (x87 slots and locals, call protocol, function coverage), held as a git subtree.
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ext/x86-recomp-lifter/tools"))
 import x87_slots
 
-# Lifted modules whose functions keep their x87 stack in C locals (tools/x87_slots.py): the game's own
+# Lifted modules whose functions keep their x87 stack in C locals (ext/x86-recomp-lifter/tools/x87_slots.py): the game's own
 # scalar float code, PhysXCore (its CPU solver carries the PhysX Mod Pack maps), the PhysX cooking and
 # character libraries, and Bink, Vorbis and the resampler. A function with another x87 interface keeps
 # the global window; so do the CRT's math helpers (msvcr80), whose interfaces are x87 values.
@@ -91,7 +93,7 @@ def host_c_sources():
     return sorted(source for folder in HOST_DIRS for source in folder.glob("*.c"))
 
 # The inputs of the three optimisations of the lifted code that are on by default (see apply_protocol_defaults):
-# a tools/call_protocol.py summary and a tools/x87_locals.py plan (both made on first use, about 15 minutes, from
+# a ext/x86-recomp-lifter/tools/call_protocol.py summary and a ext/x86-recomp-lifter/tools/x87_locals.py plan (both made on first use, about 15 minutes, from
 # the same PE images and generated sources the build compiles) and the list of the bodies a WAR-Torlan match runs.
 DEFAULT_CALL_PROTOCOL = ROOT / "build/call-protocol-v2/summary.json"
 DEFAULT_X87_LOCALS = ROOT / "build/call-protocol-v2/x87-v3.json"
@@ -263,8 +265,8 @@ def make_protocol_input(path):
     tool = tools.get(path)
     if tool is None:
         return False
-    print(f"{path.relative_to(ROOT)} is missing: running tools/{tool} (about 15 minutes)", flush=True)
-    subprocess.run([sys.executable, str(ROOT / "tools" / tool), "--out", str(path)], cwd=ROOT, check=True)
+    print(f"{path.relative_to(ROOT)} is missing: running ext/x86-recomp-lifter/tools/{tool} (about 15 minutes)", flush=True)
+    subprocess.run([sys.executable, str(ROOT / "ext/x86-recomp-lifter/tools" / tool), "--out", str(path)], cwd=ROOT, check=True)
     return path.is_file()
 
 
@@ -312,7 +314,7 @@ def main():
     parser.add_argument("--rt-check", action="store_true",
                         help="Check that every GL call of the D3D9 files runs on the render thread (d3d9_thread.inc)")
     parser.add_argument("--call-protocol", type=Path, metavar="SUMMARY",
-                        help="Local guest registers with the masked call protocol of this tools/call_protocol.py summary; "
+                        help="Local guest registers with the masked call protocol of this ext/x86-recomp-lifter/tools/call_protocol.py summary; "
                              "on by default (build/call-protocol-v2/summary.json), see --no-call-protocol")
     parser.add_argument("--no-call-protocol", action="store_true",
                         help="Keep the full call protocol (and with it no --warm-functions or --x87-locals)")
@@ -323,10 +325,10 @@ def main():
     parser.add_argument("--protocol-check", action="store_true",
                         help="With the call protocol: log every callee that changes registers its summary preserves")
     parser.add_argument("--x87-locals", type=Path, metavar="PLAN",
-                        help="With the call protocol: the x87 stack in C locals for every body this tools/x87_locals.py "
-                             "plan places, where tools/x87_slots.py kept the window; on by default "
+                        help="With the call protocol: the x87 stack in C locals for every body this ext/x86-recomp-lifter/tools/x87_locals.py "
+                             "plan places, where ext/x86-recomp-lifter/tools/x87_slots.py kept the window; on by default "
                              "(build/call-protocol-v2/x87-v3.json)")
-    parser.add_argument("--no-x87-locals", action="store_true", help="tools/x87_slots.py's result only")
+    parser.add_argument("--no-x87-locals", action="store_true", help="ext/x86-recomp-lifter/tools/x87_slots.py's result only")
     parser.add_argument("--no-threaded", action="store_true",
                         help="One machine lock for all lifted code (no RECOMP_THREADED): guest threads take turns")
     args = parser.parse_args()
@@ -367,14 +369,14 @@ def main():
     if args.diagnostics:
         common += ["-DRECOMP_TRACE", "-DRECOMP_CALL_DIAG"]
     if coverage:
-        common += ["-DVOID_FUNCTION_COVERAGE", "-I" + str(coverage.output), "-I" + str(ROOT / "tools")]
+        common += ["-DVOID_FUNCTION_COVERAGE", "-I" + str(coverage.output), "-I" + str(ROOT / "ext/x86-recomp-lifter/tools")]
     # The APK define is read by host files only: it stays out of the lifted bodies' flags and cache keys.
     app_flags = ["-DPORT_ANDROID_APP"] if args.shared else []
     headers = sorted((ROOT / "android").rglob("*.h")) + sorted(generated.rglob("*.h"))
     headers += [generated / "modules.inc", ROOT / "ext/android-win32-d3d9-host/reference/dlmalloc/malloc.c"]
     headers += sorted((ROOT / "ext/android-win32-d3d9-host/reference/mojoshader").rglob("*.h"))
     if coverage:
-        headers += [coverage.header, ROOT / "tools/function_coverage_runtime.h"]
+        headers += [coverage.header, ROOT / "ext/x86-recomp-lifter/tools/function_coverage_runtime.h"]
     inputs = hashlib.sha256((str(clang) + compiler).encode())
     for path in headers:
         inputs.update(str(path).encode())
@@ -405,21 +407,21 @@ def main():
         protocol = Protocol(summary, full=protocol_full, warm=warm, masked_native=NATIVE_CALL_CONTRACT)
         validate_native_call_contract(protocol)
         pinned[summary] = sha(summary)
-        pinned[ROOT / "tools/protocol_transform.py"] = sha(ROOT / "tools/protocol_transform.py")
+        pinned[ROOT / "ext/x86-recomp-lifter/tools/protocol_transform.py"] = sha(ROOT / "ext/x86-recomp-lifter/tools/protocol_transform.py")
         generated_flags += ["-DRECOMP_LOCAL_REGS"] + (["-DRECOMP_PROTOCOL_CHECK"] if args.protocol_check else [])
     x87_plan = None
     if args.x87_locals:
         import x87_locals
         x87_plan = x87_locals.Plan(args.x87_locals.resolve())
         pinned[args.x87_locals.resolve()] = sha(args.x87_locals.resolve())
-        pinned[ROOT / "tools/x87_locals.py"] = sha(ROOT / "tools/x87_locals.py")
+        pinned[ROOT / "ext/x86-recomp-lifter/tools/x87_locals.py"] = sha(ROOT / "ext/x86-recomp-lifter/tools/x87_locals.py")
     # The rewritten sources are made from the game's lifted code: generated into the build tree only.
     # x87_slots/manifest.json remembers, per lifted source and x87_slots.py version, what the rewrite
     # gave, so an unchanged source is not analysed again.
     x87_counts = [0, 0]
     x87_dir = out.parent / "x87_slots"
     x87_manifest_path = x87_dir / "manifest.json"
-    x87_tool = sha(ROOT / "tools/x87_slots.py")
+    x87_tool = sha(ROOT / "ext/x86-recomp-lifter/tools/x87_slots.py")
     try:
         x87_manifest = json.loads(x87_manifest_path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -538,7 +540,7 @@ def main():
                 host_copies.add(source)
         tasks.append((source, flags))
     if coverage:
-        tasks.append((ROOT / "tools/function_coverage_runtime.c", common + ["-std=gnu11", "-Wall"]))
+        tasks.append((ROOT / "ext/x86-recomp-lifter/tools/function_coverage_runtime.c", common + ["-std=gnu11", "-Wall"]))
     mojo_flags = common + ["-w", "-DMOJOSHADER_FLIP_RENDERTARGET", "-DMOJOSHADER_DEPTH_CLIPPING",
         "-DSUPPORT_PROFILE_HLSL=0", "-DSUPPORT_PROFILE_ARB1=0", "-DSUPPORT_PROFILE_ARB1_NV=0",
         "-DSUPPORT_PROFILE_METAL=0", "-DSUPPORT_PROFILE_SPIRV=0", "-DSUPPORT_PROFILE_GLSPIRV=0",
@@ -617,14 +619,14 @@ def main():
     receipt = {"output": str(out), "sha256": sha(out), "compiler": compiler,
                "target": "aarch64-linux-android29", "cflags": common, "generated_cflags": generated_flags,
                "call_protocol": ({"summary": str(args.call_protocol.resolve()), "summary_sha256": sha(args.call_protocol.resolve()),
-                                  "transform_sha256": sha(ROOT / "tools/protocol_transform.py"),
+                                  "transform_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/protocol_transform.py"),
                                   "rewritten_sources": protocol_counts[0], "full_bodies": sorted(protocol.full),
                                   "warm_functions": (str(args.warm_functions.resolve()) if args.warm_functions else None),
                                   "warm_sha256": (sha(args.warm_functions.resolve()) if args.warm_functions else None),
                                   "warm_count": len(protocol.warm),
                                   "check": args.protocol_check} if protocol else None),
                "x87_locals": ({"plan": str(args.x87_locals.resolve()), "plan_sha256": sha(args.x87_locals.resolve()),
-                               "tool_sha256": sha(ROOT / "tools/x87_locals.py"),
+                               "tool_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/x87_locals.py"),
                                "bodies": dict(sorted(x87_plan.stats.items()))} if x87_plan is not None else None),
                "sources": len(tasks), "cached": cached,
                "generated": str(generated), "shared": args.shared,
@@ -633,9 +635,9 @@ def main():
     if coverage:
         receipt["function_coverage"] = {"manifest": str(coverage.manifest_path),
             "identity_sha256": coverage.manifest["identity_sha256"], "entries": len(coverage.manifest["entries"]),
-            "tool_sha256": sha(ROOT / "tools/function_coverage.py"),
-            "runtime_sha256": sha(ROOT / "tools/function_coverage_runtime.c"),
-            "header_sha256": sha(ROOT / "tools/function_coverage_runtime.h")}
+            "tool_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/function_coverage.py"),
+            "runtime_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/function_coverage_runtime.c"),
+            "header_sha256": sha(ROOT / "ext/x86-recomp-lifter/tools/function_coverage_runtime.h")}
     out.with_suffix(".json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps(receipt, indent=2))
 

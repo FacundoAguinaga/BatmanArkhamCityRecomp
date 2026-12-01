@@ -11,7 +11,7 @@ in `dependencies-host.json`; the lifter has its separate dependency records.
 
 | Component | Revision/version | License | Retained notice |
 | --- | --- | --- | --- |
-| pcrecomp runtime and lifting components | `904ac3129d0c9d05efbeec19a1dce6abbe7f5d26` | MIT | `reference/pcrecomp/LICENSE` |
+| pcrecomp runtime and lifting components | `904ac3129d0c9d05efbeec19a1dce6abbe7f5d26` | MIT | `ext/x86-recomp-lifter/reference/pcrecomp/LICENSE` |
 | MojoShader, including marked local shader-compatibility extensions | `cf2661bcb55d9a8732e86f79922592d7efdf5383` | Zlib | `ext/android-win32-d3d9-host/reference/mojoshader/LICENSE.txt` |
 | dlmalloc | 2.8.6, relicensed 2023 | MIT-0 | Notice at the beginning of `ext/android-win32-d3d9-host/reference/dlmalloc/malloc.c` |
 | Adapted x87 sliding-window algorithm by sistemas3cecasem | NFSU2 revision `62a1d3a17fc7619b9d32df182b4b47d1a4f2e959` | MIT | Original patch and attribution in `ext/android-win32-d3d9-host/reference/homm5/x87-attribution/` |

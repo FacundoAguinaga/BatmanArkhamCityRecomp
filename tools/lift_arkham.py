@@ -11,6 +11,8 @@ import tempfile
 
 import pefile
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ext/x86-recomp-lifter/tools"))   # the lifter, a git subtree
+
 from lift_game import (collect_functions, emit_dispatch, emit_functions, analyze_pe,
                        build_iat_map, BoundedDisassembler)
 from pe_rebase import rebase_image
@@ -96,7 +98,7 @@ def metadata_roots(pe):
     return roots
 
 
-def prepare(spec, source_root):
+def prepare(spec):
     source = local_paths.module_source(spec)
     raw = source.read_bytes()
     if digest(raw) != spec["sha256"]:
@@ -152,7 +154,7 @@ def merge_dispatch(specs):
     (ROOT / "generated/modules.inc").write_text("\n".join(module_lines) + "\n")
 
 
-def regenerate_function(spec, address, source_root):
+def regenerate_function(spec, address):
     """Replace a verified body through the production emitter, preserving its VA."""
     directory = ROOT / "generated" / spec["name"]
     report_path = directory / "report.json"
@@ -162,7 +164,7 @@ def regenerate_function(spec, address, source_root):
     addresses = [int(a, 0) for a in report["dispatch_entries"]]
     if address not in addresses:
         raise ValueError(f"Entry {address:#x} is not in the module dispatch")
-    binary, image_hash = prepare(spec, source_root)
+    binary, image_hash = prepare(spec)
     if image_hash != report["image_sha256"]:
         raise ValueError("Prepared PE differs from the generated module")
     parsed = analyze_pe(str(binary))
@@ -216,7 +218,6 @@ def main():
     parser.add_argument("--function", action="append", type=lambda a: int(a, 0),
                         help="Regenerate an existing VA; requires exactly one --module")
     args = parser.parse_args()
-    inputs = json.loads((ROOT / "config/inputs.json").read_text())
     specs = json.loads((ROOT / "config/modules.json").read_text())["modules"]
     known = {m["name"] for m in specs}
     if args.module and set(args.module) - known:
@@ -226,7 +227,7 @@ def main():
             parser.error("--function requires exactly one --module")
         spec = next(m for m in specs if m["name"] == args.module[0])
         for address in args.function:
-            regenerate_function(spec, address, Path(inputs["source_root"]))
+            regenerate_function(spec, address)
         return
     for spec in specs:
         if args.module and spec["name"] not in args.module:
@@ -234,7 +235,7 @@ def main():
         directory = ROOT / "generated" / spec["name"]
         directory.mkdir(parents=True, exist_ok=True)
         write_json(directory / "report.json", {"status": "GENERATING"})
-        binary, image_hash = prepare(spec, Path(inputs["source_root"]))
+        binary, image_hash = prepare(spec)
         pe = pefile.PE(str(binary))
         roots = metadata_roots(pe)
         catalog = ROOT / "config" / f'{spec["name"]}.functions.json'
