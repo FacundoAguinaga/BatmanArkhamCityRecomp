@@ -37,6 +37,8 @@ def remove_tree(path):
 
 
 def head(path):
+    if not Path(path).is_dir():   # not fetched yet (a fresh checkout)
+        return None
     result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=path, capture_output=True, text=True)
     return result.stdout.strip() if result.returncode == 0 else None
 
