@@ -1,7 +1,7 @@
 """DXVK Native D3D9 with the port's Android WSI, and the port's x86 ABI adapter (the bridge).
 
 DXVK is built from upstream REVISION (fetched by tools/fetch_sources.py into build/src/dxvk, every file checked
-against dependencies-dxvk.json) with the overlays below and android/dxvk/wsi_android.cpp, using meson and glslang
+against dependencies-dxvk.json) with the overlays below and dxvk/wsi_android.cpp, using meson and glslang
 from build/host-tools (python/ with mesonbuild, glslang/bin; also fetched). The bridge is compiled with the NDK."""
 import argparse
 import hashlib
@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 
-import local_paths
+import toolchain as local_paths
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "build/src/dxvk"   # fetched at the pinned revision (tools/fetch_sources.py)
@@ -74,7 +74,7 @@ def main():
                 "  if platform == 'android'\n    compiler_args += ['-DDXVK_WSI_ANDROID']\n    link_args += ['-landroid', '-ldl', '-Wl,-z,max-page-size=16384']\n  endif\n  if platform != 'android' and (not lib_sdl2.found() and not lib_glfw.found())")
         replace(WORK / "src/wsi/meson.build", "  'wsi_platform.cpp',", "  'wsi_platform.cpp',\n  'wsi_android.cpp',")
         replace(WORK / "src/wsi/meson.build", "if platform != 'windows'", "if platform != 'windows' and platform != 'android'")
-        write(WORK / "src/wsi/wsi_android.cpp", (ROOT / "android/dxvk/wsi_android.cpp").read_bytes())
+        write(WORK / "src/wsi/wsi_android.cpp", (ROOT / "dxvk/wsi_android.cpp").read_bytes())
         replace(WORK / "src/wsi/wsi_platform.h", "  void init();", "#if defined(DXVK_WSI_ANDROID)\n  extern WsiBootstrap AndroidWSI;\n#endif\n\n  void init();")
         replace(WORK / "src/wsi/wsi_platform.cpp", "  static const WsiBootstrap *wsiBootstrap[] = {", "  static const WsiBootstrap *wsiBootstrap[] = {\n#if defined(DXVK_WSI_ANDROID)\n    &AndroidWSI,\n#endif")
         replace(WORK / "src/d3d9/d3d9.sym", "    Direct3DCreate9;", "    Direct3DCreate9;\n    void_dxvk_set_callbacks_v2;\n    void_dxvk_set_vulkan_loader;")
@@ -95,8 +95,8 @@ def main():
         # Occlusion query pools: PowerVR's proprietary driver loses sample counts in a 16384-entry pool
         # and starts a new render (store and reload of every attachment) whenever a query uses another
         # pool than the query before it. 4096-entry pools there, and handles come from one pool until it
-        # is used up instead of upstream's LIFO list over all pools: android/dxvk/query_pools.inc.
-        write(WORK / "src/dxvk/dxvk_query_pools.inc", (ROOT / "android/dxvk/query_pools.inc").read_bytes())
+        # is used up instead of upstream's LIFO list over all pools: dxvk/query_pools.inc.
+        write(WORK / "src/dxvk/dxvk_query_pools.inc", (ROOT / "dxvk/query_pools.inc").read_bytes())
         replace(WORK / "src/dxvk/dxvk_gpu_query.h",
                 "    dxvk::mutex                     m_mutex;\n    std::vector<DxvkGpuQueryHandle> m_handles;\n    std::vector<VkQueryPool>        m_pools;\n",
                 "    dxvk::mutex                     m_mutex;\n"
@@ -120,9 +120,9 @@ def main():
                 "  : m_occlusion(device, VK_QUERY_TYPE_OCCLUSION,                     occlusionQueryPoolSize(device)),")
         # Qualcomm's proprietary Adreno driver has no *_SCALED vertex buffer formats (D3D9 UBYTE4,
         # SHORT2/4, UDEC3); DXVK then drops those draws (UE3 terrain). Fetch the mandatory UINT/SINT
-        # formats instead and convert in the vertex shader: android/dxvk/scaled_vertex_formats.inc.
-        write(WORK / "src/dxvk/dxvk_scaled_vertex.h", (ROOT / "android/dxvk/scaled_vertex_formats.inc").read_bytes())
-        write(WORK / "src/dxvk/dxvk_scaled_vertex_spirv.inc", (ROOT / "android/dxvk/scaled_vertex_spirv.inc").read_bytes())
+        # formats instead and convert in the vertex shader: dxvk/scaled_vertex_formats.inc.
+        write(WORK / "src/dxvk/dxvk_scaled_vertex.h", (ROOT / "dxvk/scaled_vertex_formats.inc").read_bytes())
+        write(WORK / "src/dxvk/dxvk_scaled_vertex_spirv.inc", (ROOT / "dxvk/scaled_vertex_spirv.inc").read_bytes())
         replace(WORK / "src/dxvk/dxvk_shader.h", "    uint32_t  undefinedInputs = 0;\n",
                 "    uint32_t  undefinedInputs = 0;\n    uint32_t  vsUintInputs    = 0;\n    uint32_t  vsSintInputs    = 0;\n")
         replace(WORK / "src/dxvk/dxvk_shader.h", "    static void eliminateInput(\n",
@@ -201,8 +201,8 @@ def main():
                 "      uint32_t conversion = 0;\n"
                 "      DxvkFormatFeatures formatInfo = m_device->getFormatFeatures(\n"
                 "        scaledVertexFetchFormat(m_device, attribute.format(), &conversion));\n")
-        # Persistent VkPipelineCache shared by all pipeline creation: android/dxvk/pipeline_cache.inc.
-        write(WORK / "src/dxvk/dxvk_pipecache_file.h", (ROOT / "android/dxvk/pipeline_cache.inc").read_bytes())
+        # Persistent VkPipelineCache shared by all pipeline creation: dxvk/pipeline_cache.inc.
+        write(WORK / "src/dxvk/dxvk_pipecache_file.h", (ROOT / "dxvk/pipeline_cache.inc").read_bytes())
         replace(WORK / "src/dxvk/dxvk_device.h", "#include \"dxvk_options.h\"\n",
                 "#include \"dxvk_options.h\"\n#include \"dxvk_pipecache_file.h\"\n")
         replace(WORK / "src/dxvk/dxvk_device.h", "    DxvkObjects                 m_objects;\n",
@@ -279,7 +279,7 @@ cpp_args = ['-fPIC', '{prefix_map}']
         run([ninja, "-C", OUT, "-j", args.jobs], env=env)
         write(OUT / "libdxvk_d3d9.so", (OUT / "src/d3d9/libdxvk_d3d9.so").read_bytes())
     # Bridge compilation is independent of the large static game compilation.
-    bridge = ROOT / "android/dxvk/bridge.cpp"
+    bridge = ROOT / "dxvk/bridge.cpp"
     if bridge.exists():
         import generate_dxvk_bridge
         generate_dxvk_bridge.main()
@@ -292,7 +292,7 @@ cpp_args = ['-fPIC', '{prefix_map}']
     write(OUT / "libc++_shared.so", (NDK / "toolchains/llvm/prebuilt/windows-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so").read_bytes())
     outputs = [p for p in [OUT / "libdxvk_d3d9.so", OUT / "libport_dxvk.a", OUT / "libc++_shared.so"] if p.exists()]
     receipt = {"upstream": "https://github.com/doitsujin/dxvk", "revision": REVISION, "target": "aarch64-linux-android29", "ndk": "27.2.12479018",
-               "build_tool_sha256": sha(Path(__file__)), "compiler_sha256": sha(LLVM / "clang++.exe"), "wsi_sha256": sha(ROOT / "android/dxvk/wsi_android.cpp"),
+               "build_tool_sha256": sha(Path(__file__)), "compiler_sha256": sha(LLVM / "clang++.exe"), "wsi_sha256": sha(ROOT / "dxvk/wsi_android.cpp"),
                "worker_entry_callback_abi": 2,
                "outputs": [{"path": str(p.relative_to(ROOT)), "bytes": p.stat().st_size, "sha256": sha(p)} for p in outputs], "game_rendered": False}
     write(OUT / "build-receipt.json", json.dumps(receipt, indent=2) + "\n")

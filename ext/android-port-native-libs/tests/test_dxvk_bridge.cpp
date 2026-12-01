@@ -1,5 +1,5 @@
 /* Exercise production marshaling with guards, then query the actual native DXVK Vulkan adapter. */
-#include "../android/dxvk/bridge.cpp"
+#include "../dxvk/bridge.cpp"
 #include <cassert>
 #include <string>
 

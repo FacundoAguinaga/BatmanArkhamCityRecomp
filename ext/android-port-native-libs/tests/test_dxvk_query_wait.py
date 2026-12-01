@@ -14,7 +14,7 @@ OUT = ROOT / 'build/query-cooperative-canonical'
 class QueryWaitTest(unittest.TestCase):
     def test_canonical_policy(self):
         OUT.mkdir(parents=True, exist_ok=True)
-        spec = importlib.util.spec_from_file_location('query_policy_host_env', ROOT / 'ext/android-win32-d3d9-host/tests/host_environment.py')
+        spec = importlib.util.spec_from_file_location('query_policy_host_env', ROOT / 'tests/host_environment.py')
         module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         env, linker = module.environment('x64')
         source = ROOT / 'tests/test_dxvk_query_wait.c'
@@ -42,14 +42,17 @@ class QueryWaitTest(unittest.TestCase):
              str(source), '-o', str(arm)])
         (OUT / 'host.log').write_text('\n'.join(output), encoding='utf-8')
         sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()
-        sources = [ROOT / 'android/dxvk/query_wait.inc', source, Path(__file__)]
-        activity = (ROOT / 'android/app/src/com/arkhamrecomp/port/GameActivity.java').read_text(encoding='utf-8')
-        self.assertIn('getIntExtra("queryWaitUs", 0)', activity)
-        self.assertIn('getIntExtra("precacheWaitUs", 50)', activity)
-        sources.append(ROOT / 'android/app/src/com/arkhamrecomp/port/GameActivity.java')
+        sources = [ROOT / 'dxvk/query_wait.inc', source, Path(__file__)]
+        # The game's activity passes the same defaults, when this repository sits in a game's ext/ (PORT_GAME_ROOT).
+        game = Path(os.environ.get('PORT_GAME_ROOT') or ROOT.parents[1])
+        for activity_path in sorted((game / 'android/app/src').rglob('GameActivity.java')):
+            activity = activity_path.read_text(encoding='utf-8')
+            self.assertIn('getIntExtra("queryWaitUs", 0)', activity)
+            self.assertIn('getIntExtra("precacheWaitUs", 50)', activity)
+            sources.append(activity_path)
         report = {'status': 'HOST_10_CASES_PASS_ANDROID_ARM64_CROSSCOMPILED_NOT_RUN',
                   'default_us': 0, 'precache_default_us': 50, 'cases': cases, 'commands': commands,
-                  'source_sha256': {str(p.relative_to(ROOT)): sha(p) for p in sources},
+                  'source_sha256': {p.resolve().as_posix(): sha(p) for p in sources},
                   'host_log_sha256': sha(OUT / 'host.log'), 'android_binary_sha256': sha(arm),
                   'scope': 'Canonical policy exact gate/reset/parser/EINTR/handoff/null hook; actual FIFO/register/native-call boundary covered by pinned build/query-cooperative/receipt.json; no adb or APK build.'}
         (OUT / 'receipt.json').write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

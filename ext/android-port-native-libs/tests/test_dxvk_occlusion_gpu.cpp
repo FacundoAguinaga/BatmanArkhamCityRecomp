@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <thread>
 #include <vector>
-#include "../android/dxvk/turnip.inc"
+#include "../dxvk/turnip.inc"
 #ifndef VOID_ORACLE_CYCLES
 #define VOID_ORACLE_CYCLES 2
 #endif

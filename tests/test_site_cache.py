@@ -40,7 +40,7 @@ def main():
     shell(f'mkdir -p {REMOTE}/m0 {REMOTE}/m2 && printf 0 > {REMOTE}/m0/site-cache && printf 2 > {REMOTE}/m2/site-cache')
     try:
         subprocess.run(adb + ['push', str(stripped), REMOTE + '/test'], check=True, capture_output=True, env=env)
-        for library in (ROOT / 'build/native-audio/runtime').glob('*.so'):
+        for library in (ROOT / 'ext/android-port-native-libs/build/native-audio/runtime').glob('*.so'):
             subprocess.run(adb + ['push', str(library), REMOTE + '/'], check=True, capture_output=True, env=env)
         failures = 0
         for mode, folder in (('absent', '/nonexistent'), ('0', REMOTE + '/m0'), ('2', REMOTE + '/m2')):

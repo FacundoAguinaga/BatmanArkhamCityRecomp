@@ -76,6 +76,8 @@ def split_giants(text):
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# The shared native libraries (DXVK and its bridge, Turnip, vkd3d-shader, OpenAL Soft), held as a git subtree.
+NATIVE = ROOT / "ext/android-port-native-libs"
 # The game layer (android/game): its C sources are built with the host's; build.json names the lifted bodies it
 # wraps (direct calls reach __wrap_<name>, which calls __real_<name>) and those whose callers may share a unit.
 HOST_DIRS = [ROOT / "ext/android-win32-d3d9-host/host", ROOT / "android/game"]
@@ -155,7 +157,7 @@ def validate_native_call_contract(protocol):
 def native_dependencies(prepare=False):
     if prepare:
         for tool in ("fetch_sources.py", "build_native_audio.py", "build_dxvk.py", "build_turnip.py", "build_vkd3d.py"):
-            subprocess.run([sys.executable, str(ROOT / "tools" / tool)], cwd=ROOT, check=True)
+            subprocess.run([sys.executable, str(NATIVE / "tools" / tool)], cwd=NATIVE, check=True)
     pinned, runtime = {}, {}
 
     def pin(path, expected):
@@ -172,57 +174,57 @@ def native_dependencies(prepare=False):
             raise ValueError(f"Conflicting native runtime libraries: {path.name}")
         runtime[path.name] = path
 
-    audio_manifest = ROOT / "dependencies-audio.json"
-    audio = json.loads((ROOT / "build/native-audio/build-receipt.json").read_text())
+    audio_manifest = NATIVE / "dependencies-audio.json"
+    audio = json.loads((NATIVE / "build/native-audio/build-receipt.json").read_text())
     pin(audio_manifest, audio["manifest_sha256"])
-    pin(ROOT / "tools/build_native_audio.py", audio["tool_sha256"])
+    pin(NATIVE / "tools/build_native_audio.py", audio["tool_sha256"])
     for name, expected in audio["runtime"].items():
-        library(ROOT / "build/native-audio/runtime" / name, expected)
+        library(NATIVE / "build/native-audio/runtime" / name, expected)
     licenses = []
     for name, expected in audio["licenses"].items():
-        path = ROOT / "build/native-audio/licenses" / name
+        path = NATIVE / "build/native-audio/licenses" / name
         pin(path, expected)
         licenses.append(path)
-    dxvk = json.loads((ROOT / "build/dxvk/build-receipt.json").read_text())
-    pin(ROOT / "tools/build_dxvk.py", dxvk["build_tool_sha256"])
-    pin(ROOT / "android/dxvk/wsi_android.cpp", dxvk["wsi_sha256"])
-    for name in ("android/dxvk/bridge.cpp", "tools/generate_dxvk_bridge.py", "build/dxvk/guest_methods.inc"):
-        path = ROOT / name
+    dxvk = json.loads((NATIVE / "build/dxvk/build-receipt.json").read_text())
+    pin(NATIVE / "tools/build_dxvk.py", dxvk["build_tool_sha256"])
+    pin(NATIVE / "dxvk/wsi_android.cpp", dxvk["wsi_sha256"])
+    for name in ("dxvk/bridge.cpp", "tools/generate_dxvk_bridge.py", "build/dxvk/guest_methods.inc"):
+        path = NATIVE / name
         pinned[path] = sha(path)
     for item in dxvk["outputs"]:
-        path = ROOT / item["path"]
+        path = NATIVE / item["path"]
         if path.suffix == ".so":
             library(path, item["sha256"])
         else:
             pin(path, item["sha256"])
-    archive = ROOT / "build/dxvk/libport_dxvk.a"
+    archive = NATIVE / "build/dxvk/libport_dxvk.a"
     if archive not in pinned or set(runtime) != {"libopenal.so", "libc++_shared.so", "libdxvk_d3d9.so"}:
         raise ValueError("Native bundle lacks the audio runtime, DXVK D3D9 or its COM adapter")
-    turnip = json.loads((ROOT / "build/turnip-runtime/build-receipt.json").read_text())
-    pin(ROOT / "tools/build_turnip.py", turnip["build_tool_sha256"])
-    pin(ROOT / "dependencies-turnip.json", turnip["input_pins_sha256"])
-    pinned[ROOT / "android/dxvk/turnip.inc"] = sha(ROOT / "android/dxvk/turnip.inc")
-    pinned[ROOT / "android/dxvk/query_wait.inc"] = sha(ROOT / "android/dxvk/query_wait.inc")
+    turnip = json.loads((NATIVE / "build/turnip-runtime/build-receipt.json").read_text())
+    pin(NATIVE / "tools/build_turnip.py", turnip["build_tool_sha256"])
+    pin(NATIVE / "dependencies-turnip.json", turnip["input_pins_sha256"])
+    pinned[NATIVE / "dxvk/turnip.inc"] = sha(NATIVE / "dxvk/turnip.inc")
+    pinned[NATIVE / "dxvk/query_wait.inc"] = sha(NATIVE / "dxvk/query_wait.inc")
     for item in turnip["outputs"]:
-        library(ROOT / item["path"], item["sha256"])
+        library(NATIVE / item["path"], item["sha256"])
     for item in turnip["licenses"]:
-        path = ROOT / item["path"]
+        path = NATIVE / item["path"]
         pin(path, item["sha256"])
         licenses.append(path)
     for name in ("LICENSE", "include/native/directx/COPYING.MinGW-w64.txt"):
-        path = ROOT / "reference/dxvk" / name
+        path = NATIVE / "reference/dxvk" / name
         pinned[path] = sha(path)
         licenses.append(path)
     # vkd3d-shader: the device's HLSL compiler (ext/android-win32-d3d9-host/host/hlsl_vkd3d.c), linked into libarkham.so.
-    vkd3d = json.loads((ROOT / "build/vkd3d/receipt.json").read_text(encoding="utf-8"))
-    pin(ROOT / "tools/build_vkd3d.py", vkd3d["tool_sha256"])
-    pin(ROOT / "dependencies-vkd3d.json", vkd3d["manifest_sha256"])
-    pin(ROOT / vkd3d["library"], vkd3d["sha256"])
+    vkd3d = json.loads((NATIVE / "build/vkd3d/receipt.json").read_text(encoding="utf-8"))
+    pin(NATIVE / "tools/build_vkd3d.py", vkd3d["tool_sha256"])
+    pin(NATIVE / "dependencies-vkd3d.json", vkd3d["manifest_sha256"])
+    pin(NATIVE / vkd3d["library"], vkd3d["sha256"])
     for name, digest in vkd3d["headers"].items():
-        pin(ROOT / name, digest)
+        pin(NATIVE / name, digest)
     for name in vkd3d["licenses"]:
-        pinned[ROOT / name] = sha(ROOT / name)
-        licenses.append(ROOT / name)
+        pinned[NATIVE / name] = sha(NATIVE / name)
+        licenses.append(NATIVE / name)
     return runtime, pinned, licenses
 
 
@@ -522,9 +524,11 @@ def main():
     for source in host_sources:
         flags = common + app_flags + ["-std=gnu11", "-Wall", "-Wno-unused-function", "-Wno-unused-variable"]
         if source.name == "openal.c":
-            flags.append("-Ibuild/src/openal-soft/include")
+            flags.append("-I" + str(NATIVE / "build/src/openal-soft/include"))
         if source.name == "hlsl_vkd3d.c":
-            flags.append("-Ireference/vkd3d/include")
+            flags.append("-I" + str(NATIVE / "reference/vkd3d/include"))
+        if source.name == "d3d9_dxvk.c":
+            flags += ["-I" + str(NATIVE / "dxvk"), "-I" + str(NATIVE / "build/dxvk")]
         if args.rt_check and source.name.startswith("d3d9_"):
             flags.append("-DVOID_RT_CHECK")
         if coverage:
@@ -551,11 +555,11 @@ def main():
         extra = b""
         if source.name == "openal.c":
             extra = b"".join(header.read_bytes() for header in
-                             sorted((ROOT / "build/src/openal-soft/include").rglob("*.h")))
+                             sorted((NATIVE / "build/src/openal-soft/include").rglob("*.h")))
         if source.name == "hlsl_vkd3d.c":
-            extra = b"".join(header.read_bytes() for header in sorted((ROOT / "reference/vkd3d/include").glob("*.h")))
+            extra = b"".join(header.read_bytes() for header in sorted((NATIVE / "reference/vkd3d/include").glob("*.h")))
         if source.name == "d3d9_dxvk.c":
-            extra = (ROOT / "build/dxvk/guest_methods.inc").read_bytes() + (ROOT / "android/dxvk/query_wait.inc").read_bytes()
+            extra = (NATIVE / "build/dxvk/guest_methods.inc").read_bytes() + (NATIVE / "dxvk/query_wait.inc").read_bytes()
         if source.parent in HOST_DIRS or source in host_copies:
             # Host .inc files are part of the objects that include them (headers are hashed for all).
             text = source.read_bytes()
@@ -606,8 +610,8 @@ def main():
                     *["-Wl,--wrap=" + name for name in WRAPS],
                     *(["-shared", "-Wl,-z,defs"] if args.shared else []),
                     "@" + str(response), "-o", str(out), "-lm", "-ldl", "-llog", "-landroid",
-                    str(ROOT / "build/dxvk/libport_dxvk.a"),
-                    str(ROOT / "build/vkd3d/libvkd3d_shader.a"), "-Wl,--exclude-libs,libvkd3d_shader.a",
+                    str(NATIVE / "build/dxvk/libport_dxvk.a"),
+                    str(NATIVE / "build/vkd3d/libvkd3d_shader.a"), "-Wl,--exclude-libs,libvkd3d_shader.a",
                     "-L" + str(runtime["libc++_shared.so"].parent), "-lc++_shared",
                     "-lEGL", "-lGLESv3", "-laaudio", "-lz"], cwd=ROOT, check=True)
     receipt = {"output": str(out), "sha256": sha(out), "compiler": compiler,

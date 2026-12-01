@@ -44,8 +44,8 @@ def main():
                 for address in ('00C12290', '00F75DB0', '00C85710', '00486270', '010FC820')))
     common = ["--target=aarch64-linux-android29", "-O1", "-std=gnu11", "-fno-strict-aliasing",
               "-fwrapv", "-ffp-contract=off", "-DRECOMP_X87_WINDOW", "-DRECOMP_TRACE", "-DRECOMP_CALL_DIAG",
-              "-Iext/android-win32-d3d9-host/runtime", "-Iext/android-win32-d3d9-host/host", "-Iandroid/game", "-Igenerated", "-Iext/android-win32-d3d9-host/reference/mojoshader",
-              "-Ibuild/src/openal-soft/include", "-I" + str(OUT)]
+              "-Iext/android-win32-d3d9-host/runtime", "-Iext/android-win32-d3d9-host/host", "-Iext/android-port-native-libs/dxvk", "-Iext/android-port-native-libs/build/dxvk", "-Iandroid/game", "-Igenerated", "-Iext/android-win32-d3d9-host/reference/mojoshader",
+              "-Iext/android-port-native-libs/build/src/openal-soft/include", "-I" + str(OUT)]
     host = [p for p in sorted([*(ROOT / "ext/android-win32-d3d9-host/host").glob("*.c"), *(ROOT / "android/game").glob("*.c")])
             if p.name not in {"main.c", "android_main.c", "openal.c", "pe.c"}]
     sources = [ROOT / "ext/android-win32-d3d9-host/tests/test_openal.c", OUT / "dispatch.c", *host,
@@ -76,13 +76,13 @@ def main():
     binary = OUT / "test-openal"
     subprocess.run([str(clang), "--target=aarch64-linux-android29", "-Wl,-z,max-page-size=16384",
                     "@" + str(rsp), "-o", str(binary), "-lm", "-ldl", "-llog", "-landroid",
-                    str(ROOT / "build/dxvk/libport_dxvk.a"),
-                    "-L" + str(ROOT / "build/native-audio/runtime"), "-lc++_shared",
+                    str(ROOT / "ext/android-port-native-libs/build/dxvk/libport_dxvk.a"),
+                    "-L" + str(ROOT / "ext/android-port-native-libs/build/native-audio/runtime"), "-lc++_shared",
                     "-lEGL", "-lGLESv3", "-laaudio", "-lz"], cwd=ROOT, check=True)
-    native = json.loads((ROOT / "build/native-audio/build-receipt.json").read_text())
+    native = json.loads((ROOT / "ext/android-port-native-libs/build/native-audio/build-receipt.json").read_text())
     runtime = []
     for name, expected in native["runtime"].items():
-        path = ROOT / "build/native-audio/runtime" / name
+        path = ROOT / "ext/android-port-native-libs/build/native-audio/runtime" / name
         if sha(path) != expected:
             raise ValueError("Native fixture runtime hash changed: " + name)
         runtime.append(path)

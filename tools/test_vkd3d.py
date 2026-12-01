@@ -20,7 +20,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 SDK = Path(os.environ.get('ANDROID_SDK_ROOT', Path.home() / 'AppData/Local/Android/Sdk'))
 CLANG = SDK / 'ndk/27.2.12479018/toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe'
-OUT = ROOT / 'build/vkd3d/test/test_vkd3d_requests'
+OUT = ROOT / 'ext/android-port-native-libs/build/vkd3d/test/test_vkd3d_requests'
 REMOTE = '/data/local/tmp/arkham-vkd3d'
 MOJO = ['mojoshader.c', 'mojoshader_common.c', 'mojoshader_assembler.c', 'mojoshader_preprocessor.c',
         'mojoshader_lexer.c', 'profiles/mojoshader_profile_common.c', 'profiles/mojoshader_profile_glsl.c',
@@ -33,11 +33,11 @@ SUMMARY = re.compile(r'SUMMARY total (\d+) compiled (\d+) failed (\d+) mojoshade
 
 
 def build():
-    subprocess.run([sys.executable, str(ROOT / 'tools/build_vkd3d.py')], cwd=ROOT, check=True)
+    subprocess.run([sys.executable, str(ROOT / 'ext/android-port-native-libs/tools/build_vkd3d.py')], cwd=ROOT, check=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
     command = [str(CLANG), '--target=aarch64-linux-android29', '-O2', '-w', '-std=gnu11', '-Iext/android-win32-d3d9-host/runtime',
-               '-Iext/android-win32-d3d9-host/reference/mojoshader', '-Ireference/vkd3d/include', *MOJO_FLAGS, 'ext/android-win32-d3d9-host/tests/test_vkd3d_requests.c',
-               *[f'ext/android-win32-d3d9-host/reference/mojoshader/{name}' for name in MOJO], 'build/vkd3d/libvkd3d_shader.a', '-lm',
+               '-Iext/android-win32-d3d9-host/reference/mojoshader', '-Iext/android-port-native-libs/reference/vkd3d/include', *MOJO_FLAGS, 'ext/android-win32-d3d9-host/tests/test_vkd3d_requests.c',
+               *[f'ext/android-win32-d3d9-host/reference/mojoshader/{name}' for name in MOJO], 'ext/android-port-native-libs/build/vkd3d/libvkd3d_shader.a', '-lm',
                '-Wl,-z,max-page-size=16384', '-o', str(OUT)]
     subprocess.run(command, cwd=ROOT, check=True)
 

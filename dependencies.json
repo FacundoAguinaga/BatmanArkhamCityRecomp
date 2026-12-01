@@ -480,6 +480,6 @@
     "pefile": "2024.8.26",
     "unicorn": "2.1.4"
   },
-  "audio_manifest": "dependencies-audio.json",
-  "dxvk_manifest": "dependencies-dxvk.json"
+  "audio_manifest": "ext/android-port-native-libs/dependencies-audio.json",
+  "dxvk_manifest": "ext/android-port-native-libs/dependencies-dxvk.json"
 }

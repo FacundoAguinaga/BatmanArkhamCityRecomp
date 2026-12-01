@@ -12,7 +12,7 @@ from pathlib import Path
 import shutil
 import subprocess
 
-import local_paths
+import toolchain as local_paths
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = ROOT / "dependencies-audio.json"

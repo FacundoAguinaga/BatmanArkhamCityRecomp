@@ -53,9 +53,9 @@ Redistributable Package.
 ## Native audio runtime
 
 The ARM64 native audio dependency is OpenAL Soft 1.25.2, using Oboe 1.11.0 for physical AAudio output, with
-OpenAL Soft's EAX extension enabled. `tools/fetch_sources.py` downloads the upstream release archives (pinned by
-SHA-256 in `dependencies-sources.json`) into `build/src/`, and `tools/build_native_audio.py` builds them, unmodified,
-with the Android NDK and the CMake options recorded in `dependencies-audio.json`. The NDK's own
+OpenAL Soft's EAX extension enabled. `ext/android-port-native-libs/tools/fetch_sources.py` downloads the upstream release archives (pinned by
+SHA-256 in `ext/android-port-native-libs/dependencies-sources.json`) into `ext/android-port-native-libs/build/src/`, and `ext/android-port-native-libs/tools/build_native_audio.py` builds them, unmodified,
+with the Android NDK and the CMake options recorded in `ext/android-port-native-libs/dependencies-audio.json`. The NDK's own
 `libc++_shared.so` is shipped next to it. The repository holds no audio binaries or sources.
 
 | Component | Revision/version | License | Notice shipped in the APK |
@@ -68,19 +68,19 @@ with the Android NDK and the CMake options recorded in `dependencies-audio.json`
 | PFFFT bundled with OpenAL Soft | Snapshot in the OpenAL source tree | BSD-style terms, including FFTPACK attribution | `OpenAL-PFFFT-LICENSE.txt` |
 
 `libopenal.so` is LGPL: its complete corresponding source is the upstream release named above, and the exact build
-recipe is `tools/build_native_audio.py` with `dependencies-audio.json`. The notices are staged in
-`build/native-audio/licenses/` and packaged into the APK.
+recipe is `ext/android-port-native-libs/tools/build_native_audio.py` with `ext/android-port-native-libs/dependencies-audio.json`. The notices are staged in
+`ext/android-port-native-libs/build/native-audio/licenses/` and packaged into the APK.
 
 ## Alternative native DXVK renderer
 
 DXVK Native 2.4.1, revision `0cf05780abd7250c2cd713b7749cf32180157cf5`
-(<https://github.com/doitsujin/dxvk>), is built by `tools/build_dxvk.py` from that revision (fetched by
-`tools/fetch_sources.py`; every upstream source file is checked against `dependencies-dxvk.json`) with the overlays
-in that tool. The repository keeps DXVK's zlib/libpng license `reference/dxvk/LICENSE` and the headers the port's
-bridge compiles against (`reference/dxvk/include/native`, the Vulkan C headers); bundled native DirectX headers
-retain their LGPL and MinGW-w64 notices, including `reference/dxvk/include/native/directx/COPYING.MinGW-w64.txt`.
+(<https://github.com/doitsujin/dxvk>), is built by `ext/android-port-native-libs/tools/build_dxvk.py` from that revision (fetched by
+`ext/android-port-native-libs/tools/fetch_sources.py`; every upstream source file is checked against `ext/android-port-native-libs/dependencies-dxvk.json`) with the overlays
+in that tool. The repository keeps DXVK's zlib/libpng license `ext/android-port-native-libs/reference/dxvk/LICENSE` and the headers the port's
+bridge compiles against (`ext/android-port-native-libs/reference/dxvk/include/native`, the Vulkan C headers); bundled native DirectX headers
+retain their LGPL and MinGW-w64 notices, including `ext/android-port-native-libs/reference/dxvk/include/native/directx/COPYING.MinGW-w64.txt`.
 The Android WSI derives from phys-winner's Frostpunk port. The game-specific x86 COM boundary and Android build
-overlays are in `android/dxvk/`, `ext/android-win32-d3d9-host/host/d3d9_dxvk.c`, and `tools/build_dxvk.py`. The native D3D9 DSO is
+overlays are in `ext/android-port-native-libs/dxvk/`, `ext/android-win32-d3d9-host/host/d3d9_dxvk.c`, and `ext/android-port-native-libs/tools/build_dxvk.py`. The native D3D9 DSO is
 loaded dynamically and shares the NDK libc++ runtime. The APK includes these license notices.
 
 ## Turnip and adrenotools
@@ -88,12 +88,12 @@ loaded dynamically and shares the NDK libc++ runtime. The APK includes these lic
 | Component | Revision/version | License | Notice |
 | --- | --- | --- | --- |
 | Mesa Turnip Vulkan driver (freedreno), built from source | Mesa 27.0.0-devel, `c5ef4bdfabf2e1a76d5e41ab8e5d75ddbc121275` | MIT for Mesa's core; other licenses for some files, see Mesa's `docs/license.rst` | Mesa's `docs/license.rst`, shipped in the APK |
-| libadrenotools | `8fae8ce254dfc1344527e05301e43f37dea2df80` | BSD-2-Clause | `reference/adrenotools/LICENSE` |
-| linkernsbypass (bundled with libadrenotools) | `aa3975893d83ef1bc84c321ec60c65fbf1287887` | BSD-2-Clause | `reference/adrenotools/lib/linkernsbypass/LICENSE` |
+| libadrenotools | `8fae8ce254dfc1344527e05301e43f37dea2df80` | BSD-2-Clause | `ext/android-port-native-libs/reference/adrenotools/LICENSE` |
+| linkernsbypass (bundled with libadrenotools) | `aa3975893d83ef1bc84c321ec60c65fbf1287887` | BSD-2-Clause | `ext/android-port-native-libs/reference/adrenotools/lib/linkernsbypass/LICENSE` |
 
-`tools/fetch_sources.py` checks Mesa out at the commit above into `build/src/mesa`; `tools/build_turnip.py` builds
+`ext/android-port-native-libs/tools/fetch_sources.py` checks Mesa out at the commit above into `ext/android-port-native-libs/build/src/mesa`; `ext/android-port-native-libs/tools/build_turnip.py` builds
 Turnip from it, unmodified, with meson and the NDK (the options are in that tool), builds libadrenotools and its
-hooks from the sources above, and packages the driver as `libarkham_turnip.so`. A Turnip driver the player chooses
+hooks from the sources above, and packages the driver as `libport_turnip.so`. A Turnip driver the player chooses
 in the launcher is the player's own file and is not distributed with the port.
 
 ## AMD FidelityFX
@@ -108,12 +108,12 @@ included in the APK.
 Shaders that no cache holds, such as the materials of mods, are compiled on the device by
 vkd3d-shader 2.1 (https://gitlab.winehq.org/wine/vkd3d, release tarball
 https://dl.winehq.org/vkd3d/source/vkd3d-2.1.tar.xz), LGPL-2.1-or-later, copyright the
-authors listed in `reference/vkd3d/AUTHORS`; the licence is `reference/vkd3d/COPYING`.
-`libarkham.so` links it statically. `reference/vkd3d` holds the complete source it is built
+authors listed in `ext/android-port-native-libs/reference/vkd3d/AUTHORS`; the licence is `ext/android-port-native-libs/reference/vkd3d/COPYING`.
+`libarkham.so` links it statically. `ext/android-port-native-libs/reference/vkd3d` holds the complete source it is built
 from: the release's shader-compiler subset, parsers generated with GNU Bison 3.8.2 and
 flex 2.6.4, a hand-written `config.h` and a stub for the unused SPIR-V backend.
 `hlsl_codegen.c` and `hlsl.c` carry dated modifications marked "UT3 port" (bounded
 folding loops, one walk for the expression folds, no unconditional trace). Every file is
-hash-pinned in `dependencies-vkd3d.json`, and `tools/build_vkd3d.py` rebuilds the library
+hash-pinned in `ext/android-port-native-libs/dependencies-vkd3d.json`, and `ext/android-port-native-libs/tools/build_vkd3d.py` rebuilds the library
 from it, so a changed vkd3d-shader can be built and linked in its place. The licence and
 the authors list are included in the APK's third-party components page.

@@ -14,7 +14,7 @@ import struct
 import subprocess
 import sys
 
-import local_paths
+import toolchain as local_paths
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/turnip-runtime"
