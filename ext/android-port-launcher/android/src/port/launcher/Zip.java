@@ -22,7 +22,7 @@ import java.util.zip.Inflater;
  *  playing from a stored archive (StoredArchive): ZIP64 (games are over 2 GB), names with either
  *  slash in UTF-8 or the DOS code page, and the methods archivers use for game files: stored,
  *  Deflate and Deflate64 (Windows Explorer's compressed folders write it for large files, and
- *  Android has no decoder of it). Plain Java over a FileChannel, from the Heroes V port. */
+ *  Android has no decoder of it). Plain Java over a FileChannel. */
 final class Zip implements Closeable {
     static final int STORED = 0, DEFLATE = 8, DEFLATE64 = 9;
 

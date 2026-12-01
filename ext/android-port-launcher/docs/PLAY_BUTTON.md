@@ -61,18 +61,18 @@ Colours belong to their card: choosing another distribution does not repaint the
 `ui.attention(play, true)` gives a ready button the effect; `attention(button, false)` is a plain accent pulse
 (the import hint).
 
-## Palettes in use
+## Example palettes
 
 Fill, outline, glow, particles:
 
-| Port | Look | Fill | Outline | Glow | Particles |
-|---|---|---|---|---|---|
-| Batman: Arkham City (`playEffect: pulse`) | Night blue | `#1A2533` | `#4E6A8A` | `#8FB2D9` | `#E4EEF8` |
-| Unreal Tournament 3 | Amber energy | `#3A2414` | `#9A4A16` | `#E8742A` | `#FFD6A0` |
-| Heroes V: Hammers of Fate | Winter blue and snow | `#163044` | `#6AADD0` | `#A7E2F4` | `#F1FCFF` |
-| Heroes V: Tribes of the East | Copper and amber sparks | `#3C2118` | `#B8733E` | `#F2AD58` | `#FFE0A4` |
-| Frostpunk | Ice and snow | `#142D3D` | `#568DA8` | `#9BD9ED` | `#ECFBFF` |
-| BioShock | Teal glow | `#123D3A` | `#287C70` | `#6FD0B8` | `#C9FFF0` |
+| Look | Fill | Outline | Glow | Particles |
+|---|---|---|---|---|
+| Night blue (with `playEffect: pulse`) | `#1A2533` | `#4E6A8A` | `#8FB2D9` | `#E4EEF8` |
+| Amber energy | `#3A2414` | `#9A4A16` | `#E8742A` | `#FFD6A0` |
+| Winter blue and snow | `#163044` | `#6AADD0` | `#A7E2F4` | `#F1FCFF` |
+| Copper and amber sparks | `#3C2118` | `#B8733E` | `#F2AD58` | `#FFE0A4` |
+| Ice and snow | `#142D3D` | `#568DA8` | `#9BD9ED` | `#ECFBFF` |
+| Teal glow | `#123D3A` | `#287C70` | `#6FD0B8` | `#C9FFF0` |
 
 ## Checks
 

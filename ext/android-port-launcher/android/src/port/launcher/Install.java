@@ -242,8 +242,8 @@ final class Install {
         for (int i : order) { plan.entries.add(entries.get(i)); plan.paths.add(paths.get(i)); }
     }
 
-    /** Parts of several distributions in the same folder of an archive (Heroes V: Hammers of Fate is
-     *  installed over the original game, so its folder holds both) are unpacked once, with what each
+    /** Parts of several distributions in the same folder of an archive (an expansion installed over
+     *  the original game, so its folder holds both) are unpacked once, with what each
      *  of them needs, into the folder of the first; every one of them then uses that folder. A part
      *  the port reads only from its fixed folder keeps its own. */
     static List<ArchivePart> merge(List<ArchivePart> plans) {

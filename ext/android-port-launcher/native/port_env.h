@@ -2,13 +2,13 @@
  * sets these environment variables before the game's activity starts native code, so the host
  * reads them with getenv(): no JNI functions, whatever the game's Java package is.
  *
- *   PORT_DISTRIBUTION        the distribution's id from port.json ("toe", "ut3", ...)
+ *   PORT_DISTRIBUTION        the distribution's id from port.json ("base", "expansion", ...)
  *   PORT_VERSION_NAME        the port's versionName, e.g. "0.7.0-touch"
  *   PORT_VERSION_CODE        the port's versionCode
  *   PORT_LANGUAGE            the launcher's language: en, ru, de or pl
  *   PORT_RENDERER            the renderer id the launcher chose (absent when started without it)
  *   PORT_SKIP_INTRO          "1" or "0" (only for distributions with an intro in port.json)
- *   PORT_PART_<ID>           a part's folder, e.g. PORT_PART_GAME=/storage/emulated/0/UT3/game
+ *   PORT_PART_<ID>           a part's folder, e.g. PORT_PART_GAME=/storage/emulated/0/ExampleGame/game
  *   PORT_MOUNT_<ID>          a part played from a stored ZIP: its index (zipmount.h); PORT_PART_<ID>
  *                            is then the folder of the archive's few unpacked (compressed) files
  *   PORT_MOUNT_FD_<ID>       that archive's open descriptor, owned by the process

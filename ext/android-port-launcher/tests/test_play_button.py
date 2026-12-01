@@ -148,10 +148,10 @@ public class ButtonEffectCheck {
         ui.attention(inherited,true);assert inherited.textColour==ui.text;motion(inherited,ui.playGlow,ui.playParticles);
         JSONObject winter=new JSONObject().putColour("primaryFill","#163044").putColour("accentDark","#6AADD0")
             .putColour("playGlow","#A7E2F4").putColour("playParticles","#F1FCFF");
-        TextView hof=ui.button("HoF",Ui.PRIMARY,winter,()->{});ui.attention(hof,true);
-        GradientDrawable background=((RippleDrawable)hof.background).content;
+        TextView edition=ui.button("Edition",Ui.PRIMARY,winter,()->{});ui.attention(edition,true);
+        GradientDrawable background=((RippleDrawable)edition.background).content;
         assert background.fill==0xff163044&&background.stroke==0xff6aadd0;
-        motion(hof,0xffa7e2f4,0xfff1fcff);motion(inherited,ui.playGlow,ui.playParticles);
+        motion(edition,0xffa7e2f4,0xfff1fcff);motion(inherited,ui.playGlow,ui.playParticles);
         TextView partial=ui.button("Partial",Ui.PRIMARY,new JSONObject().putColour("playGlow","#123456"),()->{});
         ui.attention(partial,true);motion(partial,0xff123456,ui.playParticles);
         assert ((RippleDrawable)partial.background).content.fill==ui.primaryFill;
@@ -171,7 +171,7 @@ public class ButtonEffectCheck {
     module = importlib.util.spec_from_file_location("play_button_launcher", root / "tools/launcher.py")
     launcher = importlib.util.module_from_spec(module)
     module.loader.exec_module(launcher)
-    spec = json.loads((root / "examples/homm5.port.json").read_text(encoding="utf-8"))
+    spec = json.loads((root / "examples/editions.port.json").read_text(encoding="utf-8"))
     spec["theme"] = {"playGlow": "#A7E2F4", "playParticles": "#F1FCFF"}
     spec["distributions"][0]["theme"] = {"primaryFill": "#163044", "accentDark": "#6aADD0"}
     before = json.dumps(spec, sort_keys=True)
@@ -193,43 +193,7 @@ public class ButtonEffectCheck {
     return True
 
 
-def check_legacy(project, folder):
-    """The same motion checks for the two independent launcher implementations."""
-    stronghold = project.name == "stronghold_crusader"
-    relative = "org/stronghold/port/Theme.java" if stronghold else "org/thevoid/port/Launcher.java"
-    source = (project / "android/app/src" / relative).read_text(encoding="utf-8")
-    colours = extract(source, "static int[] playColours(")
-    button = extract(source, "private static final class PlayButton" if stronghold else "private final class PlayButton")
-    button = button.replace("private static final class", "static final class").replace("private final class", "final class")
-    button = button.replace("android.provider.Settings", "Settings")
-    owner = "class Theme {static int dp(Context c,float v){return Math.round(v);}" if stronghold else "class Launcher extends Context {int dp(float v){return Math.round(v);}"
-    tests = r'''
-        for(String edition:new String[]{"classic","extreme","stronghold"}){
-            int[] c=Theme.playColours(edition);Theme.PlayButton b=new Theme.PlayButton(new Context(),edition);
-            assert b.fill==c[0]&&b.stroke==c[1];motion(b,c[2],c[3]);
-        }
-        assert Theme.playColours("classic")[0]!=Theme.playColours("extreme")[0];
-        assert Theme.playColours("classic")[0]!=Theme.playColours("stronghold")[0];
-''' if stronghold else r'''
-        Launcher owner=new Launcher();Launcher.PlayButton b=owner.new PlayButton();
-        for(String library:new String[]{"void","void_tension","void"}){
-            b.style(library);int[] c=Launcher.playColours(library);
-            GradientDrawable bg=(GradientDrawable)b.background;assert bg.fill==c[0]&&bg.stroke==c[1];
-            int before=b.invalidations;b.style(library);assert before==b.invalidations;
-            motion(b,c[2],c[3]);
-        }
-        assert Launcher.playColours("void")[0]!=Launcher.playColours("void_tension")[0];
-'''
-    body = owner + colours + button + "}\npublic class ButtonEffectCheck {\n" + DRAW_CHECKS
-    body += "public static void main(String[] args){" + tests + '\nSystem.out.println("PASS edition palettes and motion");}}'
-    run(folder / project.name, body)
-    return True
-
-
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
     with tempfile.TemporaryDirectory(prefix="play-button-") as temporary:
-        if root.name in ("stronghold_crusader", "the_void"):
-            check_legacy(root, Path(temporary))
-        else:
-            check(root, Path(temporary))
+        check(root, Path(temporary))

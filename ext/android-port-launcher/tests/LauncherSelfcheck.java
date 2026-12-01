@@ -39,7 +39,7 @@ public final class LauncherSelfcheck {
         launches(new File(fixtures, "state"));
         memoryDefaults();
         probe();
-        List<Spec.Distribution> dists = Collections.singletonList(ut3());
+        List<Spec.Distribution> dists = Collections.singletonList(mainGame());
         archive(new File(fixtures, "game.zip"), dists, new File(fixtures, "work"));
         zip64(new File(fixtures, "zip64.zip"));
         unsafe(new File(fixtures, "unsafe.zip"), dists);
@@ -53,20 +53,20 @@ public final class LauncherSelfcheck {
         System.exit(failures == 0 ? 0 : 1);
     }
 
-    static Spec.Distribution ut3() {
+    static Spec.Distribution mainGame() {
         Spec.Distribution d = new Spec.Distribution();
-        d.id = "ut3";
+        d.id = "main";
         d.activity = "org.example.GameActivity";
         Spec.Part game = new Spec.Part();
         game.id = "game";
-        game.marker = "UTGame/CookedPC/";
-        game.required.addAll(Arrays.asList("UTGame/CookedPC/", "UTGame/Config/", "Engine/Config/"));
-        game.needed.add(new Glob("UTGame/"));
+        game.marker = "GameData/Packages/";
+        game.required.addAll(Arrays.asList("GameData/Packages/", "GameData/Config/", "Engine/Config/"));
+        game.needed.add(new Glob("GameData/"));
         game.needed.add(new Glob("Engine/"));
         Spec.Part images = new Spec.Part();
         images.id = "images";
-        images.marker = "UT3.exe";
-        images.required.addAll(Arrays.asList("UT3.exe", "PhysXCore.dll"));
+        images.marker = "Game.exe";
+        images.required.addAll(Arrays.asList("Game.exe", "Runtime.dll"));
         d.parts.add(game);
         d.parts.add(images);
         return d;
@@ -168,7 +168,7 @@ public final class LauncherSelfcheck {
     static void globs() {
         check(new Glob("directx9c/").matches("DirectX9c/DXSETUP.exe"), "folder glob matches inside, any case");
         check(new Glob("directx9c/").matches("directx9c/a/b/c.cab"), "folder glob matches deep");
-        check(!new Glob("directx9c/").matches("UTGame/directx9c/x"), "folder glob is anchored at the root");
+        check(!new Glob("directx9c/").matches("GameData/directx9c/x"), "folder glob is anchored at the root");
         check(new Glob("*.pdf").matches("Manual.PDF"), "star matches at the top");
         check(!new Glob("*.pdf").matches("docs/Manual.pdf"), "star stays in one folder");
         check(new Glob("**/*.pdf").matches("docs/en/Manual.pdf") && new Glob("**/*.pdf").matches("Manual.pdf"), "double star spans folders");
@@ -184,7 +184,7 @@ public final class LauncherSelfcheck {
         check(Install.relative("../evil") == null && Install.relative("a/../../x") == null, "relative rejects parent folders");
         check(Install.relative("/etc/passwd") == null && Install.relative("C:/Windows/x") == null, "relative rejects absolute paths");
         check("".equals(Install.relative(".")) && "a".equals(Install.relative("a/./")), "relative of a dot is the root");
-        check("UTGame/x.ini".equals(Install.strip("UT3 Copy/UTGame/x.ini", 1)), "strip removes leading folders");
+        check("GameData/x.ini".equals(Install.strip("Game Copy/GameData/x.ini", 1)), "strip removes leading folders");
     }
 
     static void texts() throws ReflectiveOperationException {
@@ -215,21 +215,21 @@ public final class LauncherSelfcheck {
     /** Launch records: a refused start names its reason and is not blamed on the renderer. */
     static void launches(File dir) {
         dir.mkdirs();
-        Launch.recordStart(dir, "ut3", "10:1", "gles");
-        java.util.Properties record = State.read(dir, State.launch("ut3"));
+        Launch.recordStart(dir, "main", "10:1", "gles");
+        java.util.Properties record = State.read(dir, State.launch("main"));
         check("gles".equals(Renderers.failed(record, "10:1")), "a start without its first frame names its renderer");
         check(Renderers.failed(record, "11:2") == null, "another build's record says nothing");
         check(Launch.refusal(record, "10:1") == null, "a start the game did not refuse has no reason");
-        Launch.recordFailure(dir, "ut3", "Game language files are missing: INT\n");
-        record = State.read(dir, State.launch("ut3"));
+        Launch.recordFailure(dir, "main", "Game language files are missing: INT\n");
+        record = State.read(dir, State.launch("main"));
         check("Game language files are missing: INT".equals(Launch.refusal(record, "10:1")), "Launch.failed records the reason: " + record);
         check(Renderers.failed(record, "10:1") == null, "a refused start does not blame the renderer");
         check("1".equals(record.getProperty("started")) && "gles".equals(record.getProperty("renderer")), "the start record stays");
-        Launch.recordStart(dir, "ut3", "10:1", "dxvk");
-        record = State.read(dir, State.launch("ut3"));
+        Launch.recordStart(dir, "main", "10:1", "dxvk");
+        record = State.read(dir, State.launch("main"));
         check(Launch.refusal(record, "10:1") == null && "dxvk".equals(Renderers.failed(record, "10:1")), "a new start clears the reason");
-        State.update(dir, State.launch("ut3"), values -> values.setProperty("reached", "1"));
-        check(Renderers.failed(State.read(dir, State.launch("ut3")), "10:1") == null, "a start that reached its first frame did not fail");
+        State.update(dir, State.launch("main"), values -> values.setProperty("reached", "1"));
+        check(Renderers.failed(State.read(dir, State.launch("main")), "10:1") == null, "a start that reached its first frame did not fail");
     }
 
     static Spec.Mode mode(String id, String kind) {
@@ -284,8 +284,8 @@ public final class LauncherSelfcheck {
         List<Install.ArchivePart> plan = Install.plan(zip, dists);
         check(plan.size() == 2, "the archive holds both parts");
         Install.ArchivePart game = plan.get(0), images = plan.get(1);
-        check("ut3 copy/".equals(game.root), "the game's root is the folder above UTGame: " + game.root);
-        check(game.paths.contains("UTGame/CookedPC/Maps/DM-Deck.ut3") && game.paths.contains("Engine/Config/BaseEngine.ini"),
+        check("game copy/".equals(game.root), "the game's root is the folder above GameData: " + game.root);
+        check(game.paths.contains("GameData/Packages/Maps/Level01.map") && game.paths.contains("Engine/Config/Engine.ini"),
             "the game's files keep their case under the root: " + game.paths);
         check(!game.paths.contains("directx9c/dxsetup.exe") && game.paths.size() == 3, "only the folders the part needs");
         check("images/".equals(images.root) && images.paths.size() == 2, "the images part: " + images.root + " " + images.paths);
@@ -297,10 +297,10 @@ public final class LauncherSelfcheck {
         Install.UnpackJob job = new Install.UnpackJob(null, zip, plan, Arrays.asList(gameTarget, imageTarget));
         job.run();
         check(job.failure == null, "unpacking works: " + job.failure);
-        check(new File(gameTarget, "UTGame/CookedPC/Maps/DM-Deck.ut3").length() == 100000, "unpacked file size");
+        check(new File(gameTarget, "GameData/Packages/Maps/Level01.map").length() == 100000, "unpacked file size");
         check(!new File(gameTarget, "old.txt").exists() && !new File(work, "game.old").exists() && !new File(work, "game.part").exists(),
             "the previous folder is replaced and nothing is left aside");
-        check(new File(imageTarget, "UT3.exe").isFile(), "the second part is unpacked too");
+        check(new File(imageTarget, "Game.exe").isFile(), "the second part is unpacked too");
         check(job.done == job.total && job.total > 0, "progress reaches the total");
 
         Zip again = new Zip(new FileInputStream(file).getChannel());
@@ -309,14 +309,14 @@ public final class LauncherSelfcheck {
         stopped.cancelled = true;
         stopped.run();
         check(stopped.failure != null && stopped.failure.code == Failure.CANCELLED, "a stopped job fails as cancelled");
-        check(new File(gameTarget, "UTGame/CookedPC/Maps/DM-Deck.ut3").isFile() && !new File(work, "game.part").exists(),
+        check(new File(gameTarget, "GameData/Packages/Maps/Level01.map").isFile() && !new File(work, "game.part").exists(),
             "a stopped job leaves the previous files and no staging folder");
 
         File corrupt = new File(work, "corrupt.zip");
         Files.copy(file.toPath(), corrupt.toPath());
         try (RandomAccessFile raf = new RandomAccessFile(corrupt, "rw")) {
             Zip probe = new Zip(new FileInputStream(corrupt).getChannel());
-            for (Zip.Entry e : probe.entries) if (e.name.endsWith("DM-Deck.ut3")) { raf.seek(probe.dataOffset(e) + 500); raf.write(0x5A ^ raf.read()); }
+            for (Zip.Entry e : probe.entries) if (e.name.endsWith("Level01.map")) { raf.seek(probe.dataOffset(e) + 500); raf.write(0x5A ^ raf.read()); }
             probe.close();
         }
         Zip bad = new Zip(new FileInputStream(corrupt).getChannel());
@@ -394,28 +394,28 @@ public final class LauncherSelfcheck {
     /** An archive of several distributions: parts in one folder are unpacked once for all of them;
      *  targets of one import never coincide. */
     static void editions(File file, File work) throws Exception {
-        Spec.Distribution tribes = edition("tribes", "bin/game.exe", Arrays.asList("bin/game.exe", "data/base.pak", "data/tribes.pak"),
+        Spec.Distribution solo = edition("solo", "bin/game.exe", Arrays.asList("bin/game.exe", "data/base.pak", "data/solo.pak"),
             Arrays.asList("bin/", "data/"));
         Spec.Distribution addon = edition("addon", "bin2/game.exe", Arrays.asList("bin2/game.exe", "data/base.pak", "data2/addon.pak"),
             Arrays.asList("bin2/", "data/", "data2/"));
         Spec.Distribution orig = edition("orig", "bin/game.exe", Arrays.asList("bin/game.exe", "data/base.pak", "data/patch.pak"),
             Arrays.asList("bin/", "data/"));
         Zip zip = new Zip(new FileInputStream(file).getChannel());
-        List<Install.ArchivePart> plan = Install.plan(zip, Arrays.asList(tribes, addon, orig));
+        List<Install.ArchivePart> plan = Install.plan(zip, Arrays.asList(solo, addon, orig));
         check(plan.size() == 2, "the add-on and the original in one folder are one part: " + plan.size());
-        Install.ArchivePart standalone = plan.get(0), gold = plan.get(1);
-        check(standalone.distribution == tribes && "games/tribes/".equals(standalone.root) && standalone.also.isEmpty(),
+        Install.ArchivePart standalone = plan.get(0), complete = plan.get(1);
+        check(standalone.distribution == solo && "games/solo/".equals(standalone.root) && standalone.also.isEmpty(),
             "the standalone distribution keeps its own part: " + standalone.root);
-        check(gold.distribution == addon && gold.also.size() == 1 && gold.also.get(0).distribution == orig
-            && gold.served().size() == 2, "the original is unpacked with the add-on");
-        check(gold.paths.contains("bin/game.exe") && gold.paths.contains("bin2/game.exe") && gold.paths.contains("data/patch.pak")
-            && !gold.paths.contains("Manual.pdf"), "the merged part carries what each needs: " + gold.paths);
-        check(new java.util.HashSet<>(gold.paths).size() == gold.paths.size(), "no file twice: " + gold.paths);
+        check(complete.distribution == addon && complete.also.size() == 1 && complete.also.get(0).distribution == orig
+            && complete.served().size() == 2, "the original is unpacked with the add-on");
+        check(complete.paths.contains("bin/game.exe") && complete.paths.contains("bin2/game.exe") && complete.paths.contains("data/patch.pak")
+            && !complete.paths.contains("Manual.pdf"), "the merged part carries what each needs: " + complete.paths);
+        check(new java.util.HashSet<>(complete.paths).size() == complete.paths.size(), "no file twice: " + complete.paths);
         long size = 0;
-        for (Zip.Entry e : gold.entries) size += e.size;
-        check(size == gold.size, "the merged size is its files' size");
-        for (int i = 1; i < gold.entries.size(); ++i)
-            check(gold.entries.get(i - 1).header < gold.entries.get(i).header, "the merged part is read in archive order");
+        for (Zip.Entry e : complete.entries) size += e.size;
+        check(size == complete.size, "the merged size is its files' size");
+        for (int i = 1; i < complete.entries.size(); ++i)
+            check(complete.entries.get(i - 1).header < complete.entries.get(i).header, "the merged part is read in archive order");
 
         File shared = new File(work, "game");
         List<File> targets = Install.distinct(plan, Arrays.asList(shared, shared));
@@ -424,44 +424,44 @@ public final class LauncherSelfcheck {
         new File(work, "game-2").mkdirs();
         targets = Install.distinct(plan, Arrays.asList(shared, shared));
         check(targets.get(1).equals(new File(work, "game-3")), "a free name is not an existing folder: " + targets);
-        Install.UnpackJob job = new Install.UnpackJob(null, zip, plan, Arrays.asList(new File(work, "tribes"), new File(work, "gold")));
+        Install.UnpackJob job = new Install.UnpackJob(null, zip, plan, Arrays.asList(new File(work, "solo"), new File(work, "complete")));
         job.run();
         check(job.failure == null, "unpacking several distributions works: " + job.failure);
-        check(Install.present(tribes.parts.get(0), new File(work, "tribes")), "the standalone distribution is complete");
-        check(Install.present(addon.parts.get(0), new File(work, "gold")) && Install.present(orig.parts.get(0), new File(work, "gold")),
+        check(Install.present(solo.parts.get(0), new File(work, "solo")), "the standalone distribution is complete");
+        check(Install.present(addon.parts.get(0), new File(work, "complete")) && Install.present(orig.parts.get(0), new File(work, "complete")),
             "one folder holds the add-on and the original");
-        check(!new File(work, "gold/Manual.pdf").exists(), "what neither needs stays in the archive");
+        check(!new File(work, "complete/Manual.pdf").exists(), "what neither needs stays in the archive");
     }
 
     /** An earlier launcher's settings: taken only where the player has chosen nothing yet. */
     static void adopt(File dir) {
         dir.mkdirs();
-        State.update(dir, State.CHOICES, values -> values.setProperty("part.toe.game", "/sdcard/Chosen"));
+        State.update(dir, State.CHOICES, values -> values.setProperty("part.base.game", "/sdcard/Chosen"));
         java.util.Map<String, String> old = new java.util.LinkedHashMap<>();
-        old.put("part.toe.game", "/sdcard/Old");
-        old.put("part.hof.game", "/sdcard/Gold");
-        old.put("option.new_creature_framework", "1");
-        old.put("intro.toe", "0");
-        old.put("last", "hof");
+        old.put("part.base.game", "/sdcard/Old");
+        old.put("part.expansion.game", "/sdcard/Expansion");
+        old.put("option.extra_content", "1");
+        old.put("intro.base", "0");
+        old.put("last", "expansion");
         old.put("language", "ru");
         old.put("../escape", "x");
         List<String> taken = Launch.adopt(dir, old);
         java.util.Properties choices = State.read(dir, State.CHOICES);
-        check("/sdcard/Chosen".equals(choices.getProperty("part.toe.game")), "a choice made here stays");
-        check("/sdcard/Gold".equals(choices.getProperty("part.hof.game")) && "1".equals(choices.getProperty("option.new_creature_framework"))
-            && "0".equals(choices.getProperty("intro.toe")) && "hof".equals(choices.getProperty("last")), "the old choices are taken: " + choices);
+        check("/sdcard/Chosen".equals(choices.getProperty("part.base.game")), "a choice made here stays");
+        check("/sdcard/Expansion".equals(choices.getProperty("part.expansion.game")) && "1".equals(choices.getProperty("option.extra_content"))
+            && "0".equals(choices.getProperty("intro.base")) && "expansion".equals(choices.getProperty("last")), "the old choices are taken: " + choices);
         check(!choices.containsKey("language") && !choices.containsKey("../escape") && taken.size() == 4,
             "only the base's own kinds of choices are taken: " + taken);
         check(Launch.adopt(dir, old).isEmpty(), "taking them again changes nothing");
     }
 
     static void discovery(List<Spec.Distribution> dists, File tree) throws IOException {
-        File base = new File(tree, "Download/games/UT3 Steam");
-        for (String folder : new String[] {"UTGame/CookedPC", "UTGame/Config", "Engine/Config"}) new File(base, folder).mkdirs();
+        File base = new File(tree, "Download/games/Game Steam");
+        for (String folder : new String[] {"GameData/Packages", "GameData/Config", "Engine/Config"}) new File(base, folder).mkdirs();
         List<Install.Found> found = Install.discover(dists, new File(tree, "Download"));
         check(found.size() == 1 && found.get(0).part.id.equals("game") && found.get(0).folder.equals(base),
             "discovery finds the game folder below the chosen one");
-        found = Install.discover(dists, new File(base, "UTGame/CookedPC"));
+        found = Install.discover(dists, new File(base, "GameData/Packages"));
         check(found.size() == 1 && found.get(0).folder.equals(base), "discovery finds the game folder above the chosen one");
         check(Install.missing(dists.get(0).parts.get(1), base).size() == 2, "missing files of a part are named");
     }
@@ -470,8 +470,8 @@ public final class LauncherSelfcheck {
         write(new File(root, "directx9c/DXSETUP.exe"), 1000);
         write(new File(root, "directx9c/cab/x.cab"), 500);
         write(new File(root, "Manual.pdf"), 300);
-        write(new File(root, "UTGame/CookedPC/map.ut3"), 2000);
-        write(new File(root, "UTGame/Manual.pdf"), 100);
+        write(new File(root, "GameData/Packages/map.pak"), 2000);
+        write(new File(root, "GameData/Manual.pdf"), 100);
         Spec.Category c = new Spec.Category();
         c.id = "installers";
         c.globs.add(new Glob("directx9c/"));
@@ -487,7 +487,7 @@ public final class LauncherSelfcheck {
         Cleanup.Job job = new Cleanup.Job(null, plan);
         job.run();
         check(job.failure == null && !new File(root, "directx9c").exists() && !new File(root, "Manual.pdf").exists()
-            && new File(root, "UTGame/Manual.pdf").isFile() && new File(root, "UTGame/CookedPC/map.ut3").isFile(),
+            && new File(root, "GameData/Manual.pdf").isFile() && new File(root, "GameData/Packages/map.pak").isFile(),
             "cleanup deletes the previewed files and their emptied folders only");
     }
 

@@ -9,7 +9,7 @@ import java.util.Arrays;
  *  64 KiB window, length code 285 meaning 3 plus 16 extra bits, and the
  *  distance codes 30 and 31. Windows Explorer's compressed folders use it for
  *  large files, and Android's zlib knows only Deflate. With deflate64 false it
- *  decodes Deflate (the tests hold it against zlib). From the Heroes V port. */
+ *  decodes Deflate (the tests hold it against zlib). */
 final class Deflate64 extends InputStream {
     private static final int WINDOW = 1 << 16, CHUNK = 1 << 20, MAX_MATCH = 3 + 0xFFFF;
     private static final int[] LENGTH_BASE = {3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59,

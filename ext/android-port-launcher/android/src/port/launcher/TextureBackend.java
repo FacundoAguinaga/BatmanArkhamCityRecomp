@@ -5,7 +5,7 @@ import java.io.File;
 /** A game's texture converter (port.json "textures.backend"): re-encodes the game's DXT textures
  *  into a format the GPU samples (ETC2 or ASTC) in the game's own container. The launcher shows the
  *  card, runs the work in the background and keeps the player informed; how the textures are found
- *  and stored stays the game's (Heroes V: zz_port_textures.pak per data bank; The Void: one .tvt). */
+ *  and stored stays the game's (e.g. one converted package per data bank, or one file for all). */
 public interface TextureBackend {
     int ETC2 = 1, ASTC = 2;
 

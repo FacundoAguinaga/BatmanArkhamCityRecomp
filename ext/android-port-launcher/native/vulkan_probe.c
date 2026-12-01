@@ -4,7 +4,7 @@
  * Vulkan instance, reads the first GPU and reports what DXVK would refuse (vulkan_requirements.h)
  * as key=value lines that Renderers.java turns into the launcher's reasons. No device, surface or
  * swapchain is created. The Java class comes from PORT_PROBE_CLASS (tools/launcher.py passes the
- * game's package): the source does not depend on it. After the Heroes V port's probe.cpp, in C. */
+ * game's package): the source does not depend on it. */
 #include <dlfcn.h>
 #include <jni.h>
 #include <stdio.h>

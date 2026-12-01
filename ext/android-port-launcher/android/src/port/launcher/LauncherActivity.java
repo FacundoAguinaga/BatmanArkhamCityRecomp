@@ -544,8 +544,8 @@ public final class LauncherActivity extends Activity {
         return head;
     }
 
-    /** "v0.7.0-touch · build 2d965db7": what the player reports. The version code stays out: Arkham City's
-     *  continues UT3's (lowering it would need an uninstall, which deletes the saves in the app's folder). */
+    /** "v0.7.0-touch · build 2d965db7": what the player reports. The version code stays out: a port may
+     *  continue an earlier numbering (lowering it would need an uninstall, which deletes the saves in the app's folder). */
     private String versionLine() {
         StringBuilder line = new StringBuilder(Texts.fmt(this, Texts.VERSION, Updates.installedName(this)));
         String commit = spec.buildText("commit");

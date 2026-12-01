@@ -86,28 +86,28 @@ def fixtures(folder):
     rng = random.Random(5)
     noise = lambda n: bytes(rng.getrandbits(8) for _ in range(n))
     with zipfile.ZipFile(folder / "game.zip", "w") as z:
-        z.writestr(zipfile.ZipInfo("UT3 Copy/UTGame/CookedPC/Maps/DM-Deck.ut3"), noise(100000), zipfile.ZIP_STORED)
-        z.writestr("UT3 Copy/UTGame/Config/UTGame.ini", "[Engine]\n" * 200, zipfile.ZIP_DEFLATED)
-        z.writestr("UT3 Copy/Engine/Config/BaseEngine.ini", "[Core]\n" * 200, zipfile.ZIP_DEFLATED)
-        z.writestr("UT3 Copy/directx9c/dxsetup.exe", noise(3000), zipfile.ZIP_STORED)
-        z.writestr("images/UT3.exe", noise(5000), zipfile.ZIP_STORED)
-        z.writestr("images/PhysXCore.dll", noise(4000), zipfile.ZIP_STORED)
+        z.writestr(zipfile.ZipInfo("Game Copy/GameData/Packages/Maps/Level01.map"), noise(100000), zipfile.ZIP_STORED)
+        z.writestr("Game Copy/GameData/Config/Game.ini", "[Engine]\n" * 200, zipfile.ZIP_DEFLATED)
+        z.writestr("Game Copy/Engine/Config/Engine.ini", "[Core]\n" * 200, zipfile.ZIP_DEFLATED)
+        z.writestr("Game Copy/directx9c/dxsetup.exe", noise(3000), zipfile.ZIP_STORED)
+        z.writestr("images/Game.exe", noise(5000), zipfile.ZIP_STORED)
+        z.writestr("images/Runtime.dll", noise(4000), zipfile.ZIP_STORED)
         z.writestr("readme.txt", "hello", zipfile.ZIP_DEFLATED)
     zip64_archive(folder / "zip64.zip", [("big.bin", noise(70000)), ("small.txt", b"zip64")])
     with zipfile.ZipFile(folder / "unsafe.zip", "w") as z:
-        z.writestr("UT3/UTGame/CookedPC/a.upk", b"x")
+        z.writestr("Game/GameData/Packages/a.pak", b"x")
         z.writestr("../evil.txt", b"x")
     with zipfile.ZipFile(folder / "stored.zip", "w") as z:
         z.writestr("data/big.bin", noise(300000), zipfile.ZIP_STORED)
         z.writestr("data/small.txt", b"small file", zipfile.ZIP_STORED)
         z.writestr("data/sub/x.bin", noise(1000), zipfile.ZIP_STORED)
         z.writestr("packed.txt", "compressed " * 100, zipfile.ZIP_DEFLATED)
-    # Several distributions: an add-on installed over the original game (one folder holds both, as
-    # Heroes V's Hammers of Fate over the original) and a standalone one beside it.
+    # Several distributions: an add-on installed over the original game (one folder holds both) and a
+    # standalone one beside it.
     with zipfile.ZipFile(folder / "editions.zip", "w") as z:
-        for name in ("Games/Gold/bin/game.exe", "Games/Gold/data/base.pak", "Games/Gold/data/patch.pak",
-                     "Games/Gold/bin2/game.exe", "Games/Gold/data2/addon.pak", "Games/Gold/Manual.pdf",
-                     "Games/Tribes/bin/game.exe", "Games/Tribes/data/base.pak", "Games/Tribes/data/tribes.pak"):
+        for name in ("Games/Complete/bin/game.exe", "Games/Complete/data/base.pak", "Games/Complete/data/patch.pak",
+                     "Games/Complete/bin2/game.exe", "Games/Complete/data2/addon.pak", "Games/Complete/Manual.pdf",
+                     "Games/Solo/bin/game.exe", "Games/Solo/data/base.pak", "Games/Solo/data/solo.pak"):
             z.writestr(name, name.encode() * 50, zipfile.ZIP_DEFLATED)
 
 
@@ -161,7 +161,7 @@ def native_checks(folder):
 def tool_checks(folder):
     for example in sorted((ROOT / "examples").glob("*.port.json")):
         launcher.validate(json.loads(example.read_text(encoding="utf-8")))
-    spec = json.loads((ROOT / "examples/homm5.port.json").read_text(encoding="utf-8"))
+    spec = json.loads((ROOT / "examples/editions.port.json").read_text(encoding="utf-8"))
     manifest = folder / "AndroidManifest.xml"
     manifest.write_text("""<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.example.port"
@@ -175,7 +175,7 @@ def tool_checks(folder):
   </application>
 </manifest>
 """, encoding="utf-8")
-    result = launcher.prepare(ROOT / "examples/homm5.port.json", manifest, folder / "prepared")
+    result = launcher.prepare(ROOT / "examples/editions.port.json", manifest, folder / "prepared")
     text = Path(result["manifest"]).read_text(encoding="utf-8")
     assert result["package"] == "org.example.port.launcher", result["package"]
     assert 'android:name="org.example.port.launcher.LauncherActivity"' in text
@@ -189,7 +189,7 @@ def tool_checks(folder):
     legacy = folder / "LegacyManifest.xml"
     legacy.write_text(manifest.read_text(encoding="utf-8").replace('android:minSdkVersion="30"', 'android:minSdkVersion="26"'),
                       encoding="utf-8")
-    old = Path(launcher.prepare(ROOT / "examples/homm5.port.json", legacy, folder / "prepared-legacy")["manifest"]).read_text(encoding="utf-8")
+    old = Path(launcher.prepare(ROOT / "examples/editions.port.json", legacy, folder / "prepared-legacy")["manifest"]).read_text(encoding="utf-8")
     for name in ("READ_EXTERNAL_STORAGE", "WRITE_EXTERNAL_STORAGE"):
         assert f'<uses-permission android:name="android.permission.{name}" android:maxSdkVersion="29" />' in old, \
             "Android 8-10 ask for the storage permissions the manifest declares"

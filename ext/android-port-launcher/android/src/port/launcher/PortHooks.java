@@ -11,8 +11,8 @@ import java.util.List;
  *  not touch the game's activity or native library. */
 public interface PortHooks {
     /** Paths of a part, relative to its folder, which the game also needs and which are missing
-     *  there now, beyond port.json's "required": what depends on the game's own settings (UT3: the
-     *  language chosen in its settings). Empty when nothing is missing. */
+     *  there now, beyond port.json's "required": what depends on the game's own settings (e.g. the
+     *  files of the language chosen in its settings). Empty when nothing is missing. */
     default List<String> missing(Context context, String distribution, String part, File folder) { return Collections.emptyList(); }
 
     /** The renderer the game would start with when the game keeps the choice in its own settings
@@ -26,7 +26,7 @@ public interface PortHooks {
     default void prepare(Context context, String distribution, Intent intent) { }
 
     /** Once per process, before the launcher or Launch.attach reads the player's choices: a game
-     *  that had a launcher of its own hands its settings over here with Launch.adopt (Heroes V: the
+     *  that had a launcher of its own hands its settings over here with Launch.adopt (e.g. the
      *  game folders and options its old launcher kept), so that an update keeps the player's setup. */
     default void migrate(Context context) { }
 

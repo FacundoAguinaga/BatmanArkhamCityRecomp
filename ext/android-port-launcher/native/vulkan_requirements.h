@@ -4,8 +4,7 @@
  * (checked by DxvkAdapter::checkFeatureSupport) and the features DxvkAdapter::createDevice enables
  * unconditionally; the Android WSI needs VK_KHR_android_surface on the instance. The games keep
  * their textures as DXT1/3/5, which DXVK cannot decode: BC1-3 must be sampleable with optimal
- * tiling (port.json "needsBC": false drops that requirement). From the Heroes V port's
- * android/dxvk/vulkan_requirements.h. Pure C on Vulkan's headers. */
+ * tiling (port.json "needsBC": false drops that requirement). Pure C on Vulkan's headers. */
 #ifndef PORT_VULKAN_REQUIREMENTS_H
 #define PORT_VULKAN_REQUIREMENTS_H
 #include <stdio.h>

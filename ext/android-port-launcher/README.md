@@ -58,7 +58,7 @@ activity; the game calls `Launch.attach()` before its native code starts.
 | `tools/launcher.py` | Checks `port.json`, renders the sources, expands the manifest markers, writes the assets, builds the probe library |
 | `tools/icons.py` | Checks adaptive icons ([docs/ICONS.md](docs/ICONS.md)) |
 | `tools/update_manifest.py`, `ci/update-manifest.yml` | Builds `update.json` from the releases and attaches it to the latest one ([docs/UPDATES.md](docs/UPDATES.md)) |
-| `examples/homm5.port.json` | A specification with three distributions |
+| `examples/editions.port.json` | A specification with three distributions (base game, expansion, classic edition) |
 | [docs/INTEGRATION.md](docs/INTEGRATION.md) | Adding the launcher to a game: `port.json` reference, manifest, build, game API, native side |
 | [docs/PLAY_BUTTON.md](docs/PLAY_BUTTON.md) | The Play button's colours and effect |
 
@@ -83,7 +83,6 @@ its `android/port.json`, `android/app` (activity and hooks) and `tools/build_apk
 
 ## Origin and license
 
-phys-winner's launcher base, shared by their static-recompilation ports (it first shipped with the
-[Unreal Tournament 3 port](https://github.com/phys-winner/pc_decomp_ut3) and also serves their Heroes V port), as
-extended for the Arkham City port: the page layout, options per page, the Play button effects and more. Kept here
-as its own repository so other ports can take it with `git subtree`. GPL-3.0-or-later (`LICENSE`).
+Derived from [phys-winner](https://github.com/phys-winner)'s launcher base for static-recompilation ports
+(GPL-3.0-or-later), extended for the Arkham City port with the page layout, options per page and the Play button's
+`playEffect`. GPL-3.0-or-later (`LICENSE`).

@@ -22,7 +22,7 @@ import java.util.Map;
  *  missing after TIMEOUT_MS names the driver that crashed, and that check is not repeated. The
  *  player's own Turnip driver (TurnipDriver) is checked in place of the port's, and is part of the key.
  *
- *  Report lines (homm5's format): stock.status=ok|missing|error|crash|skipped, stock.device,
+ *  Report lines: stock.status=ok|missing|error|crash|skipped, stock.device,
  *  stock.vendor (hex), stock.api, stock.driver, stock.driverId (VkDriverId), stock.missing (tokens of vulkan_requirements.h),
  *  stock.error; the same with "turnip.". */
 public final class Probe extends Service {
