@@ -2,7 +2,7 @@
 #include "com.h"
 #include <errno.h>
 #include <time.h>
-#include "../dxvk/query_wait.inc"
+#include "query_wait.inc"          /* android-port-native-libs: dxvk/ */
 
 typedef struct dxvk_object {void_com_object com;void *native;unsigned kind;struct dxvk_object *next;} dxvk_object;
 #define DXVK_OBJECT_BUCKETS 1024u
@@ -64,7 +64,7 @@ static void dxvk_return_float(uint32_t bits)
     fp_push_impl(g_st,&g_fp_top,value);
 #endif
 }
-#include "../../build/dxvk/guest_methods.inc"
+#include "guest_methods.inc"   /* android-port-native-libs: build/dxvk/, made by tools/generate_dxvk_bridge.py */
 
 void *void_dxvk_guest_memory(uint32_t va,uint32_t bytes,int write)
 {
