@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "build/tests/vulkan-query-pools"
 NDK = Path(os.environ.get("ANDROID_NDK_HOME", Path.home() / "AppData/Local/Android/Sdk/ndk/27.2.12479018"))
 ADB = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk")) / "platform-tools/adb.exe"
-REMOTE = "/data/local/tmp/arkham-query-pools"
+REMOTE = "/data/local/tmp/port-query-pools"
 
 SHADERS = {
     "vert": """#version 450

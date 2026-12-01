@@ -8,7 +8,7 @@
  *
  * Shared storage (/sdcard) is a FUSE file system: each lookup, open and
  * directory read is a round trip to the media provider, and a mapped page
- * fault is another. H5 probes every UI/data file as a loose file before it
+ * fault is another. A game may probe every UI/data file as a loose file before it
  * reads its .pak archives (hundreds of misses per screen) and reads archive
  * entries through small mapped windows. Listings of the game's directories
  * are therefore kept in memory (they change only through this file), archive
@@ -2001,7 +2001,7 @@ WINAPI_EXPORT(K32, MapViewOfFile, 5)
     int writable = (access & 2u) != 0 || (access & 1u) != 0;
     /* FILE_MAP_ALL_ACCESS (0xF001F) includes the COPY bit as well as WRITE.
      * Windows defines it as FILE_MAP_WRITE, so WRITE takes precedence: treating
-     * every bit-0 request as private silently loses H5's mapped save payload. */
+     * every bit-0 request as private silently loses a mapped save payload. */
     int shared = !(access & 1u) || (access & 2u);
     if (m->zip) {
         /* A copy of the window: archive entries are not page aligned. FILE_MAP_COPY keeps it writable. */
@@ -2135,7 +2135,7 @@ WINAPI_EXPORT(K32, SetFileTime, 4)
     }
     struct stat st;
     if (fstat(f->fd, &st)) { void_set_last_error(void_errno_to_win32(errno)); return 0; }
-    /* POSIX cannot change creation time. H5's saving path passes the unchanged
+    /* POSIX cannot change creation time. A saving path may pass the unchanged
      * GetFileTime creation value; accept that, and report other requests rather
      * than claiming to have changed an unrelated ctime field. */
     if (requested[0] && requested[0] != UINT64_MAX &&

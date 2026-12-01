@@ -1,5 +1,5 @@
 /* The PE images the lifted code was generated from (generated/input) are made here at load time.
- * BatmanAC.exe and the game's own DLLs come from the game data (Binaries, through files.c: the folder or the
+ * The game's executable and its own DLLs come from the game data (Binaries, through files.c: the folder or the
  * stored ZIP the game plays from) and move to the port's private bases as tools/pe_rebase.py prepared
  * them: HIGHLOW relocations plus the ImageBase field, nothing else. The VC80 CRT is no file of the game;
  * its two prepared images are linked into the library (pe_builtin.c). Every image must then have the

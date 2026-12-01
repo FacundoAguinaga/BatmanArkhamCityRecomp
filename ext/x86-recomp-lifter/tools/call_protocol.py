@@ -20,7 +20,7 @@ need more are reported as `problems` and keep the full protocol.
 
     python tools/call_protocol.py [--out build/call-protocol/summary.json]
 
-UT3 copy of homm5/tools/call_protocol.py (SHA-256 5a1e6119e3faf6a74cbcdd9ba6d7e6b2cfc7ee55c6aaf448bfe43ccf228fb9d7): the
+From an earlier port's call_protocol.py (SHA-256 5a1e6119e3faf6a74cbcdd9ba6d7e6b2cfc7ee55c6aaf448bfe43ccf228fb9d7): the
 analysis is unchanged; module discovery follows generated/modules.inc, config/modules.json and each
 module's report.json, and the game has a single edition.
 """
@@ -115,7 +115,7 @@ CC_L = {'e', 'ne', 'z', 'nz', 's', 'ns', 'o', 'no', 'p', 'np', 'pe', 'po', 'l', 
 FULL_KILL = {'add', 'sub', 'cmp', 'and', 'or', 'xor', 'test', 'neg', 'adc', 'sbb', 'cmpxchg', 'xadd',
              'imul', 'mul', 'div', 'idiv', 'bsf', 'bsr', 'popf', 'popfd', 'popfw', 'comisd', 'ucomisd',
              'comiss', 'ucomiss', 'fcomi', 'fcomip', 'fucomi', 'fucomip', 'ptest', 'lzcnt', 'tzcnt',
-             # capstone spells the popping forms fcompi/fucompi; UT3's x87 compares use them.
+             # capstone spells the popping forms fcompi/fucompi; MSVC's x87 compares use them.
              'fcompi', 'fucompi',
              'popcnt', 'andn', 'blsi', 'blsr', 'blsmsk', 'bextr'}
 L_KILL = {'inc', 'dec'}

@@ -48,8 +48,8 @@ int main(void)
     setvbuf(stdout, NULL, _IONBF, 0);
     assert(void_guest_reserve());
     void_threads_init(); void_dispatch_init(); void_machine_enter(); add_system_pseudos();
-    mkdir("/data/local/tmp/arkham-d3dx-test", 0775);
-    assert(void_files_init("/data/local/tmp", "/data/local/tmp/arkham-d3dx-test"));
+    mkdir("/data/local/tmp/port-d3dx-test", 0775);
+    assert(void_files_init("/data/local/tmp", "/data/local/tmp/port-d3dx-test"));
     uint32_t module = void_module_load("D3DX9_35.DLL");
     assert(module && void_module_handle("d3dx9_35") == module);
     uint32_t check = target(module, "D3DXCheckVersion"), mute = target(module, "D3DXDebugMute");

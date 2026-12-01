@@ -33,7 +33,7 @@ def native(command):
 def main():
     output = ROOT / "build/argv-test"
     output.mkdir(parents=True, exist_ok=True)
-    commands = [' ', '\t', ' a b', '"C:\\Games\\ArkhamCity\\Binaries\\BatmanAC.exe" -dx9',
+    commands = [' ', '\t', ' a b', '"C:\\Games\\Game\\Binaries\\Game.exe" -dx9',
                 'p "a""b" c', '"a"b c', 'a"b c" d', 'p a\\\\\\"b c d',
                 'p a\\\\\\\\"b c" d e', 'p \U0001F600 "\U0001F642 x"',
                 'p \ud800 \udc00 "\ud800 x"', 'p a\nb', 'p\na b', 'p \na b',
@@ -46,7 +46,7 @@ def main():
                                 for _ in range(randomizer.randrange(1, 60))))
     vectors = [(command, native(command)) for command in commands]
     # The empty-input contract is the port's current executable, independent of the test runner.
-    vectors.append(('', [r'C:\Games\ArkhamCity\Binaries\BatmanAC.exe']))
+    vectors.append(('', [r'C:\Games\Game\Binaries\Game.exe']))
     data = bytearray(struct.pack('<I', len(vectors)))
     for command, arguments in vectors:
         raw = command.encode('utf-16le', errors='surrogatepass')
@@ -72,7 +72,7 @@ def main():
                     '@' + str(response), '-o', str(binary), '-lm', '-ldl', '-llog', '-landroid',
                     '-lEGL', '-lGLESv3', '-laaudio', '-lz'], cwd=ROOT, check=True)
     adb = [str(sdk / 'platform-tools/adb.exe'), '-s', os.environ['PORT_TEST_ANDROID']]
-    remote = '/data/local/tmp/arkham-test-argv'
+    remote = '/data/local/tmp/port-test-argv'
     subprocess.run([*adb, 'push', str(binary), remote], check=True)
     subprocess.run([*adb, 'push', str(path), remote + '.bin'], check=True)
     subprocess.run([*adb, 'shell', 'chmod', '755', remote], check=True)

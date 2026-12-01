@@ -14,9 +14,9 @@ static int test_setenv(const char *, const char *, int);
 static int create_calls, fail_profile_env, fail_command_env, fail_execution_env;
 static const char *expected_command_line;
 static const char *expected_execution_mode = "optimal";
-static const char *normal_command_line = "\"C:\\Games\\ArkhamCity\\Binaries\\BatmanAC.exe\" WAR-Torlan?NumPlay=32?SpectatorOnly=1?QuickStart=1 -nosplash -nomovie -forcelogflush -onethread -ResX=1056 -ResY=480";
-static const char *fixed_command_line = "\"C:\\Games\\ArkhamCity\\Binaries\\BatmanAC.exe\" WAR-Torlan?NumPlay=32?SpectatorOnly=1?QuickStart=1 -nosplash -nomovie -forcelogflush -onethread -ResX=1056 -ResY=480 -fixedseed";
-static const char *front_end_command_line = "\"C:\\Games\\ArkhamCity\\Binaries\\BatmanAC.exe\" UTFrontEnd -nosplash -nostartupmovies -forcelogflush -onethread -ResX=1056 -ResY=480";
+static const char *normal_command_line = "\"C:\\Games\\Game\\Binaries\\Game.exe\" Level01?Players=32 -nosplash -nomovie -forcelogflush -onethread -ResX=1056 -ResY=480";
+static const char *fixed_command_line = "\"C:\\Games\\Game\\Binaries\\Game.exe\" Level01?Players=32 -nosplash -nomovie -forcelogflush -onethread -ResX=1056 -ResY=480 -fixedseed";
+static const char *front_end_command_line = "\"C:\\Games\\Game\\Binaries\\Game.exe\" FrontEnd -nosplash -nostartupmovies -forcelogflush -onethread -ResX=1056 -ResY=480";
 static int test_setenv(const char *name, const char *value, int overwrite)
 {
     if ((fail_profile_env && !strcmp(name, "VOID_BIG_CORES")) ||

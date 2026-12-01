@@ -28,9 +28,9 @@ class CoverageTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.generated = self.root / "generated"
-        (self.generated / "batman").mkdir(parents=True)
+        (self.generated / "game").mkdir(parents=True)
         (self.generated / "apexframework").mkdir()
-        self.source = self.generated / "batman/functions_0000.c"
+        self.source = self.generated / "game/functions_0000.c"
         self.source.write_text('#include "functions.h"\n' + lifted("00400000") + lifted("00400010"))
         self.physics = self.generated / "apexframework/functions_0000.c"
         self.physics.write_text('#include "functions.h"\n' + lifted("1E000000"))
@@ -41,7 +41,7 @@ class CoverageTests(unittest.TestCase):
             "WRAP(00400010, 1)\n")
         self.plan = fc.CoveragePlan.create(self.generated, [self.source, self.physics], [self.host],
             ["sub_00400000", "sub_00400010"], self.root / "coverage",
-            [{"name": "batman", "file": "BatmanAC.exe"}, {"name": "apexframework", "file": "ApexFramework_x86.dll"}])
+            [{"name": "game", "file": "Game.exe"}, {"name": "apexframework", "file": "ApexFramework_x86.dll"}])
 
     def bitmap(self, cumulative, window):
         count = len(self.plan.manifest["entries"])
@@ -53,10 +53,10 @@ class CoverageTests(unittest.TestCase):
 
     def test_all_entries_direct_calls_and_separate_implementations(self):
         self.assertEqual(len(self.plan.manifest["entries"]), 5)
-        text, count = self.plan.instrument_generated(self.source.read_text(), "batman")
+        text, count = self.plan.instrument_generated(self.source.read_text(), "game")
         self.assertEqual(count, 2)
         self.assertEqual(text.count("VOID_FUNCTION_COVERAGE_HIT("), 2)
-        self.assertIn('#include "batman/functions.h"', text)
+        self.assertIn('#include "game/functions.h"', text)
         self.assertIn("sub_00400000();", text)  # Same-unit direct call still enters its instrumented body.
         text, count = self.plan.instrument_host(self.host.read_text())
         self.assertEqual(count, 2)
@@ -73,7 +73,7 @@ class CoverageTests(unittest.TestCase):
     def test_missing_wrapper_fails_closed(self):
         with self.assertRaisesRegex(ValueError, "Uninstrumented wrappers"):
             fc.CoveragePlan.create(self.generated, [self.source, self.physics], [], ["sub_00400000"],
-                                  self.root / "bad", [{"name": "batman", "file": "BatmanAC.exe"}, {"name": "apexframework", "file": "ApexFramework_x86.dll"}])
+                                  self.root / "bad", [{"name": "game", "file": "Game.exe"}, {"name": "apexframework", "file": "ApexFramework_x86.dll"}])
 
     def test_explicit_dispatch_overrides_and_unknown_addresses(self):
         text = "#define ADDR 0x00400000u\nenum { ENUM_ADDR=0x00400010u };\n"
@@ -83,7 +83,7 @@ class CoverageTests(unittest.TestCase):
         self.assertEqual(fc.override_entries(text), [("first", "00400000"), ("second", "00400010")])
         self.host.write_text(text)
         plan = fc.CoveragePlan.create(self.generated, [self.source], [self.host], [], self.root / "overrides",
-                                     [{"name": "batman", "file": "BatmanAC.exe"}])
+                                     [{"name": "game", "file": "Game.exe"}])
         transformed, count = plan.instrument_host(text)
         self.assertEqual(count, 2)
         self.assertEqual(transformed.count("VOID_FUNCTION_COVERAGE_HIT("), 2)

@@ -23,7 +23,7 @@ GAME = Path(os.environ.get("PORT_GAME_ROOT") or ROOT.parents[1])
 SUFFIXES = {".c", ".h", ".cpp", ".inc"}
 # Generated per build from shaders, not from the game: no names in it.
 SKIP = {"postfx_shaders.inc"}
-DEFAULT_WORDS = ["arkham", "batman", "bmgame", "rocksteady"]
+DEFAULT_WORDS = []   # pass the game's own words with --word
 
 
 def strip_comments(text):

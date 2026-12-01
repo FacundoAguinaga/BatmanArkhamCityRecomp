@@ -134,9 +134,9 @@ static uint32_t dxvk_guest_call(uint32_t guest,unsigned kind,unsigned slot,const
     dxvk_lock_leave();
     return result;
 }
-/* IDirect3D9 GetAdapterModeCount 6 / EnumAdapterModes 7: DXVK lists one mode, the Android display, and Arkham
- * City snaps its fullscreen ResX/ResY to the listed modes. List the 16:9 sizes up to the display as well, so
- * the game's own resolution setting (BmEngine.ini [SystemSettings] ResX/ResY) applies; the surface scales the
+/* IDirect3D9 GetAdapterModeCount 6 / EnumAdapterModes 7: DXVK lists one mode, the Android display, and a game
+ * may snap its fullscreen resolution to the listed modes. List the 16:9 sizes up to the display as well, so
+ * the game's own resolution setting applies; the surface scales the
  * frame to the screen. The display itself comes last, as the largest. */
 static unsigned dxvk_modes(uint32_t *w,uint32_t *h)
 {
@@ -186,15 +186,15 @@ static uint32_t dxvk_guest_call_locked(uint32_t guest,unsigned kind,unsigned slo
     /* Verified guest_methods.inc: Query9 kind 16/GetData slot 7. No native
      * query or guest output pointer remains live across the machine unlock. */
     if(kind==16u&&slot==7u)dxvk_query_wait(result,args[2]);
-    /* Arkham City asks GetData of queries DXVK holds unanswerable (begun, not ended, or never issued) and treats
-     * D3DERR_INVALIDCALL as fatal (D3D9Query.cpp:87), where Windows drivers answer. Answer "done, visible": an
+    /* Games may ask GetData of queries DXVK holds unanswerable (begun, not ended, or never issued) and treat
+     * D3DERR_INVALIDCALL as fatal (e.g. UE3's D3D9Query.cpp), where Windows drivers answer. Answer "done, visible": an
      * occlusion count that culls nothing, TRUE for an event query. */
     if(kind==16u&&slot==7u&&result==0x8876086Cu){
         if(args[0]&&args[1]>=4u&&void_vm_writable(args[0],4))MEM32(args[0])=args[1]==4u?100000u:1u;
         if(args[0]&&args[1]==8u&&void_vm_writable(args[0],8)){MEM32(args[0])=100000u;MEM32(args[0]+4u)=0;}
         result=0;
     }
-    /* Arkham City bring-up: a failing query call (Query9, or Device9 CreateQuery 118) and its arguments. */
+    /* Bring-up diagnostics: a failing query call (Query9, or Device9 CreateQuery 118) and its arguments. */
     if((int32_t)result<0&&(kind==16u||(kind==2u&&slot==118u))){
         static int said;
         if(said++<32)void_log("[dxvk] call kind %u slot %u failed %08X (args %08X %08X %08X)",kind,slot,result,args[0],args[1],args[2]);

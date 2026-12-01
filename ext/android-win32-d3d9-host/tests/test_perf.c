@@ -5,7 +5,7 @@
 #include <stdarg.h>
 #include <unistd.h>
 
-static char directory[] = "/data/local/tmp/arkham-perf-XXXXXX";
+static char directory[] = "/data/local/tmp/port-perf-XXXXXX";
 static uint64_t now_ns = 1000000000ull;
 static unsigned lines;
 

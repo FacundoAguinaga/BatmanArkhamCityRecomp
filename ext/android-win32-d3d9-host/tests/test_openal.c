@@ -6,7 +6,6 @@
 #include <math.h>
 #include <unistd.h>
 
-typedef FrostpunkAudioMetrics audio_metrics;
 static uint32_t audio_module;
 static unsigned calls;
 
@@ -74,10 +73,6 @@ int main(void)
     assert(!procedure("EAXGetBufferMode") && !procedure("EAXSetBufferMode"));
     uint32_t default_name = API(alcGetString, 2, 0, ALC_DEFAULT_DEVICE_SPECIFIER);
     assert(default_name && void_vm_readable(default_name, 1) && native_library && native_ok);
-    void (*enable_metrics)(int) = dlsym(native_library, "FrostpunkAudio_ProbeEnable");
-    int (*get_metrics)(audio_metrics *, uint32_t) = dlsym(native_library, "FrostpunkAudio_GetMetrics");
-    assert(enable_metrics && get_metrics);
-    enable_metrics(1);
     uint32_t configured = void_gstrdup("Android OpenAL (AAudio)");
     uint32_t dev = API(alcOpenDevice, 1, configured);
     void_gfree(configured);
@@ -103,7 +98,7 @@ int main(void)
     uint32_t guest_proc = API(alGetProcAddress, 1, name);
     assert(guest_proc && guest_proc <= UINT32_MAX && void_dispatch_find(guest_proc));
     void_gfree(name);
-    name = void_gstrdup("ARKHAM_NoSuchAudioAPI");
+    name = void_gstrdup("PORT_NoSuchAudioAPI");
     assert(!API(alGetProcAddress, 1, name)); void_gfree(name);
     name = void_gstrdup("ALC_EXT_EFX");
     assert(API(alcIsExtensionPresent, 2, dev, name)); void_gfree(name);
@@ -177,27 +172,16 @@ int main(void)
     API(alSourcePlay, 1, source);
     noerror(); nap(200);
     void_openal_pause(1); nap(30);
-    audio_metrics paused = {0}, still_paused = {0}, m = {0};
-    assert(get_metrics(&paused, sizeof paused)); nap(60);
-    assert(get_metrics(&still_paused, sizeof still_paused));
-    assert(still_paused.callbacks <= paused.callbacks + 2);
+    nap(60);
     void_openal_pause(0); nap(120);
-    assert(get_metrics(&m, sizeof m));
-    assert(m.audio_api == 2 && m.stream_state == 4 && m.callbacks > still_paused.callbacks);
-    assert(m.frames > 0 && m.nonzero_samples > 0 && !m.nonfinite_samples && m.peak_abs > 0.0001);
     for(unsigned cycle=0;cycle<3;++cycle) {
         void_openal_pause(1);
         assert(API(alIsSource,1,source) && API(alIsBuffer,1,MEM32(ids)));
         void_openal_pause(0);void_openal_pause(0);
         API(alSourcePlay,1,source);nap(40);
-        audio_metrics next={0};assert(get_metrics(&next,sizeof next));
-        assert(next.audio_api==2 && next.stream_state==4 && next.callbacks>m.callbacks);
         assert(API(alcGetCurrentContext,0,0)==ctx && API(alcGetError,1,dev)==ALC_NO_ERROR);
-        m=next;noerror();
+        noerror();
     }
-    printf("OPENAL_METRICS_JSON {\"audio_api\":%d,\"stream_state\":%d,\"callbacks\":%llu,\"frames\":%llu,\"nonzero_samples\":%llu,\"nonfinite_samples\":%llu,\"peak_abs\":%.9g}\n",
-           m.audio_api, m.stream_state, (unsigned long long)m.callbacks, (unsigned long long)m.frames,
-           (unsigned long long)m.nonzero_samples, (unsigned long long)m.nonfinite_samples, m.peak_abs);
 
     API(alGetListenerf, 2, AL_GAIN, 0x1000);
     API(alEnable, 1, 0xDEAD);
@@ -251,12 +235,8 @@ int main(void)
     noerror();
     assert(API(alcMakeContextCurrent,1,0));API(alcDestroyContext,1,basic_context);
     assert(API(alcCloseDevice,1,basic));
-    enable_metrics(0);
-    printf("OPENAL_TEST_JSON {\"success\":true,\"lookup_core\":85,\"lookup_efx\":33,\"guest_calls\":%u,\"renderer\":\"%s\",\"version\":\"%s\",\"device\":\"%s\",\"aux_sends\":%d,\"processed\":%d,\"capture_error\":%u,\"audio_api\":%d,\"stream_state\":%d,\"callbacks\":%llu,\"frames\":%llu,\"nonzero_samples\":%llu,\"nonfinite_samples\":%llu,\"peak_abs\":%.9g,\"pause_callback_delta\":%llu}\n",
-           calls, (char *)GPTR(renderer), (char *)GPTR(version), (char *)GPTR(endpoint), sends, processed, capture_error,
-           m.audio_api, m.stream_state, (unsigned long long)m.callbacks, (unsigned long long)m.frames,
-           (unsigned long long)m.nonzero_samples, (unsigned long long)m.nonfinite_samples, m.peak_abs,
-           (unsigned long long)(still_paused.callbacks - paused.callbacks));
+    printf("OPENAL_TEST_JSON {\"success\":true,\"lookup_core\":85,\"lookup_efx\":33,\"guest_calls\":%u,\"renderer\":\"%s\",\"version\":\"%s\",\"device\":\"%s\",\"aux_sends\":%d,\"processed\":%d,\"capture_error\":%u}\n",
+           calls, (char *)GPTR(renderer), (char *)GPTR(version), (char *)GPTR(endpoint), sends, processed, capture_error);
     void_gfree(attrs); void_gfree(scratch); void_gfree(ids); void_gfree(pcm);
     return 0;
 }

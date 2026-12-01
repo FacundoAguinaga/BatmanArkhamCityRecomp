@@ -412,7 +412,7 @@ void void_input_mouse_warp(int x, int y)
     clamp_cursor_locked(x, y);
     if (cursor_x != old_x || cursor_y != old_y) pointer_moved_ns = void_monotonic_ns();
     pointer_seen = 1;
-    /* The move as a mouse reports it too: Arkham City's Scaleform menus follow the cursor only when
+    /* The move as a mouse reports it too: Scaleform menus follow the cursor only when
      * DirectInput reports motion, so a jump without it left clicks on the previously hovered item. */
     int dx = cursor_x - old_x, dy = cursor_y - old_y;
     mouse_dx += dx; mouse_dy += dy;
@@ -1000,7 +1000,7 @@ static int tpad_active;
 static uint16_t tpad_buttons;
 static uint8_t tpad_left, tpad_right;
 static int16_t tpad_lx, tpad_ly, tpad_rx, tpad_ry;
-/* Arkham City reads XInput in its menus as well as in play (and shows the pad's buttons when it sees one):
+/* Games that read XInput in their menus as well as in play (and shows the pad's buttons when it sees one):
  * the physical pad is always XInput controller 0 and no context turns its buttons into keys. */
 #define PAD_ALWAYS_XINPUT 1
 static uint16_t pad_buttons, pad_pressed;

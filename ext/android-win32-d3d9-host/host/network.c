@@ -1,6 +1,6 @@
 /* WinSock (wsock32.dll, ws2_32.dll) and GetAdaptersInfo on POSIX sockets.
  *
- * H5's network layer (0x00D816A0..0x00D82710) wraps WSOCK32: UDP sockets for
+ * A game's network layer may wrap WSOCK32: UDP sockets for
  * the LAN game and its discovery, TCP clients with non-blocking connects,
  * select, MSG_PEEK receives that grow their buffer on WSAEMSGSIZE, the
  * interface list (SIO_GET_INTERFACE_LIST) to pick its LAN address, and
@@ -659,7 +659,7 @@ static uint32_t do_getsockopt(uint32_t s, uint32_t level, uint32_t name, uint32_
         VLOG("[network] getsockopt(%u, %X) unsupported", level, name);
         return fail(WSA_ENOPROTOOPT);
     }
-    /* BOOL options may be read as a single byte (H5's connect check does). */
+    /* BOOL options may be read as a single byte (some connect checks do). */
     if (room >= 4) { MEM32(value) = (uint32_t)answer; MEM32(length) = 4; }
     else { MEM8(value) = (uint8_t)answer; MEM32(length) = 1; }
     void_set_last_error(0);

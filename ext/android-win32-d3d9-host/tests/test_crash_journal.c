@@ -13,8 +13,8 @@ int main(int argc, char **argv)
 {
     assert(argc == 2);
     char log[1100], path[1100], body[1024] = {0};
-    assert(snprintf(log, sizeof log, "%s/arkham.log", argv[1]) < (int)sizeof log);
-    assert(snprintf(path, sizeof path, "%s/arkham-crash.txt", argv[1]) < (int)sizeof path);
+    assert(snprintf(log, sizeof log, "%s/" PORT_LOG_FILE, argv[1]) < (int)sizeof log);
+    assert(snprintf(path, sizeof path, "%s/" PORT_CRASH_FILE, argv[1]) < (int)sizeof path);
     void_crash_open(log);
     struct sigaction action = {.sa_handler = reported};
     sigemptyset(&action.sa_mask);

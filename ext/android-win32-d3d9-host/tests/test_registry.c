@@ -30,15 +30,17 @@ int main(void)
     uint32_t missing[5] = {HKEY_LOCAL_MACHINE_, steam, 0, REG_READ_, out};
     assert(api("RegOpenKeyExA", 5, missing) == 2); /* Failed create added no key. */
     create[5] = REG_READ_; assert(api("RegCreateKeyExA", 9, create) == 5);
-    const char *path = "Software\\Epic Games\\Unreal Tournament 3";
+    /* The game's first registry value (port_game.h): its key below HKLM\\, its name and its text. */
+    assert(port_game_registry_count > 0 && !strncmp(port_game_registry[0].key, "HKLM\\", 5));
+    const char *path = port_game_registry[0].key + 5, *text_value = port_game_registry[0].text;
     for (unsigned wide = 0; wide < 2; ++wide) {
-        uint32_t sub = string(path, wide), name = string("InstalledDirectory", wide);
+        uint32_t sub = string(path, wide), name = string(port_game_registry[0].name, wide);
         uint32_t open[5] = {HKEY_LOCAL_MACHINE_, sub, 0, REG_READ_ | 0x200, out};
         assert(api(wide ? "RegOpenKeyExW" : "RegOpenKeyExA", 5, open) == 0);
         uint32_t key = MEM32(out); assert(void_handle_get(key, REGISTRY_KEY_));
         uint32_t query[6] = {key, name, 0, storage + 16, 0, storage + 20};
         assert(api(wide ? "RegQueryValueExW" : "RegQueryValueExA", 6, query) == 0);
-        uint32_t needed = (strlen("C:\\Games\\ArkhamCity") + 1) * (wide ? 2 : 1);
+        uint32_t needed = (strlen(text_value) + 1) * (wide ? 2 : 1);
         assert(MEM32(storage + 16) == REG_SZ_ && MEM32(storage + 20) == needed);
         query[4] = storage + 32; MEM32(storage + 20) = needed - 1;
         assert(api(wide ? "RegQueryValueExW" : "RegQueryValueExA", 6, query) == ERROR_MORE_DATA_);
@@ -46,7 +48,7 @@ int main(void)
         MEM32(storage + 20) = needed;
         assert(api(wide ? "RegQueryValueExW" : "RegQueryValueExA", 6, query) == 0);
         char *value = wide ? void_wstr_utf8(storage + 32) : void_astr_utf8(storage + 32);
-        assert(!strcmp(value, "C:\\Games\\ArkhamCity")); free(value);
+        assert(!strcmp(value, text_value)); free(value);
         uint32_t set[6] = {key, name, 0, REG_SZ_, storage + 32, needed};
         assert(api(wide ? "RegSetValueExW" : "RegSetValueExA", 6, set) == 5);
         uint32_t remove[2] = {key, name};

@@ -473,9 +473,8 @@ JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeStart)(JNIEnv *env, jclass t
         int count = snprintf(debug_file, sizeof debug_file, "%s/tu-debug.txt", data_dir);
         if (count < 0 || count >= (int)sizeof debug_file) return EOVERFLOW;
         if (setenv("TU_DEBUG_FILE", debug_file, 1)) return errno;
-        /* No flushall: the UT3 port added it for a Turnip cache-flush bug on the Adreno 735 (skinned models
-         * stretched or vanished); Arkham City on the Adreno 650 shows none without it (user, prison yard,
-         * 2026-11-28), and it cost ~8% GPU. turnip-flags.txt can still name "flushall". */
+        /* No flushall: an earlier port added it for a Turnip cache-flush bug on the Adreno 735 (skinned models
+         * stretched or vanished); a later game on the Adreno 650 showed none without it (2026-11-28), and it cost ~8% GPU. turnip-flags.txt can still name "flushall". */
         /* Diagnosis without the launcher: userdata/turnip-driver.txt names another Turnip build (an absolute path in
          * the app's own files) when the launcher chose none. */
         {
@@ -502,8 +501,8 @@ JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeStart)(JNIEnv *env, jclass t
             }
         }
         /* PORT_TURNIP_SYSMEM (port_game.h): the game renders through Turnip's sysmem path unless
-         * turnip-flags.txt says "gmem" (Arkham City: the title scene's submission fails in GMEM on the
-         * Adreno 650 and DXVK then deadlocks in finishCmdLists -> waitForIdle). */
+         * turnip-flags.txt says "gmem" (seen: a title scene's submission failing in GMEM on the Adreno 650,
+         * after which DXVK deadlocks in finishCmdLists -> waitForIdle). */
         if (!getenv("TU_DEBUG")) setenv("TU_DEBUG", "", 1);
 #if PORT_TURNIP_SYSMEM
         if (!strstr(getenv("TU_DEBUG"), "sysmem") && !strstr(getenv("TU_DEBUG"), "gmem")) {

@@ -1,4 +1,4 @@
-/* Offline-only preflight of real UT3 shaders through the production parser
+/* Offline-only preflight of a real game's shaders through the production parser
  * and source patching paths. It creates no GL context or shader/program. */
 #include "host.h"
 #include <stdarg.h>

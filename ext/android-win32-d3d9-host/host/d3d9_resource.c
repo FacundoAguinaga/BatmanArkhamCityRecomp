@@ -1189,7 +1189,7 @@ static void_com_class query_class;
  * span: `gl` is 1 + the borrowed entry (0: none), `ended` the result state. PowerVR's GLES driver
  * (DXT-48-1536, build 26.1) answers ANY_SAMPLES_PASSED with false zeros once more than 1024 query
  * objects take turns (device probe: 1536 objects in random order, ~5% of the results; 1024 objects,
- * random or LIFO, none), and UE3 keeps a D3D9 query per tested primitive, so meshes blinked on WAR-Torlan. */
+ * random or LIFO, none), and UE3 keeps a D3D9 query per tested primitive, so meshes blinked. */
 #define QUERY_POOL 4096
 enum { QUERY_NONE, QUERY_PENDING, QUERY_HIDDEN, QUERY_VISIBLE };
 static GLuint query_names[QUERY_POOL];

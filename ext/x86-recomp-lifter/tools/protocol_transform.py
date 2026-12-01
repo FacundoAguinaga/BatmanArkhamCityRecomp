@@ -2,14 +2,13 @@
 masked register publication at calls, tails and exits, and flags only where a reader exists.
 See ext/android-win32-d3d9-host/runtime/recomp_types.h, "Masked call protocol".
 
-UT3 copy of homm5/tools/protocol_transform.py (the Heroes V pass this port follows), with three
-UT3 rules on top:
+From an earlier port's protocol_transform.py, with three rules on top:
   - `full` names every body the host replaces or intercepts (linker --wrap targets and
     void_dispatch_add overrides): calls into them publish and reload everything, a constant tail
     to them stays a dispatched RECOMP_ITAIL, and their own exits keep the full protocol;
   - an indirect call or tail through an import slot whose exporting body is not MSVC-ABI
     (callee-saved registers read or changed, entry flags read) keeps the full protocol, e.g.
-    BatmanAC.exe's `call [__imp__setjmp3]`, which stores the caller's ebx/esi/edi/ebp;
+    a game's `call [__imp__setjmp3]`, which stores the caller's ebx/esi/edi/ebp;
   - indirect tails through an unknown target publish the flags, since the target is unknown;
   - clean exits: a masked exit leaves a callee-saved register unpublished only when the body never
     wrote it to the globals itself. A nested call site that publishes EBX/ESI/EDI/EBP, a call kept on
@@ -18,7 +17,7 @@ UT3 rules on top:
     (host code, native kernels, full-protocol sites) would take for the preserved one: such an exit
     republishes the body's own (restored) value. With this, every exit leaves all eight globals as
     the full protocol did, and only lifted callers skip the reloads;
-  - bodies in `warm` (a census of what a WAR-Torlan match runs) resolve their indirect calls through
+  - bodies in `warm` (a census of what a typical play session runs) resolve their indirect calls through
     per-site caches (RECOMP_RESOLVE switched to RECOMP_SITE_RESOLVE around the body), everything else
     through the shared void_resolve cache, so the site-cache code stays out of cold bodies.
 The summary is produced from the canonical generated sources; this pass only rewrites statements
@@ -106,7 +105,7 @@ class Protocol:
     def __init__(self, path=SUMMARY, full=(), warm=(), masked_native=()):
         data = json.loads(Path(path).read_text())
         if data.get('edition') != call_protocol_edition():
-            raise ValueError('Call protocol summary does not belong to UT3')
+            raise ValueError('Call protocol summary does not belong to this game')
         self.flags_in = set(data['flags_in'])
         self.flags_out = set(data['flags_out'])
         self.regs = {name: tuple(masks) for name, masks in data['regs'].items()}

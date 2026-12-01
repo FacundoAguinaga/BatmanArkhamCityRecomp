@@ -14,7 +14,7 @@
 // background thread writes the file (temporary file + rename) when pipeline creation has been quiet
 // for 8 s and the last write is 2 minutes old (5 minutes while creation never stops), and once more
 // when the device is destroyed; Android processes are usually killed rather than shut down. Turnip's
-// caches reach 70-150 MB on WAR-Torlan, so writes stay rare to spare the flash.
+// caches reach 70-150 MB in a large level, so writes stay rare to spare the flash.
 //
 // Every driver version (an OS update, another Turnip) gets a new file, so the thread first prunes the
 // folder: of the files with this vendor, device and driverID it keeps the current one and the newest

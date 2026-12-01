@@ -1,12 +1,12 @@
 """Adds vtable slot targets to an existing disasm32 catalog without a full rerun.
 
-disasm32.py has no incremental mode: a run on BatmanAC.exe takes about an hour. This script loads its
+disasm32.py has no incremental mode: a run on a large game executable takes about an hour. This script loads its
 catalog, keeps only the vtable_scan slot targets that look like real function starts, decodes those (and
 whatever they call that the catalog lacks) with pcrecomp's own Disassembler, adds them as starts, and clamps
 every extent to the next start the way disasm32 does.
 
 A slot target counts as a start when it is not inside an instruction of the body that contains it and the
-byte before it ends something: int3 or nop padding, or a ret / ret imm16. Most of BatmanAC.exe's missing slots
+byte before it ends something: int3 or nop padding, or a ret / ret imm16. Most of a large executable's missing slots
 fail this (5,697 of 6,285 land mid-instruction: data such as UTF-16 text read as pointers).
 
 usage: python tools/augment_catalog.py EXE functions.json vtables.json -o functions_aug.json

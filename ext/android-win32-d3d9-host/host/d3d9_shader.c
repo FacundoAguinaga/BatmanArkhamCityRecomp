@@ -301,7 +301,7 @@ static char *fix_pixel_precision(const char *src)
 static char *fix_color_shadow(const char *src)
 {
     const char *compare = "\tps_r0.xyz = ((ps_r0.w > 0.5) ? ps_r0.xyz : ps_r1.xyz);";
-    /* The verified H5 terrain shadow shader stores depth in an RGBA8 atlas's alpha. */
+    /* A verified terrain shadow shader stores depth in an RGBA8 atlas's alpha. */
     if (!strstr(src, "uniform sampler2D ps_s1;") ||
         !strstr(src, "ps_r0.w = clamp((ps_t1.w + -ps_t2.z) * 4.0, 0.0, 1.0);") ||
         !strstr(src, "ps_r0.w = ps_c4.w + ps_r0.w;") || !strstr(src, compare)) return strdup(src);

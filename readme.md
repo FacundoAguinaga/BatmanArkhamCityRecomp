@@ -136,7 +136,7 @@ python -m unittest tests.test_native_bundle tests.test_native_same_unit_calls te
 python -m unittest tests.test_touch_controls tests.test_ui_touch_input tests.test_weapon_gestures tests.test_text_dialog
 python -m unittest tests.test_crash_report tests.test_fps_counter tests.test_pause_hold tests.test_measure_frames
 python -m unittest tests.test_dxvk_query_pools tests.test_dxvk_query_wait tests.test_dxvk_pipeline_cache_prune
-python ext/android-win32-d3d9-host/tools/check_host_generic.py --dir ext/android-port-native-libs/dxvk   # the host and the DXVK bridge name no game
+python ext/android-win32-d3d9-host/tools/check_host_generic.py --dir ext/android-port-native-libs/dxvk --word arkham --word batman --word bmgame   # the host and the DXVK bridge name no game
 python ext/android-port-build/tools/test_openal.py --run --serial DEVICE_SERIAL  # actual EAX and AAudio output on a device
 ```
 

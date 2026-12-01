@@ -1,6 +1,6 @@
-/* ISteamRemoteStorage for the fake Steam (steam.c): Arkham City keeps its saves (Save0.sgd ...) and profile.bin
+/* ISteamRemoteStorage for the fake Steam (steam.c): a game may keep its saves and profile
  * in Steam Cloud storage, which the fake answered with "no file" and "write failed", so nothing persisted. Here
- * each Remote Storage file is a file in userdata/SteamCloud (Steam's userdata/<id>/200260/remote on a PC, whose
+ * each Remote Storage file is a file in userdata/SteamCloud (Steam's userdata/<id>/<app id>/remote on a PC, whose
  * files can be copied in as they are). Writes go to a temporary file and are renamed into place. */
 #define _GNU_SOURCE
 #include "host.h"

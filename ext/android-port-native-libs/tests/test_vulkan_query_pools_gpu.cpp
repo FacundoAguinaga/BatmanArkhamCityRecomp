@@ -50,7 +50,7 @@ static uint32_t memoryType(uint32_t bits, VkMemoryPropertyFlags flags) {
 
 static void init() {
   VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-  app.pApplicationName = "arkham_query_pools"; app.apiVersion = VK_API_VERSION_1_3;
+  app.pApplicationName = "port_query_pools"; app.apiVersion = VK_API_VERSION_1_3;
   VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO}; ici.pApplicationInfo = &app;
   CHECK(vkCreateInstance(&ici, nullptr, &instance));
   uint32_t count = 1; VkResult r = vkEnumeratePhysicalDevices(instance, &count, &physical);

@@ -21,7 +21,7 @@ int main(int argc, char **argv)
     module_count = 1;
     modules[0].base = exe_base = 0x00400000;
     modules[0].kind = MOD_LIFTED_EXE;
-    strcpy(modules[0].win_path, "C:\\Games\\ArkhamCity\\Binaries\\BatmanAC.exe");
+    strcpy(modules[0].win_path, "C:\\Games\\Game\\Binaries\\Game.exe");
     uint32_t stack = void_galloc(64), count = stack + 32;
     const void_shim *release = void_shim_find("kernel32.dll", "LocalFree", 0);
     assert(stack && release);

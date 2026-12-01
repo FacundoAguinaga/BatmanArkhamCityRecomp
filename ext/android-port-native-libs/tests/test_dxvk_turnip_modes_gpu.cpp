@@ -66,8 +66,8 @@ static HRESULT mode_bridge_getdata(IDirect3DQuery9 *query, void *out, DWORD byte
 int main()
 {
     mode_file = getenv("TU_DEBUG_FILE");
-    if (!mode_file || strncmp(mode_file, "/data/local/tmp/arkham-turnip/", 27)) {
-        puts("FAIL test requires its own TU_DEBUG_FILE in isolated /data/local/tmp/arkham-turnip/");
+    if (!mode_file || strncmp(mode_file, "/data/local/tmp/port-turnip/", 25)) {
+        puts("FAIL test requires its own TU_DEBUG_FILE in isolated /data/local/tmp/port-turnip/");
         return 2;
     }
     unsetenv("TU_DEBUG");
