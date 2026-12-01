@@ -16,7 +16,7 @@
  *
  * Shared by the D3D9 -> GLES bridges of this family: it knows d3d_state and
  * d3d_device of d3d9_internal.h and the host runtime (log, machine, data dir)
- * and nothing of the game. After The Sims 2 (the_sims_2/host). */
+ * and nothing of the game. After an earlier port's render thread. */
 #define _GNU_SOURCE
 #include "d3d9_internal.h"
 #include "d3d9_thread.inc"
@@ -161,8 +161,7 @@ static uint64_t game_wait(uint64_t until, int frames)
  * a tier. any, one tier or no data: no tier; the guest mask the thread
  * inherited from its creator is lifted and the scheduler decides.
  * VOID_RT_CORES=auto|big|next|any, else <data dir>/rt-cores holding one of
- * those words (as The Sims 2). render_core_mask is Heroes V's pure choice
- * (homm5/host/d3d9_thread.c), unchanged. */
+ * those words. render_core_mask is an earlier port's pure choice, unchanged. */
 enum { RT_CORES_AUTO, RT_CORES_BIG, RT_CORES_NEXT, RT_CORES_ANY };
 
 static long render_core_mask(const long *capacity, int cpus, int policy, cpu_set_t *mask)

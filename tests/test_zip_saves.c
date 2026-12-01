@@ -28,7 +28,7 @@ static void make_fixture(const char *root)
     snprintf(path, sizeof path, "%s/index.zmi", root); f = fopen(path, "wb"); assert(f);
     assert(fwrite("ZMI1", 1, 4, f) == 4); word(f, 1, 4); word(f, sizeof original, 8);
     for (unsigned i = 0; i < 32; ++i) word(f, 0, 1);
-    const char name[] = "UTGame/CookedPC/Maps/fixture.ut3";
+    const char name[] = "GameData/Maps/fixture.map";
     word(f, 0, 8); word(f, sizeof original, 8); word(f, 0, 4); word(f, 0, 4); word(f, 0, 8); word(f, strlen(name), 2);
     assert(fwrite(name, 1, strlen(name), f) == strlen(name)); assert(!fclose(f));
 }
@@ -43,10 +43,10 @@ static void check_read(const char *path, uint32_t memory)
 }
 int main(int argc, char **argv)
 {
-    char temporary[] = "/data/local/tmp/arkham-zip-save-XXXXXX";
+    char temporary[] = "/data/local/tmp/port-zip-save-XXXXXX";
     int verify = argc == 3 && !strcmp(argv[1], "--verify");
     const char *root = verify ? argv[2] : mkdtemp(temporary); assert(root);
-    assert(!strncmp(root, "/data/local/tmp/arkham-zip-save-", sizeof("/data/local/tmp/arkham-zip-save-") - 1));
+    assert(!strncmp(root, "/data/local/tmp/port-zip-save-", sizeof("/data/local/tmp/port-zip-save-") - 1));
     if (!verify) make_fixture(root);
     char game[1024], data[1024], index[1024], archive[1024], number[32];
     snprintf(game, sizeof game, "%s/game", root); snprintf(data, sizeof data, "%s/userdata", root);
@@ -57,29 +57,29 @@ int main(int argc, char **argv)
     assert(void_files_init(game, data)); void_files_std_init();
     uint32_t memory = void_galloc(256); assert(memory);
     if (!verify) {
-        uint32_t virtual_dir = text("C:\\Games\\ArkhamCity\\UTGame"), create[2] = {virtual_dir, 0};
+        uint32_t virtual_dir = text("C:\\Games\\Game\\GameData"), create[2] = {virtual_dir, 0};
         assert(api("GetFileAttributesW", 1, &virtual_dir) & 0x10u);
         assert(!api("CreateDirectoryW", 2, create) && void_get_last_error() == ERROR_ALREADY_EXISTS_);
-        create[0] = text("C:\\Games\\ArkhamCity\\UTGame\\SaveData");
+        create[0] = text("C:\\Games\\Game\\GameData\\SaveData");
         assert(api("CreateDirectoryW", 2, create));
-        create[0] = text("C:\\Games\\ArkhamCity\\Missing\\Child");
+        create[0] = text("C:\\Games\\Game\\Missing\\Child");
         assert(!api("CreateDirectoryW", 2, create) && void_get_last_error() == ERROR_PATH_NOT_FOUND_);
         for (unsigned i = 0; i < 2; ++i) {
-            uint32_t temporary_name = text("C:\\Games\\ArkhamCity\\UTGame\\SaveData\\save.tmp");
+            uint32_t temporary_name = text("C:\\Games\\Game\\GameData\\SaveData\\save.tmp");
             uint32_t args[7] = {temporary_name, GENERIC_WRITE_, 7, 0, CREATE_ALWAYS_, 0, 0};
             uint32_t h = api("CreateFileW", 7, args); assert(h != WIN_INVALID_HANDLE);
             memcpy(GPTR(memory), payload, sizeof payload);
             uint32_t write[5] = {h, memory, sizeof payload, memory + 128, 0};
             assert(api("WriteFile", 5, write) && MEM32(memory + 128) == sizeof payload);
             assert(api("FlushFileBuffers", 1, &h) && api("CloseHandle", 1, &h));
-            uint32_t move[2] = {temporary_name, text(i ? "C:\\Games\\ArkhamCity\\UTGame\\SaveData\\campaign.uss" : "C:\\Games\\ArkhamCity\\UTGame\\SaveData\\player.ue3profile")};
+            uint32_t move[2] = {temporary_name, text(i ? "C:\\Games\\Game\\GameData\\SaveData\\campaign.uss" : "C:\\Games\\Game\\GameData\\SaveData\\player.ue3profile")};
             assert(api("MoveFileW", 2, move));
         }
-        uint32_t copy[3] = {text("C:\\Games\\ArkhamCity\\UTGame\\SaveData\\player.ue3profile"), text("C:\\Games\\ArkhamCity\\UTGame\\CookedPC\\Maps\\profile.backup"), 1};
+        uint32_t copy[3] = {text("C:\\Games\\Game\\GameData\\SaveData\\player.ue3profile"), text("C:\\Games\\Game\\GameData\\Maps\\profile.backup"), 1};
         assert(api("CopyFileW", 3, copy));
     }
-    check_read("c:\\games\\arkhamcity\\utgame\\savedata\\PLAYER.ue3profile", memory);
-    check_read("C:\\Games\\ArkhamCity\\UTGame\\SaveData\\campaign.uss", memory);
+    check_read("c:\\games\\game\\gamedata\\savedata\\PLAYER.ue3profile", memory);
+    check_read("C:\\Games\\Game\\GameData\\SaveData\\campaign.uss", memory);
     char raw[sizeof original]; assert(pread(fd, raw, sizeof raw, 0) == sizeof raw && !memcmp(raw, original, sizeof raw));
     printf("FIXTURE_ROOT=%s\n", root);
     puts(verify ? "PASS ZIP saves persist across a fresh process, case-insensitive profile/campaign reads, original archive unchanged" : "PASS ZIP virtual parents: directory creation, profile/campaign write/flush/rename/read and copy");

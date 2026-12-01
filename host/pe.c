@@ -134,7 +134,7 @@ const void_shim *void_shim_find(const char *dll, const char *name, uint32_t ordi
         if (name && s->name && !strcmp(s->name, name)) return s;
         if (!name && ordinal && s->ordinal == ordinal) return s;
     }
-    /* UT3 imports these version-independent signatures from August 2007.
+    /* Games import these version-independent signatures from the August 2007 SDK.
      * Keep this allowlist narrow: other D3DX exports still need an explicit
      * implementation, and CheckVersion is registered for its exact SDK. */
     if (!strcasecmp(dll, "d3dx9_35.dll") && name &&

@@ -32,7 +32,7 @@ def main():
                     '@' + str(response), '-o', str(binary), '-lm', '-ldl', '-llog', '-landroid',
                     '-lEGL', '-lGLESv3', '-laaudio', '-lz'], cwd=ROOT, check=True)
     adb = [str(sdk / 'platform-tools/adb.exe'), '-s', os.environ['PORT_TEST_ANDROID']]
-    remote = '/data/local/tmp/arkham-test-wsa-readiness'
+    remote = '/data/local/tmp/port-test-wsa-readiness'
     subprocess.run([*adb, 'push', str(binary), remote], check=True)
     subprocess.run([*adb, 'shell', 'chmod', '755', remote], check=True)
     result = subprocess.run([*adb, 'shell', remote], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

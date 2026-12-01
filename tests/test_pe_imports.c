@@ -63,7 +63,7 @@ static void check_section_mapping(void)
     PUT32(0x1A0 + 20, 0x400);
     file[0x3FF] = 0x5A;
     file[0x400] = 0xA5;
-    char path[] = "/data/local/tmp/arkham-pe-map-XXXXXX";
+    char path[] = "/data/local/tmp/port-pe-map-XXXXXX";
     int fd = mkstemp(path);
     assert(fd >= 0 && write(fd, file, sizeof file) == sizeof file);
     close(fd);

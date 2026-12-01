@@ -3,7 +3,7 @@
 The pure function is taken from the source as it is and run on big/LITTLE tables: three tiers
 (Snapdragon 8s Gen 3: 1 + 4 + 3), two tiers with several big cores (4 + 4, Helio G90T 2 + 6),
 1 + 3 + 4, a single big core, uniform CPUs, no sysfs values, and every policy (auto/big/next/any).
-After homm5/tests/test_render_thread_cores.py; no device."""
+From an earlier port's test; no device."""
 from pathlib import Path
 import subprocess
 import unittest

@@ -231,7 +231,7 @@ static void table_grow(void)
  * calls (C++ virtual calls above all) hit the same few thousand targets over
  * and over, and the table (megabytes) misses the data cache on nearly every
  * probe. Only the thread holding the machine resolves, so plain stores do.
- * 16K entries: with 4K, a WAR-Torlan bot match missed into the 8 MiB table
+ * 16K entries: with 4K, a busy level missed into the 8 MiB table
  * (void_dispatch_find + module scan) thousands of times per frame. */
 #define RESOLVE_CACHE_BITS 14
 /* Each entry is one 64-bit word, read and written whole (no torn VA/function pairs between threads): the VA in
@@ -260,11 +260,11 @@ static size_t icache_count, icache_capacity;
 /* Polymorphic sites (site-cache absent or 1). The inline entry keeps the first
  * target a site saw; its second distinct target gives it a 64-byte extension
  * with four more (round-robin), named by the fill word (SITE_EXT | index). In a
- * WAR-Torlan bot match (2026-11-08) the misses of the single-entry caches were
+ * busy level (2026-11-08) the misses of the single-entry caches were
  * spread over hundreds of virtual-call sites, and 70% of void_resolve_site's
  * samples waited on the shared 256 KiB resolve cache; an extension stays in L1
  * with its site. A site whose extension keeps missing (more misses than hits
- * after SITE_BIG_AFTER misses: the UnrealScript native dispatch) gets its own
+ * after SITE_BIG_AFTER misses: a script VM's native dispatch) gets its own
  * 256-entry direct-mapped table (SITE_BIG | index). The pools are reserved
  * address space; only touched pages become resident. site-cache = 0 keeps the
  * single-entry caches (64 fills, then the shared cache); 2 adds a statistics
@@ -461,7 +461,7 @@ static void site_cache_stats(uint32_t frames)
              (double)(big_misses - last_big_misses) / frames, icache_count, site_ext_used, site_big_used);
     last_calls = site_slow_calls; last_ext_hits = ext_hits; last_ext_misses = ext_misses;
     last_big_hits = big_hits; last_big_misses = big_misses;
-    /* The extensions with the most misses so far, by the site's offset in libarkham.so (nm names
+    /* The extensions with the most misses so far, by the site's offset in the game's library (nm names
      * the site caches <function>._ic.N), and every table's owner. */
     Dl_info info;
     const uintptr_t base = dladdr((void *)site_cache_stats, &info) ? (uintptr_t)info.dli_fbase : 0;
@@ -487,15 +487,15 @@ static void site_cache_stats(uint32_t frames)
                  (unsigned long long)site_big_misses[i]);
 }
 
-/* A registration at a guest image address would replace a lifted body of the game; none is made for Arkham City,
- * so one is refused unless a port of this game enables it. The core's own tables, thunks and anything outside the
+/* A registration at a guest image address would replace a lifted body of the game; a port that needs one
+ * enables it; otherwise one is refused. The core's own tables, thunks and anything outside the
  * images go through. */
 int void_game_hooks_enabled;
 void void_dispatch_add(uint32_t va, void_fn fn)
 {
     if (va && va < GUEST_THUNK_BASE && !void_game_hooks_enabled) {
         static int said;
-        if (said++ < 64) void_log("[void] game hook at 0x%08X not installed (UT3 address)", va);
+        if (said++ < 64) void_log("[void] game hook at 0x%08X not installed (not this game's address)", va);
         return;
     }
     dispatch_put(va, fn);
@@ -898,7 +898,7 @@ void recomp_x87_violation(uint32_t va, int found, int expected)
 }
 
 /* A host code address as module+offset (llvm-symbolizer resolves it against
- * the unstripped libarkham.so); production builds keep no guest call trace. */
+ * the unstripped game library); production builds keep no guest call trace. */
 static void log_code_address(const char *what, uintptr_t pc)
 {
     Dl_info info;

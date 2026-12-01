@@ -1,4 +1,4 @@
-/* Win32 imports Batman: Arkham City (and its PhysX/CUDA runtime) uses beyond what the UT3 port needed. Most are
+/* Win32 imports later games (and their PhysX/CUDA runtimes) use beyond the original host's set. Most are
  * services the device does not have (console, clipboard, dialogs, hot keys, named pipes, the debug-help symbol
  * engine, Direct3D 10/11, CUDA interop): they report failure or do nothing, as on a machine without them. */
 #define _GNU_SOURCE
@@ -217,5 +217,5 @@ WINAPI_EXPORT("d3dx11_43.dll", D3DX11CheckVersion, 2) { return 0x80004005u; }
 /* CUDA graphics interop of PhysX's GPU path, which never starts without nvcuda: CUDA_ERROR_UNKNOWN. */
 WINAPI_EXPORT("nvcuda.dll", cuGraphicsMapResources, 3) { return 999; }
 WINAPI_EXPORT("nvcuda.dll", cuGraphicsUnmapResources, 3) { return 999; }
-/* D3DX of the June 2010 SDK: d3dx9_43's own version check; the rest answer from the UT3 port's D3DX (pe.c). */
+/* D3DX of the June 2010 SDK: d3dx9_43's own version check; the rest answer from the host's D3DX (pe.c). */
 WINAPI_EXPORT("d3dx9_43.dll", D3DXCheckVersion, 2) { return (ARG(0) & 0x7FFFFFFFu) == 32 && ARG(1) == 43; }

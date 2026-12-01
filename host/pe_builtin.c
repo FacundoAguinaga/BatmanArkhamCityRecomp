@@ -1,6 +1,6 @@
-/* Arkham City: every lifted image (the unpacked BatmanAC.exe, the VC9 CRT from WinSxS and the game's DLLs as the
+/* Every lifted image the game links (e.g. an unpacked executable, a CRT from WinSxS and the game's DLLs as the
  * lift prepared them, generated/input found through the builder's -I<generated>) is linked into the library.
- * pe_images.c checks them like the UT3 port checked its files: a stale object of this file, whose cache key does
+ * pe_images.c checks them like files of the game data: a stale object of this file, whose cache key does
  * not cover the included bytes, fails that check. */
 #include <stddef.h>
 #include <stdint.h>

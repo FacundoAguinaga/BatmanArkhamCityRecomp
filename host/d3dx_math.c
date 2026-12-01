@@ -32,7 +32,7 @@ static float inverse_cofactors(const float matrix[16], float adjugate[16])
  * on every build; they differ from the cofactor form in the last bits, as both differ
  * from Microsoft's D3DX (tests/test_d3dx_matrix.c holds both to its native vectors).
  * UE3's FMatrix::Inverse calls D3DXMatrixInverse about 1300 times per frame in a 32-bot
- * WAR-Torlan match; the cofactor form was 0.7% of the game thread (2026-11-08). */
+ * busy level; the cofactor form was 0.7% of the game thread (2026-11-08). */
 static float inverse_minors(const float m[16], float b[16])
 {
     const float s0 = m[0] * m[5] - m[4] * m[1], s1 = m[0] * m[6] - m[4] * m[2];

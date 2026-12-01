@@ -643,7 +643,7 @@ static uint32_t ds_create(uint32_t outer, uint32_t out)
     return DS_OK;
 }
 
-/* CoCreateInstance(CLSID_DirectSound8 or CLSID_DirectSound) (system.c): Wwise in Arkham City makes its
+/* CoCreateInstance(CLSID_DirectSound8 or CLSID_DirectSound) (system.c): Wwise makes its
  * device that way and then calls IDirectSound8::Initialize. */
 uint32_t void_dsound_create(uint32_t outer, uint32_t out) { return ds_create(outer, out); }
 

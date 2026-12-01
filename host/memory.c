@@ -57,7 +57,7 @@ uint32_t void_vm_available(void)
 
 int void_guest_reserve(void)
 {
-    /* BatmanAC.exe is large address aware (IMAGE_FILE_LARGE_ADDRESS_AWARE), so on 64-bit Windows it
+    /* A large-address-aware executable (IMAGE_FILE_LARGE_ADDRESS_AWARE), so on 64-bit Windows it
      * always has 4 GB; the port gives it the same. PORT_OPTION_LARGE_ADDRESS_AWARE=0 (diagnosis only,
      * no launcher option) keeps it below 2 GB. */
     const char *large_address = getenv("PORT_OPTION_LARGE_ADDRESS_AWARE");

@@ -46,7 +46,7 @@ WINAPI_EXPORT(K32, QueryPerformanceFrequency, 1)
     return 1;
 }
 /* QueryPerformanceCounter reads the ARM generic timer itself. The vDSO
- * clock_gettime plus a 64-bit division cost the WAR-Torlan game thread about
+ * clock_gettime plus a 64-bit division cost a busy game thread about
  * 1% (occlusion-query polling asks thousands of times per frame). Same 10 MHz
  * unit and epoch as before: the first call anchors the counter to
  * CLOCK_MONOTONIC; afterwards the value is base + ticks * 10^7 / CNTFRQ, in
@@ -1026,7 +1026,7 @@ static uint32_t command_line_a, command_line_w;
 static const char *guest_command_line(void)
 {
     const char *value = getenv("VOID_COMMAND_LINE");
-    /* Diagnostic bring-up map; tokens and flags were verified in the original UT3 parser. */
+    /* The port's default command line (port_game.h), when nothing else gives one. */
     return value && *value ? value : "\"" PORT_GAME_EXE_PATH "\" -nostartupmovies " PORT_GAME_ARGS;
 }
 WINAPI_EXPORT(K32, GetCommandLineA, 0)

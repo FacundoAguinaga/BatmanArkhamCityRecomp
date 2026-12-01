@@ -1,5 +1,5 @@
 /*
- * The Void ARM64 runtime header: a private copy of pcrecomp
+ * The ARM64 runtime header: a private copy of pcrecomp
  * runtime/recomp32/recomp_types.h (MIT, revision
  * 904ac3129d0c9d05efbeec19a1dce6abbe7f5d26, SHA-256
  * 3c0afef3412074932f0134af4462ec31c05402ccbe38d5692b38e9271bf687cf).
@@ -1487,11 +1487,11 @@ static inline double fp_round_i32(double v, uint16_t cw) {
 
 /* The control word's precision (bits 8-9) and rounding (10-11) fields.
  * Direct3D 9 sets single precision, round to nearest, on the thread that
- * creates a device without D3DCREATE_FPU_PRESERVE, as H5's does, and H5 then
+ * creates a device without D3DCREATE_FPU_PRESERVE, as some games do, and a game may then
  * runs that thread truncating (0x0C7F, read from the original's main thread):
  * every x87 add, subtract, multiply, divide and square root there chops its
  * result to a 24-bit significand, keeping the x87's wide exponent, and every
- * store to a float chops. H5's game data (the LAN game checksum: its own
+ * store to a float chops. Such a game's data (e.g. a LAN game checksum: its own
  * decimal parser accumulates digits this way) and its simulation carry those
  * bits, so android-port-build's tools/build_android.py passes each such result through fp_pc and
  * each float store through fp_f32. The host stays round-to-nearest (the SSE
@@ -1518,8 +1518,8 @@ static inline double fp_round24(double v, unsigned rc) {
  * (fp_set_cw) and when a thread takes the machine: an arithmetic result keeps
  * the bits of g_fp_round_mask, a float store those of g_fp_store_mask. ~0
  * keeps the double (53/64-bit precision; a store rounding to nearest), ~0x1FFFFFFF
- * chops to 24 bits (H5's 0x0C7F), 0 takes the exact rounding of the other
- * modes. H5's main thread runs chopping: one load and one AND per result. */
+ * chops to 24 bits (0x0C7F), 0 takes the exact rounding of the other
+ * modes. Such a main thread runs chopping: one load and one AND per result. */
 #ifndef RECOMP_CPU_SLOT
 extern VOID_HIDDEN RECOMP_TLS uint64_t g_fp_round_mask, g_fp_store_mask;
 #endif
@@ -1663,9 +1663,9 @@ recomp_func_t void_resolve(uint32_t va);
  * zero-initialised entry: the key holds ~VA (so the zero entry matches no real
  * target), fn the resolved host function. A hit costs one load and compare on
  * a line shared with the site's neighbours, instead of the global hash cache,
- * whose 4K-16K random entries missed L1 on most virtual calls in a WAR-Torlan
+ * whose 4K-16K random entries missed L1 on most virtual calls in a busy level
  * bot match. void_resolve_site fills an entry at most RECOMP_ICACHE_FILLS times,
- * so a megamorphic site (the UnrealScript native dispatch) stops storing and
+ * so a megamorphic site (a script VM's native dispatch) stops storing and
  * keeps the global cache; void_dispatch_add clears every filled entry when an
  * already registered VA changes target. Only the machine holder runs lifted
  * code, so the entries need no synchronisation. */
@@ -1682,7 +1682,7 @@ recomp_func_t void_resolve_site(recomp_icache_t *site, uint32_t va);
     __builtin_expect(_ic.key == ~_site_va, 1) ? _ic.fn : void_resolve_site(&_ic, _site_va); })
 /* The resolver every indirect call and tail macro expands to. Site caches cost
  * code at every site, so tools/protocol_transform.py switches them on only
- * around the bodies a WAR-Torlan census saw run (#undef/#define around each). */
+ * around the bodies a play-session census saw run (#undef/#define around each). */
 #define RECOMP_RESOLVE_PLAIN(va) void_resolve(va)
 #define RECOMP_RESOLVE(va) RECOMP_RESOLVE_PLAIN(va)
 
