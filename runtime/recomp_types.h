@@ -256,7 +256,7 @@ extern const uint32_t recomp_dispatch_count;
 #define RECOMP_REGS_OUT() (g_eax = l_eax, g_ecx = l_ecx, g_edx = l_edx, g_ebx = l_ebx, g_esp = l_esp, g_esi = l_esi, g_edi = l_edi, g_ebp = l_ebp, RECOMP_XMM_OUT(), RECOMP_BACKEDGE_OUT())
 #define RECOMP_REGS_IN() (l_eax = g_eax, l_ecx = g_ecx, l_edx = g_edx, l_ebx = g_ebx, l_esp = g_esp, l_esi = g_esi, l_edi = g_edi, l_ebp = g_ebp, RECOMP_XMM_IN(), RECOMP_BACKEDGE_IN())
 /* The SSE file travels the same way in the bodies that use it:
- * tools/build_android.py wraps each of them in definitions that make _xmm a
+ * android-port-build's tools/build_android.py wraps each of them in definitions that make _xmm a
  * local l_xmm[8] and these two macros copy it (generated code indexes the
  * file only by constants, so the copies stay in NEON registers). */
 #define RECOMP_XMM_OUT() ((void)0)
@@ -377,7 +377,7 @@ static inline __attribute__((always_inline)) uintptr_t recomp_mem_addr(uint32_t 
 #define RECOMP_SEPARATE_MEM_ADDR(va) RECOMP_GUEST_PTR(va)
 #endif
 #define RECOMP_MEM_ADDR(va) RECOMP_GUEST_PTR(va)
-/* rep movsd / rep movsb with DF=0 (tools/build_android.py fast_rep_movs): a
+/* rep movsd / rep movsb with DF=0 (android-port-build's tools/build_android.py fast_rep_movs): a
  * forward copy is exactly memmove unless the destination starts inside the
  * source (the copy then replicates a pattern) or a range wraps the 4 GB guest
  * space. Those, and DF=1 copies, keep the lifted loop. */
@@ -1493,7 +1493,7 @@ static inline double fp_round_i32(double v, uint16_t cw) {
  * result to a 24-bit significand, keeping the x87's wide exponent, and every
  * store to a float chops. H5's game data (the LAN game checksum: its own
  * decimal parser accumulates digits this way) and its simulation carry those
- * bits, so tools/build_android.py passes each such result through fp_pc and
+ * bits, so android-port-build's tools/build_android.py passes each such result through fp_pc and
  * each float store through fp_f32. The host stays round-to-nearest (the SSE
  * code keeps its own MXCSR rounding, as on x86): the double result is
  * rounded again here, which is exact for products and quotients of floats

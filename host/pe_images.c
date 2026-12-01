@@ -17,7 +17,7 @@ uint8_t *void_files_read_game(const char *relative, size_t *size);   /* files.c 
 const uint8_t *void_pe_builtin(const char *file, size_t *size);       /* pe_builtin.c */
 
 /* modules.inc's files: the source below the installation (NULL: linked in), the prepared size and CRC-32.
- * Arkham City links every image (tools/make_pe_tables.py). */
+ * A game may link every image (android-port-build's tools/make_pe_tables.py). */
 static const struct { const char *file, *path; uint32_t size, crc; } images[] = {
 #define PE_TABLE_IMAGES
 #include "pe_tables.inc"
