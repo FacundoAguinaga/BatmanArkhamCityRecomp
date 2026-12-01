@@ -1,10 +1,10 @@
 """x87 stack to C locals for lifted bodies with a statically known stack depth.
 
-Ported from the Heroes V port (homm5/tools/x87_locals.py, 0.4-dev) to UT3: the body and CFG
+From an earlier port's x87_locals.py (0.4-dev): the body and CFG
 analysis is tools/call_protocol.py's, the rewrite runs on the masked call protocol's output
 (android-port-build's tools/build_android.py --x87-locals) and replaces the window only where tools/x87_slots.py
 could not (calls with x87 values on the stack, float results, fild qword shadows). From the
-BioShock port: the CRT's x87 imports through the IAT, import-thunk tails, 8192-step result search.
+another port: the CRT's x87 imports through the IAT, import-thunk tails, 8192-step result search.
 
 The lifted code keeps the x87 stack in a global window (_st[i], fp_push,
 fp_pop, fp_xch: recomp_types.h, RECOMP_X87_WINDOW). Every push and pop moves
@@ -156,7 +156,7 @@ def mark_x87_imports(bodies):
 
 def call_result(b, i, effects, summaries, limit=8192):
     """Whether call i, made at an empty stack to a callee of unknown interface,
-    leaves a float, judged from every path after it (see the Heroes V tool)."""
+    leaves a float, judged from every path after it."""
     if b.exit[i] is not None:
         return 0 if b.exit[i][0] == 'stop' else None
     results, seen, steps = set(), set(), 0
@@ -173,7 +173,7 @@ def call_result(b, i, effects, summaries, limit=8192):
         if c is not None:
             known = callee_interface(c, summaries)
             if known is not None and known[0] < local:
-                # UT3 (MSVC LTCG) keeps x87 values across direct calls whose interface it knows
+                # MSVC LTCG keeps x87 values across direct calls whose interface it knows
                 # (the collision octree 01158E40 calls with four on the stack): the callee takes
                 # its arguments from the path's own values, so the question stays open after it.
                 if b.exit[j] is not None:

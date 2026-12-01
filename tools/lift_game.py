@@ -1,4 +1,7 @@
-"""Checked x86-to-C generation reused from The Void, without game-specific patches."""
+"""Checked x86-to-C generation on pcrecomp's lifter, without game-specific patches.
+
+A game's driver may add C after an instruction: CheckedLifter.after = {address: (expected bytes, C statement)},
+e.g. a call at the game's frame boundary; the lift fails if the bytes there differ."""
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -17,6 +20,7 @@ from capstone.x86 import (X86_OP_IMM, X86_OP_MEM, X86_OP_REG, X86_REG_XMM0,
 
 
 class CheckedLifter(Lifter):
+    after = {}   # {address: (expected instruction bytes, C statement)}: see the module docstring
     def _make_condition(self, mnemonic):
         condition = super()._make_condition(mnemonic)
         state = self._flag_state
@@ -142,15 +146,13 @@ class CheckedLifter(Lifter):
                     f"_xmm[{destination}].u64[1] = (uint64_t)_a.u32[2] * _b.u32[2]; }} "
                     f"/* 0x{instruction.address:08X}: {instruction.mnemonic} {instruction.op_str} */"]
         lines = super().lift_instruction(instruction)
-        if instruction.address == 0x00407E98:
-            # Exact UT3 frame boundary: the original limiter has now returned.
-            if mnemonic != "call" or bytes(instruction.bytes) != bytes.fromhex("e883fcffff"):
-                raise ValueError("UT3 frame-limiter call bytes changed at 0x00407E98")
-            if (len(lines) != 2 or not lines[0].startswith("RECOMP_CALL(sub_00407B20);")
-                    or lines[1] != "RECOMP_FLAGS_IN();"):
-                raise ValueError("UT3 frame-limiter call emission changed")
-            lines.append("{ extern void void_adpf_work_begin(void); void_adpf_work_begin(); } "
-                         "/* 0x00407E9D: after original frame limiter */")
+        hook = self.after.get(instruction.address)
+        if hook is not None:
+            expected, statement = hook
+            if bytes(instruction.bytes) != expected:
+                raise ValueError(f"Bytes at 0x{instruction.address:08X} differ from the after-hook's: "
+                                 f"{bytes(instruction.bytes).hex()}")
+            lines.append(f"{statement} /* after 0x{instruction.address:08X} */")
         unsupported = ("UNIMPLEMENTED:", "unknown reg ", "unknown condition:")
         if any(marker in line for line in lines for marker in unsupported) or instruction.mnemonic == "int3":
             text = instruction.mnemonic + " " + instruction.op_str
@@ -169,7 +171,7 @@ def lift_function_linear(*args, **kwargs):
 
 class BoundedDisassembler(Disassembler):
     """Fail visibly on an excessive decode rather than silently truncate it."""
-    max_windows = 65536   # Arkham City: the generated 15,000-line bodies near 0x006A0000 need far more than UT3
+    max_windows = 65536   # generated bodies of 15,000 lines and more need this many
 
     def __init__(self, *args, jump_tables=None, **kwargs):
         super().__init__(*args, **kwargs)
