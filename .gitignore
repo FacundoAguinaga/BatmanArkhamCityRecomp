@@ -8,6 +8,7 @@
 # Release signing key and its password: never published.
 /keys/
 !/readme.md
+!/CLAUDE.md
 !/local.example.json
 !/docs/
 !/LICENSE
