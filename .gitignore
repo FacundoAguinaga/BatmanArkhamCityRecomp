@@ -9,6 +9,10 @@
 /keys/
 !/readme.md
 !/CLAUDE.md
+# Shared Claude Code settings (the devkit plugin); local settings and worktrees stay private.
+!/.claude/
+/.claude/*
+!/.claude/settings.json
 !/local.example.json
 !/docs/
 !/LICENSE

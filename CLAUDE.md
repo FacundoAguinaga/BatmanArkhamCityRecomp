@@ -3,8 +3,9 @@
 A native Android ARM64 port of Batman: Arkham City GOTY (Steam PC build): the 32-bit x86 executable and DLLs are
 statically recompiled to C, compiled for ARM64 with a Win32 / Direct3D 9 host, and rendered through DXVK on a bundled
 Mesa Turnip driver. Start with [readme.md](readme.md), then the architecture and pitfalls shared by every port in
-[android-port-devkit](https://github.com/Plastiquewind/android-port-devkit) (`docs/ARCHITECTURE.md`, `docs/PITFALLS.md`),
-and the game-specific notes at the end of this file.
+[android-port-devkit](https://github.com/Plastiquewind/android-port-devkit), and the game-specific notes at the end of
+this file. Read its `docs/ARCHITECTURE.md` and `docs/PITFALLS.md` from a clone next to this repository
+(`../android-port-devkit/docs/`), or on GitHub where there is none.
 
 `NOTES.md` at the repository root (untracked, private) is the running log of findings: read it before starting, and
 add a dated entry for anything learned that the code and git history do not record.
@@ -26,7 +27,8 @@ the shared repositories as git subtrees, each with its own `CLAUDE.md`:
 | `ext/android-port-build` | Plastiquewind/android-port-build |
 
 The android-port-devkit plugin has procedures for this work: `device-loop`, `triage-crash`, `relift-function`,
-`implement-win32-api`, `perf-profile`, `release`, `analyze-and-lift`, `new-port`. Install it with
+`implement-win32-api`, `perf-profile`, `release`, `analyze-and-lift`, `new-port`. `.claude/settings.json` enables it
+for this repository, so Claude Code offers to install it on the first session here; by hand it is
 `/plugin marketplace add Plastiquewind/android-port-devkit` and `/plugin install android-port-devkit@android-port-devkit`.
 
 ## Build
