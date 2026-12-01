@@ -79,7 +79,8 @@ git subtree pull --prefix ext/android-port-launcher https://github.com/Plastique
 
 Then follow [docs/INTEGRATION.md](docs/INTEGRATION.md). The
 [Batman: Arkham City Android port](https://github.com/Plastiquewind/BatmanArkhamCityRecomp) is a complete example:
-its `android/port.json`, `android/app` (activity and hooks) and `tools/build_apk.py`.
+its `android/port.json` and `android/app` (activity and hooks); its APK is built by
+[android-port-build](https://github.com/Plastiquewind/android-port-build).
 
 ## Origin and license
 
