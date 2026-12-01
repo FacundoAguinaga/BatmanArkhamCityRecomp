@@ -14,7 +14,7 @@ from tests.host_environment import CLANG, environment
 class NativeSameUnitCallsTest(unittest.TestCase):
     def test_undefined_and_unrelated_calls_stay_for_the_linker(self):
         text = 'void sub_12345678(void) {\n    RECOMP_CALL(sub_00486030);\n}\n'
-        self.assertEqual(native_same_unit_calls(text, 'batman'), (text, 0))
+        self.assertEqual(native_same_unit_calls(text, 'game'), (text, 0))
         self.assertEqual(len(WRAPS), len(set(WRAPS)))
         self.assertTrue(set(SAME_UNIT_WRAPS) <= set(WRAPS))
 
@@ -23,20 +23,20 @@ class NativeSameUnitCallsTest(unittest.TestCase):
         body = 'void ' + target + '(void) {\n    value += 7;\n}\n'
         source = ('#include "functions.h"\n' + body + 'void caller(void) { RECOMP_CALL(' + target + '); RECOMP_CALL(' + target +
                   '); RECOMP_CALL(sub_12345678); }\n')
-        result, count = native_same_unit_calls(source, 'batman')
+        result, count = native_same_unit_calls(source, 'game')
         self.assertEqual(count, 2)
         self.assertIn(body, result)
-        self.assertIn('#include "batman/functions.h"', result)
+        self.assertIn('#include "game/functions.h"', result)
         self.assertEqual(result.count('extern void __wrap_' + target + '(void);'), 1)
         self.assertEqual(result.count('RECOMP_CALL(__wrap_' + target + ')'), 2)
         self.assertIn('RECOMP_CALL(sub_12345678)', result)
-        self.assertEqual(native_same_unit_calls(result, 'batman'), (result, 0))
+        self.assertEqual(native_same_unit_calls(result, 'game'), (result, 0))
 
     def test_compiled_same_unit_call_uses_native_and_keeps_fallback(self):
         definitions = ''.join(f'void {name}(void) {{\n    value += {i + 1};\n}}\n'
                               for i, name in enumerate(SAME_UNIT_WRAPS))
         caller = 'static void caller(void) {\n' + ''.join('    RECOMP_CALL(' + name + ');\n' for name in SAME_UNIT_WRAPS) + '}\n'
-        source, count = native_same_unit_calls(definitions + caller, 'batman')
+        source, count = native_same_unit_calls(definitions + caller, 'game')
         self.assertEqual(count, len(SAME_UNIT_WRAPS))
         wrappers = ''.join('void __wrap_' + name + '(void) { ++calls; if (mode == 1) value += 100; else ' + name + '(); }\n'
                            for name in SAME_UNIT_WRAPS)

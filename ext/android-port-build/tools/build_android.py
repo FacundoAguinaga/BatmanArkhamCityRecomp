@@ -433,6 +433,9 @@ def main():
     optnone_counts = [0, 0]
     junk_stubs = 0
     protocol_modules = {row["name"] for row in json.loads((ROOT / "config/modules.json").read_text())["modules"]}
+    # Modules that define a same-unit wrap target (their functions.h declares it): only their calls are rewritten.
+    same_unit_modules = {header.parent.name for header in generated.glob("*/functions.h")
+                         if any(name in header.read_text(encoding="utf-8", errors="replace") for name in SAME_UNIT_WRAPS)}
     for source in lifted:
         module = source.parent.name
         if source.parent.name in X87_SLOT_MODULES and source.parent.parent == generated:
@@ -456,7 +459,7 @@ def main():
             # A file with nothing rewritten keeps its own path, so its cached object stays valid.
             if rewritten:
                 source = target
-        if module == "batman":
+        if module in same_unit_modules:
             text, count = native_same_unit_calls(source.read_text(encoding="utf-8"), module)
             if count:
                 target = out.parent / "native_calls" / module / source.name
@@ -469,7 +472,7 @@ def main():
             original = source.read_bytes()
             text = apply_protocol(original, protocol, module)
             if x87_plan is not None:
-                # After the protocol, as in Heroes V: the rewrite spills x87 values around RECOMP_CALL_P.
+                # After the protocol: the rewrite spills x87 values around RECOMP_CALL_P.
                 text = x87_locals.apply_x87(text, x87_plan)
             if text != original:
                 # The copy lives outside the module folder: name the module's header explicitly.

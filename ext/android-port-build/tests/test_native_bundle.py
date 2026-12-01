@@ -67,7 +67,7 @@ class NativeBundleTest(unittest.TestCase):
             path = "ext/android-port-native-libs/build/turnip-runtime/runtime/licenses/" + name
             self.write(path, b"custom driver license")
             self.turnip["licenses"].append({"path": path[len("ext/android-port-native-libs/"):], "sha256": self.digest(path)})
-        # vkd3d-shader, the device's HLSL compiler, is a static library linked into libarkham.so.
+        # vkd3d-shader, the device's HLSL compiler, is a static library linked into the game's library.
         self.write("ext/android-port-native-libs/tools/build_vkd3d.py", b"vkd3d tool")
         self.write("ext/android-port-native-libs/dependencies-vkd3d.json", b"{}")
         self.write("ext/android-port-native-libs/build/vkd3d/libvkd3d_shader.a", b"!<arch>" + bytes([10]))

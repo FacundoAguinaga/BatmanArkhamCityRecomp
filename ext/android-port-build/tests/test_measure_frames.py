@@ -9,11 +9,16 @@ import tools.measure_frames as measurement
 from tools.measure_frames import (INT64_MAX, PresentCapture, dxvk_metrics, foreground,
                                  installed_paths, parse_latency, parse_timestats, seconds)
 
+# The fixtures are an example game's: its package, library and log tag, whatever game repository holds these tools.
+measurement.PACKAGE = "com.example.port"
+measurement.port.LIBRARY_FILE = "libexample.so"
+measurement.port.log_tag = lambda: "Example"
+
 
 LAYER = """displayRefreshRate = 60 fps
 uid = 10574
-layerName = SurfaceView[com.arkhamrecomp.port/com.arkhamrecomp.port.GameActivity]@abc(BLAST)#42
-packageName = com.arkhamrecomp.port
+layerName = SurfaceView[com.example.port/com.example.port.GameActivity]@abc(BLAST)#42
+packageName = com.example.port
 totalFrames = 100
 averageFPS = 59.800
 present2present histogram is as below:
@@ -26,7 +31,7 @@ acquire2present histogram is as below:
 class MeasureFramesTest(unittest.TestCase):
     def test_hex_prefixed_android_surface_layer_keeps_exact_name_and_uid(self):
         prefixed = LAYER.replace('layerName = SurfaceView', 'layerName = 2acbacb SurfaceView').replace(
-            'packageName = com.arkhamrecomp.port', 'packageName = ')
+            'packageName = com.example.port', 'packageName = ')
         self.assertTrue(parse_timestats(prefixed, 10574)[0]['layer_name'].startswith('2acbacb SurfaceView['))
         with self.assertRaises(ValueError):
             parse_timestats(prefixed, 10575)
@@ -83,33 +88,33 @@ class MeasureFramesTest(unittest.TestCase):
         with self.assertRaises(ValueError): capture.result()
 
     def test_oem_empty_package_requires_matching_uid_and_does_not_consume_next_field(self):
-        oem = LAYER.replace("packageName = com.arkhamrecomp.port", "packageName = \ngameMode = Unsupported")
+        oem = LAYER.replace("packageName = com.example.port", "packageName = \ngameMode = Unsupported")
         self.assertEqual(parse_timestats(oem, 10574)[0]["total_frames"], 100)
         for invalid in (oem.replace("uid = 10574\n", ""), oem.replace("10574", "10575"),
                         oem.replace("packageName = \n", "packageName = org.other.game\n")):
             with self.assertRaises(ValueError): parse_timestats(invalid, 10574)
 
     def test_crlf_installed_paths_deduplicate_elf_segments(self):
-        root = "/data/app/~~M8tKWMHWcCiaU21oQFV8Sg==/com.arkhamrecomp.port-06bETQ7NsOiDrAzF0JHYoA=="
-        native = root + "/lib/arm64/libarkham.so"
+        root = "/data/app/~~M8tKWMHWcCiaU21oQFV8Sg==/com.example.port-06bETQ7NsOiDrAzF0JHYoA=="
+        native = root + "/lib/arm64/libexample.so"
         maps = "\r\n".join(f"7bb3c51000-7bb4d20000 r--p 00000000 fd:33 206348 {native}" for _ in range(4)) + "\r\n"
         self.assertEqual(installed_paths(f"package:{root}/base.apk\r\n", maps), ([root + "/base.apk"], native))
-        for invalid in (maps.replace("libarkham.so", "libother.so"), maps.replace("libarkham.so", "libarkham.so (deleted)"),
-                        maps + f"7bb3-7bb4 r--p 0 0 0 {root}/lib/other/libarkham.so\r\n"):
+        for invalid in (maps.replace("libexample.so", "libother.so"), maps.replace("libexample.so", "libexample.so (deleted)"),
+                        maps + f"7bb3-7bb4 r--p 0 0 0 {root}/lib/other/libexample.so\r\n"):
             with self.assertRaises(ValueError): installed_paths(f"package:{root}/base.apk\r\n", invalid)
 
     def test_only_target_layer_and_histogram_quantiles(self):
-        other = LAYER.replace("com.arkhamrecomp.port", "org.other.game").replace("10574", "10001")
-        fake_prefix = LAYER.replace("com.arkhamrecomp.port", "com.arkhamrecomp.port.fake")
+        other = LAYER.replace("com.example.port", "org.other.game").replace("10574", "10001")
+        fake_prefix = LAYER.replace("com.example.port", "com.example.port.fake")
         result = parse_timestats("SurfaceFlinger TimeStats:\nother global stats\n\n" + other + "\n" + LAYER + "\n" + fake_prefix, 10574)
         self.assertEqual(len(result), 1)
         self.assertNotIn("org.other", result[0]["text"])
-        self.assertNotIn("com.arkhamrecomp.port.fake", result[0]["text"])
+        self.assertNotIn("com.example.port.fake", result[0]["text"])
         self.assertEqual((result[0]["p90_bucket_ms"], result[0]["p99_bucket_ms"]), (33, 50))
         self.assertEqual(result[0]["histogram_samples"], 100)
 
     def test_empty_invalid_wrong_uid_and_zero_samples_fail(self):
-        for invalid in ("", "RequestedLayerState{SurfaceView[com.arkhamrecomp.port/.GameActivity]}",
+        for invalid in ("", "RequestedLayerState{SurfaceView[com.example.port/.GameActivity]}",
                         LAYER.replace("10574", "10575"), LAYER.replace("59.800", "nan"),
                         LAYER.replace("totalFrames = 100", "totalFrames = 0"),
                         LAYER.replace("0ms=0 16ms=85 33ms=10 50ms=4 66ms=1", "0ms=0 16ms=0"),
@@ -118,19 +123,19 @@ class MeasureFramesTest(unittest.TestCase):
                 parse_timestats(invalid, 10574)
 
     def test_focus_exact_package_and_bounded_duration(self):
-        self.assertEqual(foreground("mCurrentFocus=Window{abc u0 com.arkhamrecomp.port/.GameActivity}"), "com.arkhamrecomp.port")
-        for value in ("mCurrentFocus=null", "mCurrentFocus=Window{abc u0 com.arkhamrecomp.port.fake/.Activity}"):
+        self.assertEqual(foreground("mCurrentFocus=Window{abc u0 com.example.port/.GameActivity}"), "com.example.port")
+        for value in ("mCurrentFocus=null", "mCurrentFocus=Window{abc u0 com.example.port.fake/.Activity}"):
             with self.assertRaises(ValueError): foreground(value)
         self.assertEqual(seconds("60"), 60)
         for value in ("0", "-1", "61", "nan", "inf"):
             with self.assertRaises(argparse.ArgumentTypeError): seconds(value)
 
     def test_metrics_exclude_other_pid_old_times_and_private_log_lines(self):
-        line = ("100.500 123 124 I Arkham : [dxvk] frame 12: 60.0 fps; per frame 16.67 ms wall, "
+        line = ("100.500 123 124 I Example : [dxvk] frame 12: 60.0 fps; per frame 16.67 ms wall, "
                 "10.00 ms render cpu, 0.10 ms machine wait, 12.00 ms process cpu, 0.01/0.02 ms native Present cpu/wall, "
                 "100 calls, 20 draws, 3.0 query polls; accepted unique vkQueuePresentKHR")
         text = "\n".join([line, line.replace("123 124", "999 998"), line.replace("100.500", "90.000"),
-                          "100.500 123 124 I Arkham : PRIVATE_CONFIG_MUST_NOT_BE_SAVED", line + " trailing unrecognized text"])
+                          "100.500 123 124 I Example : PRIVATE_CONFIG_MUST_NOT_BE_SAVED", line + " trailing unrecognized text"])
         self.assertEqual(dxvk_metrics(text, 123, 100, 101), [line])
 
 
@@ -142,7 +147,7 @@ class CaptureCleanupTest(unittest.IsolatedAsyncioTestCase):
                 self.calls.append(args)
                 if args[-1] == self.failure: raise RuntimeError("synthetic adb failure")
                 return "unrelated invalid dump"
-        identity = {"pid": 123, "uid": 10574, "start_ticks": 1, "foreground": "com.arkhamrecomp.port"}
+        identity = {"pid": 123, "uid": 10574, "start_ticks": 1, "foreground": "com.example.port"}
         for failure in ("-enable", "-dump", "invalid-data"):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temporary:
                 fake = FakeAdb(failure)
@@ -173,7 +178,7 @@ class CaptureCleanupTest(unittest.IsolatedAsyncioTestCase):
                     values = [100, 200] if self.latency_calls == 1 else [100, 200, 300, 400]
                     return "16666666\n" + "\n".join(f"1 {value} 2" for value in values)
                 return ""
-        identity = {"pid": 123, "uid": 10574, "start_ticks": 1, "foreground": "com.arkhamrecomp.port"}
+        identity = {"pid": 123, "uid": 10574, "start_ticks": 1, "foreground": "com.example.port"}
         for failure in (1, 2, 0):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as temporary:
                 fake = FakeAdb(failure)
