@@ -1,4 +1,4 @@
-package com.arkhamrecomp.port;
+package port.app;
 
 import java.io.File;
 import java.io.IOException;
@@ -8,8 +8,8 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 
-final class CrashReport {
-    static String tail(File file, int limit) throws IOException {
+public final class CrashReport {
+    public static String tail(File file, int limit) throws IOException {
         if (!file.isFile()) return "";
         try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
             long size = input.length();
@@ -25,7 +25,7 @@ final class CrashReport {
         }
     }
 
-    static void write(File file, String text) throws IOException {
+    public static void write(File file, String text) throws IOException {
         File parent = file.getParentFile();
         if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create crash log directory");
         File temporary = new File(parent, file.getName() + ".tmp");
@@ -40,9 +40,9 @@ final class CrashReport {
         }
     }
 
-    static boolean clean(String reason) { return reason.trim().equals("Clean exit"); }
+    public static boolean clean(String reason) { return reason.trim().equals("Clean exit"); }
 
-    static String exitReason(int reason, int status, String description, boolean russian) {
+    public static String exitReason(int reason, int status, String description, boolean russian) {
         if (description != null && !description.trim().isEmpty()) return description;
         switch (reason) {
         case 2:

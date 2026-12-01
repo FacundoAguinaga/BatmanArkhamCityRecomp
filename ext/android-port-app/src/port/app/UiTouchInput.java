@@ -1,4 +1,4 @@
-package com.arkhamrecomp.port;
+package port.app;
 
 /**
  * One original-UI pointer. A finger moving over a menu only points at it, as a
@@ -6,7 +6,7 @@ package com.arkhamrecomp.port;
  * finger is selected without being activated. A tap clicks, or changes the
  * option row under it. A sideways drag that starts on a slider adjusts it.
  */
-final class UiTouchInput {
+public final class UiTouchInput {
     /** Native probe flags: a tap clicks, list rows follow the finger, a drag adjusts, a tap changes the option. */
     static final int TAP = 1, ROWS = 2, DRAG = 4, OPTION = 8, TEXT = 16;
     /**
@@ -15,7 +15,7 @@ final class UiTouchInput {
      * it steps); 65 taps the option row under the cursor.
      */
     static final int HOVER = 64, OPTION_TAP = 65;
-    interface Sink {
+    public interface Sink {
         boolean begin(float x,float y);
         int control(); // 0 awaiting original hover, positive probe flags, negative retired.
         boolean pointer(float x,float y);
@@ -29,32 +29,32 @@ final class UiTouchInput {
     private int flags;
     private float startX,startY,x,y,slop=8;
 
-    UiTouchInput(Sink sink) { this.sink=sink; }
-    void configure(float slop,float row) {
+    public UiTouchInput(Sink sink) { this.sink=sink; }
+    public void configure(float slop,float row) {
         if(Float.isFinite(slop)&&slop>0)this.slop=slop;
     }
-    boolean active() { return active; }
+    public boolean active() { return active; }
     boolean waiting() { return active&&!classified; }
     /** True while polling must continue: the original hover is not acknowledged yet. */
-    boolean polling() { return waiting(); }
-    boolean begin(float x,float y) {
+    public boolean polling() { return waiting(); }
+    public boolean begin(float x,float y) {
         if(active||!Float.isFinite(x)||!Float.isFinite(y))return false;
         if(!sink.begin(x,y))return false;
         active=true;ended=classified=moved=dragging=false;flags=0;
         startX=this.x=x;startY=this.y=y;
         poll();return active;
     }
-    void move(float x,float y) {
+    public void move(float x,float y) {
         if(!active||ended||!Float.isFinite(x)||!Float.isFinite(y))return;
         this.x=x;this.y=y;
         advance();
     }
-    void end(float x,float y) {
+    public void end(float x,float y) {
         if(!active||ended)return;
         if(Float.isFinite(x)&&Float.isFinite(y)){this.x=x;this.y=y;}
         ended=true;advance();
     }
-    void poll() {
+    public void poll() {
         if(!active)return;
         if(!classified) {
             int kind=sink.control();
@@ -91,7 +91,7 @@ final class UiTouchInput {
         active=false;dragging=false;
         if(!moved&&(flags&TEXT)!=0)sink.keyboard();
     }
-    void cancel() {
+    public void cancel() {
         if(active)sink.reset();
         active=ended=dragging=classified=moved=false;
     }

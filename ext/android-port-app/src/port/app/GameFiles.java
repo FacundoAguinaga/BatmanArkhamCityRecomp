@@ -1,4 +1,4 @@
-package com.arkhamrecomp.port;
+package port.app;
 
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -18,7 +18,7 @@ import java.util.TreeMap;
  *  whose files are stored without compression, that archive. The folder is then the archive's sidecar (its
  *  few compressed files, unpacked); the archive's index is the launcher's "ZMI1" (StoredArchive.java), the
  *  same one the native file layer (zipmount.c) reads. Plain Java: the tests compile it on the PC. */
-final class GameFiles {
+public final class GameFiles {
     private static final class Entry {
         final String path;
         final long offset, size;
@@ -44,7 +44,7 @@ final class GameFiles {
     private GameFiles() { }
 
     /** The archive the launcher set up (index file, the archive's open channel); its size must match the index. */
-    static void mount(File index, FileChannel channel) throws IOException {
+    public static void mount(File index, FileChannel channel) throws IOException {
         ByteBuffer data = ByteBuffer.wrap(Files.readAllBytes(index.toPath())).order(ByteOrder.LITTLE_ENDIAN);
         if (data.remaining() < 48 || data.get() != 'Z' || data.get() != 'M' || data.get() != 'I' || data.get() != '1')
             throw new IOException("Not a ZMI1 index: " + index);
@@ -97,12 +97,12 @@ final class GameFiles {
         return new File(game, path).isFile() || stored(path) != null;
     }
 
-    static boolean isDirectory(File game, String path) {
+    public static boolean isDirectory(File game, String path) {
         return new File(game, path).isDirectory() || archiveDirectory(path);
     }
 
     /** The names of the files directly in folder: the folder's, then the archive's it lacks. */
-    static List<String> files(File game, String folder) {
+    public static List<String> files(File game, String folder) {
         List<String> names = new ArrayList<>();
         File[] own = new File(game, folder).listFiles();
         if (own != null) for (File file : own) if (file.isFile()) names.add(file.getName());
@@ -123,7 +123,7 @@ final class GameFiles {
     }
 
     /** A file's bytes: the folder's copy, else the archive's stored one. */
-    static byte[] read(File game, String path) throws IOException {
+    public static byte[] read(File game, String path) throws IOException {
         File file = new File(game, path);
         if (file.isFile()) return Files.readAllBytes(file.toPath());
         Entry e = stored(path);

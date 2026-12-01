@@ -28,7 +28,7 @@ class UiTouchTest(unittest.TestCase):
     def test_hover_tap_option_drag_and_ack(self):
         java = Path(os.environ["JAVA_HOME"]) / "bin"
         program = r'''
-package com.arkhamrecomp.port;
+package port.app;
 import java.util.ArrayList;
 public final class UiTouchCheck {
     static final class Capture implements UiTouchInput.Sink {
@@ -98,8 +98,8 @@ public final class UiTouchCheck {
             source = Path(temporary) / "UiTouchCheck.java"
             source.write_text(program, encoding="utf-8")
             subprocess.run([java / "javac.exe", "--release", "8", "-d", temporary,
-                            ROOT / "android/app/src/com/arkhamrecomp/port/UiTouchInput.java", source], check=True)
-            subprocess.run([java / "java.exe", "-ea", "-cp", temporary, "com.arkhamrecomp.port.UiTouchCheck"], check=True)
+                            ROOT / "ext/android-port-app/src/port/app/UiTouchInput.java", source], check=True)
+            subprocess.run([java / "java.exe", "-ea", "-cp", temporary, "port.app.UiTouchCheck"], check=True)
 
 
 if __name__ == "__main__":

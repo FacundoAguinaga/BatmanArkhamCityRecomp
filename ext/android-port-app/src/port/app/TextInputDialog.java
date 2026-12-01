@@ -1,4 +1,4 @@
-package com.arkhamrecomp.port;
+package port.app;
 
 import android.app.Dialog;
 import android.text.InputFilter;
@@ -16,10 +16,10 @@ import java.util.function.Predicate;
 
 /** A platform editor owns composition, selection and the visible text above the IME.
  *  note: a line above the editor (null for none), e.g. that the field's text is not shown. */
-final class TextInputDialog extends Dialog {
+public final class TextInputDialog extends Dialog {
     private final EditText editor;
 
-    TextInputDialog(GameActivity activity,String initial,boolean password,int limit,String title,String note,
+    public TextInputDialog(android.app.Activity activity,String initial,boolean password,int limit,String title,String note,
                     Predicate<String> apply,Runnable closed) {
         super(activity,android.R.style.Theme_Material_Light_NoActionBar);
         int padding=Math.round(16*activity.getResources().getDisplayMetrics().density);

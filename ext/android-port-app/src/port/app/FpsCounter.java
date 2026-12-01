@@ -1,4 +1,4 @@
-package com.arkhamrecomp.port;
+package port.app;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -10,7 +10,7 @@ import java.util.Map;
  *  "frametimes" (src/dxvk/hud/dxvk_hud_item.cpp, HudFpsItem and HudFrameTimeItem), which FpsOverlay draws
  *  over the game with every renderer, and the text of its system lines (SystemInfo). Plain Java, so
  *  tests/test_fps_counter.py runs it on a PC. */
-final class FpsCounter {
+public final class FpsCounter {
     /** HudFrameTimeItem::NumDataPoints: frames in the graph, one HUD unit wide each. */
     static final int POINTS = 304;
     /** HudFpsItem::UpdateInterval: the frame rate is recomputed every half second. */
@@ -26,7 +26,7 @@ final class FpsCounter {
 
     /** The overlay's scale for a display density: DXVK's HUD at scale 2 on a 420 dpi phone, the same
      *  physical size elsewhere; quarter steps between 1 and 4. */
-    static float hudScale(float density) {
+    public static float hudScale(float density) {
         float scale = Math.round(density * 0.76f * 4.0f) / 4.0f;
         return Math.max(1.0f, Math.min(4.0f, scale));
     }

@@ -1,4 +1,4 @@
-package com.arkhamrecomp.port;
+package port.app;
 
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -20,9 +20,9 @@ import android.view.View;
  *  second as DXVK's, the system lines every second off the UI thread. A string is one text run and the
  *  graph one bitmap, so a redraw costs a few dozen drawing calls. It sits under the touch controls and
  *  takes no touches. */
-final class FpsOverlay extends View {
+public final class FpsOverlay extends View {
     /** Copies the newest frame intervals (microseconds, oldest first) and returns how many were recorded. */
-    interface Source { long read(int[] intervalsUs); }
+    public interface Source { long read(int[] intervalsUs); }
 
     private static final long REDRAW_MS = 50, SYSTEM_MS = 1000;
     /** System lines: label and value columns, in the 12-unit text of DXVK's min/max line. */
@@ -56,7 +56,7 @@ final class FpsOverlay extends View {
             try {
                 lines = system.sample();
             } catch (RuntimeException e) {
-                android.util.Log.w("Arkham", "FPS counter system lines: " + e);
+                android.util.Log.w("PortApp", "FPS counter system lines: " + e);
             }
             Handler h = samplerHandler;
             if (h != null) h.postDelayed(this, SYSTEM_MS);
@@ -64,7 +64,7 @@ final class FpsOverlay extends View {
     };
 
     /** system: null for the frame rate and frame times only. */
-    FpsOverlay(Context context, float scale, Source source, SystemInfo system) {
+    public FpsOverlay(Context context, float scale, Source source, SystemInfo system) {
         super(context);
         this.unit = scale;
         this.source = source;
@@ -80,7 +80,7 @@ final class FpsOverlay extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
-    void start() {
+    public void start() {
         if (running) return;
         running = true;
         sampleFrames = -1;
@@ -93,7 +93,7 @@ final class FpsOverlay extends View {
         }
     }
 
-    void stop() {
+    public void stop() {
         running = false;
         handler.removeCallbacks(tick);
         if (sampler != null) {

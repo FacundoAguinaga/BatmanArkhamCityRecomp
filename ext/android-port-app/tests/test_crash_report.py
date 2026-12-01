@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class CrashReportTest(unittest.TestCase):
     def test_real_files(self):
         source = r'''
-package com.arkhamrecomp.port;
+package port.app;
 import java.io.*;
 import java.nio.file.*;
 import java.nio.charset.*;
@@ -43,13 +43,13 @@ public class CrashReportCheck {
 }
 '''
         java = Path(os.environ["JAVA_HOME"]) / "bin"
-        with tempfile.TemporaryDirectory(prefix="arkham-crash-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="port-crash-") as temporary:
             work = Path(temporary)
             fixture = work / "CrashReportCheck.java"
             fixture.write_text(source, encoding="utf-8")
             subprocess.run([java / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-d", work,
-                            ROOT / "android/app/src/com/arkhamrecomp/port/CrashReport.java", fixture], check=True)
-            subprocess.run([java / "java.exe", "-ea", "-cp", work, "com.arkhamrecomp.port.CrashReportCheck", work], check=True)
+                            ROOT / "src/port/app/CrashReport.java", fixture], check=True)
+            subprocess.run([java / "java.exe", "-ea", "-cp", work, "port.app.CrashReportCheck", work], check=True)
 
 
 if __name__ == "__main__":

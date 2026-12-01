@@ -1,4 +1,4 @@
-"""HOST-check the FPS counter's numbers (android/app/src/com/arkhamrecomp/port/FpsCounter.java).
+"""HOST-check the FPS counter's numbers (src/port/app/FpsCounter.java).
 
 DXVK 2.4.1's HudFpsItem and HudFrameTimeItem (src/dxvk/hud/dxvk_hud_item.cpp) and encodeSrgb
 (src/dxvk/hud/shaders/hud_frag_common.glsl) are transcribed below in float32 arithmetic; FpsCounter (plain
@@ -16,7 +16,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 CHECK = r'''
-package com.arkhamrecomp.port;
+package port.app;
 import java.util.*;
 public class FpsCounterCheck {
     static void eq(Object got, Object want) {
@@ -121,12 +121,12 @@ class FpsCounterTest(unittest.TestCase):
         source = cls.folder / "FpsCounterCheck.java"
         source.write_text(CHECK, encoding="utf-8")
         subprocess.run([java / "javac.exe", "--release", "8", "-encoding", "UTF-8", "-d", cls.folder,
-                        ROOT / "android/app/src/com/arkhamrecomp/port/FpsCounter.java", source], check=True, capture_output=True)
+                        ROOT / "src/port/app/FpsCounter.java", source], check=True, capture_output=True)
         cls.java = java / "java.exe"
 
     def run_check(self, *args):
         result = subprocess.run([self.java, "-ea", "-Dfile.encoding=UTF-8", "-Dstdout.encoding=UTF-8", "-cp", self.folder,
-                                 "com.arkhamrecomp.port.FpsCounterCheck", *args], capture_output=True, timeout=60)
+                                 "port.app.FpsCounterCheck", *args], capture_output=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8", "replace"))
         return result.stdout.decode("utf-8").splitlines()
 

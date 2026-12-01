@@ -1,5 +1,7 @@
 package com.arkhamrecomp.port;
 
+import port.app.*;
+
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
@@ -386,6 +388,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         attachArchive();
         try {
             PortCrypto.init(getExternalFilesDir(null));
+            SystemInfo.gpuStrings = GameActivity::nativeGpuStrings;
             portPreferences = new PortPreferences(getExternalFilesDir(null));
         }
         catch (IOException error) {

@@ -1,4 +1,4 @@
-package com.arkhamrecomp.port;
+package port.app;
 
 import android.app.ActivityManager;
 import android.app.GameManager;
@@ -26,7 +26,11 @@ import java.util.Map;
  *  second off the UI thread. CPU and GPU sensors are closed to apps (SELinux denies the thermal zones on
  *  the test phones), so heat is Android's thermal status and headroom and the battery's temperature. The
  *  GPU and its driver come from the launcher's Vulkan check (files/launcher/probe.txt). */
-final class SystemInfo {
+public final class SystemInfo {
+    /** GL_RENDERER and GL_VERSION of the game's OpenGL ES context, one per line; the game's activity sets it
+     *  (e.g. to its native renderer's query). Empty without it. */
+    public static volatile java.util.function.Supplier<String> gpuStrings;
+
     private final Context context;
     private final String renderer;
     private final int width, height, fpsLimit;
@@ -37,7 +41,7 @@ final class SystemInfo {
     private final Map<String, Long> threadTicks = new HashMap<>();
     private long processTicks = -1, sampledNs;
 
-    SystemInfo(Context context, String renderer, int width, int height, int fpsLimit, float refresh) {
+    public SystemInfo(Context context, String renderer, int width, int height, int fpsLimit, float refresh) {
         this.context = context.getApplicationContext();
         this.renderer = renderer;
         this.width = width;
@@ -61,7 +65,7 @@ final class SystemInfo {
            launcher's check saw (the Turnip mode's own entries when it checked Turnip). */
         String gpu, driver;
         if ("gles".equals(renderer)) {
-            String[] gl = (GameActivity.nativeGpuStrings() + "\n").split("\n", -1);
+            String[] gl = ((gpuStrings != null ? gpuStrings.get() : "") + "\n").split("\n", -1);
             gpu = gl[0];
             driver = gl[1];
         } else {
