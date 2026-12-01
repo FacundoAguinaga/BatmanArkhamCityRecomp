@@ -29,7 +29,7 @@ def main():
     a = p.parse_args()
     clang = NDK / "toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe"
     text = a.test.read_text(encoding="utf-8")
-    included = {Path(m).name for m in re.findall(r'#include "\.\./android/(?:host|game)/([a-z0-9_]+\.c)"', text)}
+    included = {Path(m).name for m in re.findall(r'#include "\.\./(?:host|android/game)/([a-z0-9_]+\.c)"', text)}
     included |= {Path(m).name for m in re.findall(r'#include "\.\./reference/mojoshader/([a-z0-9_]+\.c)"', text)}
     skip = {Path(n).stem for n in included} | set(a.exclude)
     # Cached originals can coexist with rewritten units; use the production link's exact object list.
@@ -37,7 +37,7 @@ def main():
     objects = [Path(line.strip().strip('"')) for line in link_inputs.read_text().splitlines() if line.strip()]
     objects = [o for o in objects if o.stem not in skip]
     flags = ["--target=aarch64-linux-android29", "-O1", "-g", "-fno-strict-aliasing", "-fwrapv", "-ffp-contract=off",
-             "-DRECOMP_X87_WINDOW", "-Iandroid/runtime", "-Iandroid/host", "-Iandroid/game", "-Igenerated", "-Ireference/mojoshader",
+             "-DRECOMP_X87_WINDOW", "-Iext/android-win32-d3d9-host/runtime", "-Iext/android-win32-d3d9-host/host", "-Iandroid/game", "-Igenerated", "-Iext/android-win32-d3d9-host/reference/mojoshader",
              "-DPORT_ANDROID_APP", "-std=gnu11", "-w"] + ["-D" + d for d in a.define]
     a.output.parent.mkdir(parents=True, exist_ok=True)
     rsp = a.output.with_suffix(".rsp")

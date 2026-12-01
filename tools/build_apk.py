@@ -210,9 +210,9 @@ def main():
         for name, source in (("THIRD_PARTY_NOTICES.md", ROOT / "THIRD_PARTY_NOTICES.md"),
                              ("GPL-3.0.txt", ROOT / "LICENSE"),
                              ("pcrecomp-license.txt", ROOT / "reference/pcrecomp/LICENSE"),
-                             ("mojoshader-license.txt", ROOT / "reference/mojoshader/LICENSE.txt"),
-                             ("x87-attribution.md", ROOT / "reference/homm5/x87-attribution/README.md"),
-                             ("fsr1-license.txt", ROOT / "reference/fsr1/FSR1-MIT.txt")):
+                             ("mojoshader-license.txt", ROOT / "ext/android-win32-d3d9-host/reference/mojoshader/LICENSE.txt"),
+                             ("x87-attribution.md", ROOT / "ext/android-win32-d3d9-host/reference/homm5/x87-attribution/README.md"),
+                             ("fsr1-license.txt", ROOT / "ext/android-win32-d3d9-host/reference/fsr1/FSR1-MIT.txt")):
             if source.is_file():
                 shutil.copy2(source, assets / name)
         native_licenses = assets / "native-licenses"

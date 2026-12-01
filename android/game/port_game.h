@@ -1,7 +1,7 @@
-/* What the generic host (android/host) needs to know about the game it runs: Batman: Arkham City GOTY (Steam).
+/* What the generic host (ext/android-win32-d3d9-host/host) needs to know about the game it runs: Batman: Arkham City GOTY (Steam).
  *
  * Every port supplies this header and the definitions it declares (the C files of android/game). The host includes it as
- * "port_game.h"; nothing in android/host names the game, its paths or its code addresses. */
+ * "port_game.h"; nothing in ext/android-win32-d3d9-host/host names the game, its paths or its code addresses. */
 #ifndef PORT_GAME_H
 #define PORT_GAME_H
 #include <stddef.h>

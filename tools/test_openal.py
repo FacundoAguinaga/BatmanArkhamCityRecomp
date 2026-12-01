@@ -29,7 +29,7 @@ def main():
     sdk = Path(os.environ.get("ANDROID_SDK_ROOT", Path.home() / "AppData/Local/Android/Sdk"))
     ndk = sdk / "ndk/27.2.12479018"
     clang = ndk / "toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe"
-    if not (ROOT / "android/host/openal.c").is_file():
+    if not (ROOT / "ext/android-win32-d3d9-host/host/openal.c").is_file():
         parser.error("Production OpenAL bridge is not ready")
     OUT.mkdir(parents=True, exist_ok=True)
     rows = json.loads((ROOT / "research/openal-dynamic-exports.json").read_text())["apis"]
@@ -44,19 +44,19 @@ def main():
                 for address in ('00C12290', '00F75DB0', '00C85710', '00486270', '010FC820')))
     common = ["--target=aarch64-linux-android29", "-O1", "-std=gnu11", "-fno-strict-aliasing",
               "-fwrapv", "-ffp-contract=off", "-DRECOMP_X87_WINDOW", "-DRECOMP_TRACE", "-DRECOMP_CALL_DIAG",
-              "-Iandroid/runtime", "-Iandroid/host", "-Iandroid/game", "-Igenerated", "-Ireference/mojoshader",
+              "-Iext/android-win32-d3d9-host/runtime", "-Iext/android-win32-d3d9-host/host", "-Iandroid/game", "-Igenerated", "-Iext/android-win32-d3d9-host/reference/mojoshader",
               "-Ibuild/src/openal-soft/include", "-I" + str(OUT)]
-    host = [p for p in sorted([*(ROOT / "android/host").glob("*.c"), *(ROOT / "android/game").glob("*.c")])
+    host = [p for p in sorted([*(ROOT / "ext/android-win32-d3d9-host/host").glob("*.c"), *(ROOT / "android/game").glob("*.c")])
             if p.name not in {"main.c", "android_main.c", "openal.c", "pe.c"}]
-    sources = [ROOT / "tests/test_openal.c", OUT / "dispatch.c", *host,
-               *(ROOT / "reference/mojoshader" / name for name in MOJO)]
-    pins = {str(p.relative_to(ROOT)): sha(p) for p in [*sources, ROOT / "android/host/openal.c", ROOT / "android/host/pe.c"]}
+    sources = [ROOT / "ext/android-win32-d3d9-host/tests/test_openal.c", OUT / "dispatch.c", *host,
+               *(ROOT / "ext/android-win32-d3d9-host/reference/mojoshader" / name for name in MOJO)]
+    pins = {str(p.relative_to(ROOT)): sha(p) for p in [*sources, ROOT / "ext/android-win32-d3d9-host/host/openal.c", ROOT / "ext/android-win32-d3d9-host/host/pe.c"]}
 
     def compile_one(source):
         obj = OUT / "obj" / source.relative_to(ROOT).with_suffix(".o")
         obj.parent.mkdir(parents=True, exist_ok=True)
         flags = common
-        if source.is_relative_to(ROOT / "reference/mojoshader"):
+        if source.is_relative_to(ROOT / "ext/android-win32-d3d9-host/reference/mojoshader"):
             flags = common + ["-w", "-DMOJOSHADER_FLIP_RENDERTARGET", "-DMOJOSHADER_DEPTH_CLIPPING",
                 "-DSUPPORT_PROFILE_HLSL=0", "-DSUPPORT_PROFILE_ARB1=0", "-DSUPPORT_PROFILE_ARB1_NV=0",
                 "-DSUPPORT_PROFILE_METAL=0", "-DSUPPORT_PROFILE_SPIRV=0", "-DSUPPORT_PROFILE_GLSPIRV=0",

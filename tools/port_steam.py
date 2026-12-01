@@ -1,4 +1,4 @@
-"""Writes android/host/steam.c: the fake Steam (android/steam/steam_fake.c, made by tools/gen_steam.py
+"""Writes android/game/steam.c: the fake Steam (android/steam/steam_fake.c, made by tools/gen_steam.py
 from the SDK headers, and the answers of android/steam/steam_answers.c) on this host's shims. The game imports
 steam_api.dll's accessors (an object per interface whose vtable methods are host thunks) and its SteamAPI_*
 functions (cdecl). There is no Steam on the device: a logged-on user who owns the game, nothing else.
@@ -33,7 +33,7 @@ for name in names:
     body += f'static const void_shim steam_acc_{name} VOID_SHIM_SECTION = {{ "steam_api.dll", "{name}", 0, acc_{name} }};\n'
 ans = answers[answers.index('static uint32_t guest_str'):]
 ans = ans.replace('hle_guest_strdup(s)', 'void_gstrdup(s)')
-# Remote Storage (the game's saves) is answered by files: android/host/steam_storage.c.
+# Remote Storage (the game's saves) is answered by files: ext/android-win32-d3d9-host/host/steam_storage.c.
 NL = chr(10)
 hook = "int steam_answer(const char *iface, const char *m, uint32_t args, uint32_t ret_ptr, uint32_t *eax, uint32_t *edx) {" + NL
 assert hook in ans
@@ -51,5 +51,5 @@ for name in ("SteamAPI_Shutdown", "SteamAPI_RunCallbacks", "SteamAPI_RegisterCal
              "SteamGameServer_Shutdown", "SteamGameServer_RunCallbacks"):
     exports += f'static const void_shim steam_{name}_shim VOID_SHIM_SECTION = {{ "steam_api.dll", "{name}", 0, steam_zero }};\n'
 out = head + consts + body + "\n" + ans + exports
-(ROOT / "android/host/steam.c").write_text(out, encoding="utf-8", newline="\n")
+(ROOT / "android/game/steam.c").write_text(out, encoding="utf-8", newline="\n")
 print(f"steam.c: {len(names)} interfaces")

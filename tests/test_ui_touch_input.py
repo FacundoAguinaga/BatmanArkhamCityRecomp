@@ -15,7 +15,7 @@ class UiTouchTest(unittest.TestCase):
         out.mkdir(parents=True, exist_ok=True)
         env, linker = environment('x64')
         commands = [[str(CLANG), '/nologo', '/O2', '/std:c11', '/D_CRT_SECURE_NO_WARNINGS',
-                     '/clang:--target=x86_64-pc-windows-msvc', '/c', str(ROOT/'tests/test_touch_ui.c'),
+                     '/clang:--target=x86_64-pc-windows-msvc', '/I' + str(ROOT/'android/game'), '/c', str(ROOT/'ext/android-win32-d3d9-host/tests/test_touch_ui.c'),
                      '/Fo'+str(out/'check.obj')],
                     [str(linker), '/nologo', str(out/'check.obj'), '/OUT:'+str(out/'check.exe')],
                     [str(out/'check.exe')]]

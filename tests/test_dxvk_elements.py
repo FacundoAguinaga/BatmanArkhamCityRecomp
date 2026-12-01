@@ -48,7 +48,7 @@ class ElementsTest(unittest.TestCase):
         for method in ['SetVertexShaderConstantF','SetPixelShaderConstantF']:
             self.assertIn(f'STDMETHOD({method})(THIS_ UINT reg_idx, const float *data, UINT count) PURE;',header)
         (OUT/'elements_methods.inc').write_text('\n'.join(rows)+'\n')
-        spec=importlib.util.spec_from_file_location('elements_host',ROOT/'tests/host_environment.py')
+        spec=importlib.util.spec_from_file_location('elements_host',ROOT/'ext/android-win32-d3d9-host/tests/host_environment.py')
         host=importlib.util.module_from_spec(spec);spec.loader.exec_module(host);env,linker=host.environment('x64')
         # Installed VS2026 STL requires Clang20; use its matching installed MSVC
         # for HOST execution, then the exact production NDK for ARM64 below.

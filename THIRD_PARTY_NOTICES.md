@@ -2,19 +2,19 @@
 
 This port is based on phys-winner's Unreal Tournament 3 port
 (<https://github.com/phys-winner/pc_decomp_ut3>, GPL-3.0-or-later). Its Win32/D3D9
-compatibility host in `android/host` and the private ARM64 runtime come from
+compatibility host in `ext/android-win32-d3d9-host/host` and the private ARM64 runtime come from
 phys-winner's Heroes V port, itself based on their The Void port. That project's
 authored port code is GPL-3.0-or-later; its license
-and original notices are retained in `reference/homm5/`. Upstream-derived portions
+and original notices are retained in `ext/android-win32-d3d9-host/reference/homm5/`. Upstream-derived portions
 retain the terms described below. Exact source and copied-file hashes are recorded
 in `dependencies-host.json`; the lifter has its separate dependency records.
 
 | Component | Revision/version | License | Retained notice |
 | --- | --- | --- | --- |
 | pcrecomp runtime and lifting components | `904ac3129d0c9d05efbeec19a1dce6abbe7f5d26` | MIT | `reference/pcrecomp/LICENSE` |
-| MojoShader, including marked local shader-compatibility extensions | `cf2661bcb55d9a8732e86f79922592d7efdf5383` | Zlib | `reference/mojoshader/LICENSE.txt` |
-| dlmalloc | 2.8.6, relicensed 2023 | MIT-0 | Notice at the beginning of `reference/dlmalloc/malloc.c` |
-| Adapted x87 sliding-window algorithm by sistemas3cecasem | NFSU2 revision `62a1d3a17fc7619b9d32df182b4b47d1a4f2e959` | MIT | Original patch and attribution in `reference/homm5/x87-attribution/` |
+| MojoShader, including marked local shader-compatibility extensions | `cf2661bcb55d9a8732e86f79922592d7efdf5383` | Zlib | `ext/android-win32-d3d9-host/reference/mojoshader/LICENSE.txt` |
+| dlmalloc | 2.8.6, relicensed 2023 | MIT-0 | Notice at the beginning of `ext/android-win32-d3d9-host/reference/dlmalloc/malloc.c` |
+| Adapted x87 sliding-window algorithm by sistemas3cecasem | NFSU2 revision `62a1d3a17fc7619b9d32df182b4b47d1a4f2e959` | MIT | Original patch and attribution in `ext/android-win32-d3d9-host/reference/homm5/x87-attribution/` |
 
 MojoShader's copied sources already contain the H5/The Void port's marked local
 extensions, and this port adds marked changes for TEXKILL with a partial write
@@ -80,7 +80,7 @@ in that tool. The repository keeps DXVK's zlib/libpng license `reference/dxvk/LI
 bridge compiles against (`reference/dxvk/include/native`, the Vulkan C headers); bundled native DirectX headers
 retain their LGPL and MinGW-w64 notices, including `reference/dxvk/include/native/directx/COPYING.MinGW-w64.txt`.
 The Android WSI derives from phys-winner's Frostpunk port. The game-specific x86 COM boundary and Android build
-overlays are in `android/dxvk/`, `android/host/d3d9_dxvk.c`, and `tools/build_dxvk.py`. The native D3D9 DSO is
+overlays are in `android/dxvk/`, `ext/android-win32-d3d9-host/host/d3d9_dxvk.c`, and `tools/build_dxvk.py`. The native D3D9 DSO is
 loaded dynamically and shares the NDK libc++ runtime. The APK includes these license notices.
 
 ## Turnip and adrenotools
@@ -100,7 +100,7 @@ in the launcher is the player's own file and is not distributed with the port.
 
 FSR1 EASU/RCAS use AMD's scalar kernels, adapted to Shader Model 3 with individual texture
 samples and float constants. Source: <https://github.com/GPUOpen-Effects/FidelityFX-FSR> at
-`a21ffb8f6c13233ba336352bdff293894c706575`, MIT licence in `reference/fsr1/FSR1-MIT.txt`,
+`a21ffb8f6c13233ba336352bdff293894c706575`, MIT licence in `ext/android-win32-d3d9-host/reference/fsr1/FSR1-MIT.txt`,
 included in the APK.
 
 ## HLSL compiler (vkd3d-shader)

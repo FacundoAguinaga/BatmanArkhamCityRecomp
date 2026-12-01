@@ -14,7 +14,7 @@ OUT = ROOT / 'build/query-cooperative-canonical'
 class QueryWaitTest(unittest.TestCase):
     def test_canonical_policy(self):
         OUT.mkdir(parents=True, exist_ok=True)
-        spec = importlib.util.spec_from_file_location('query_policy_host_env', ROOT / 'tests/host_environment.py')
+        spec = importlib.util.spec_from_file_location('query_policy_host_env', ROOT / 'ext/android-win32-d3d9-host/tests/host_environment.py')
         module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
         env, linker = module.environment('x64')
         source = ROOT / 'tests/test_dxvk_query_wait.c'

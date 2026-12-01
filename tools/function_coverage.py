@@ -64,10 +64,10 @@ def wrapper_entries(text):
 
 
 def included_host_text(text):
-    """The .inc files of android/host a host source includes (a replacement may be defined in one)."""
-    return "\n".join((ROOT / "android/host" / name).read_text(encoding="utf-8", errors="replace")
+    """The .inc files of ext/android-win32-d3d9-host/host a host source includes (a replacement may be defined in one)."""
+    return "\n".join((ROOT / "ext/android-win32-d3d9-host/host" / name).read_text(encoding="utf-8", errors="replace")
                      for name in re.findall(r'#include "([A-Za-z0-9_]+\.inc)"', text)
-                     if (ROOT / "android/host" / name).is_file())
+                     if (ROOT / "ext/android-win32-d3d9-host/host" / name).is_file())
 
 
 def override_entries(text):

@@ -78,7 +78,7 @@ def split_giants(text):
 ROOT = Path(__file__).resolve().parents[1]
 # The game layer (android/game): its C sources are built with the host's; build.json names the lifted bodies it
 # wraps (direct calls reach __wrap_<name>, which calls __real_<name>) and those whose callers may share a unit.
-HOST_DIRS = [ROOT / "android/host", ROOT / "android/game"]
+HOST_DIRS = [ROOT / "ext/android-win32-d3d9-host/host", ROOT / "android/game"]
 GAME_BUILD = json.loads((ROOT / "android/game/build.json").read_text(encoding="utf-8"))
 WRAPS = list(GAME_BUILD["wraps"])
 SAME_UNIT_WRAPS = list(GAME_BUILD.get("same_unit_wraps", []))
@@ -213,7 +213,7 @@ def native_dependencies(prepare=False):
         path = ROOT / "reference/dxvk" / name
         pinned[path] = sha(path)
         licenses.append(path)
-    # vkd3d-shader: the device's HLSL compiler (android/host/hlsl_vkd3d.c), linked into libarkham.so.
+    # vkd3d-shader: the device's HLSL compiler (ext/android-win32-d3d9-host/host/hlsl_vkd3d.c), linked into libarkham.so.
     vkd3d = json.loads((ROOT / "build/vkd3d/receipt.json").read_text(encoding="utf-8"))
     pin(ROOT / "tools/build_vkd3d.py", vkd3d["tool_sha256"])
     pin(ROOT / "dependencies-vkd3d.json", vkd3d["manifest_sha256"])
@@ -360,8 +360,8 @@ def main():
     common = ["--target=aarch64-linux-android29", "-march=armv8.2-a", "-O2", "-fno-strict-aliasing", "-fwrapv",
               "-fvisibility=hidden", "-fPIC", "-ffp-contract=off", "-fno-math-errno", "-g0",
               "-DRECOMP_X87_WINDOW", "-DRECOMP_PLAIN_STACK", *([] if args.no_threaded else ["-DRECOMP_THREADED"]),
-              "-Iandroid/runtime", "-Iandroid/host", "-Iandroid/game",
-              "-I" + str(generated), "-Ireference/mojoshader"]
+              "-Iext/android-win32-d3d9-host/runtime", "-Iext/android-win32-d3d9-host/host", "-Iandroid/game",
+              "-I" + str(generated), "-Iext/android-win32-d3d9-host/reference/mojoshader"]
     if args.diagnostics:
         common += ["-DRECOMP_TRACE", "-DRECOMP_CALL_DIAG"]
     if coverage:
@@ -369,8 +369,8 @@ def main():
     # The APK define is read by host files only: it stays out of the lifted bodies' flags and cache keys.
     app_flags = ["-DPORT_ANDROID_APP"] if args.shared else []
     headers = sorted((ROOT / "android").rglob("*.h")) + sorted(generated.rglob("*.h"))
-    headers += [generated / "modules.inc", ROOT / "reference/dlmalloc/malloc.c"]
-    headers += sorted((ROOT / "reference/mojoshader").rglob("*.h"))
+    headers += [generated / "modules.inc", ROOT / "ext/android-win32-d3d9-host/reference/dlmalloc/malloc.c"]
+    headers += sorted((ROOT / "ext/android-win32-d3d9-host/reference/mojoshader").rglob("*.h"))
     if coverage:
         headers += [coverage.header, ROOT / "tools/function_coverage_runtime.h"]
     inputs = hashlib.sha256((str(clang) + compiler).encode())
@@ -381,14 +381,14 @@ def main():
     # A lifted body sees only the runtime headers and its own module's functions.h: its cache key leaves out the
     # host's headers and the other modules, so a host fix or another module's lift does not rebuild the game.
     generated_inputs = hashlib.sha256((str(clang) + compiler).encode())
-    for path in sorted((ROOT / "android/runtime").glob("*.h")):
+    for path in sorted((ROOT / "ext/android-win32-d3d9-host/runtime").glob("*.h")):
         generated_inputs.update(str(path).encode())
         generated_inputs.update(path.read_bytes())
     generated_digest = generated_inputs.digest()
     tasks = []
     generated_flags = common + ["-w", "-DRECOMP_GENERATED_CODE", "-DRECOMP_GUEST_STATE_SEPARATE",
                                 "-mllvm", "-basic-aa-separate-storage", "-include",
-                                str(ROOT / "android/runtime/guest_state_prefix.h")]
+                                str(ROOT / "ext/android-win32-d3d9-host/runtime/guest_state_prefix.h")]
     protocol = None
     protocol_counts = [0, 0]
     if args.call_protocol:
@@ -540,7 +540,7 @@ def main():
         "-DSUPPORT_PROFILE_METAL=0", "-DSUPPORT_PROFILE_SPIRV=0", "-DSUPPORT_PROFILE_GLSPIRV=0",
         "-DSUPPORT_PROFILE_GLSL120=0"]
     for name in MOJO_SOURCES:
-        tasks.append((ROOT / "reference/mojoshader" / name, mojo_flags))
+        tasks.append((ROOT / "ext/android-win32-d3d9-host/reference/mojoshader" / name, mojo_flags))
 
     def compile_one(task):
         source, flags = task
@@ -560,7 +560,7 @@ def main():
             # Host .inc files are part of the objects that include them (headers are hashed for all).
             text = source.read_bytes()
             for name in sorted(set(re.findall(rb'#include "([A-Za-z0-9_]+\.inc)"', text))):
-                included = next((d / name.decode() for d in HOST_DIRS if (d / name.decode()).is_file()), ROOT / "android/host" / name.decode())
+                included = next((d / name.decode() for d in HOST_DIRS if (d / name.decode()).is_file()), ROOT / "ext/android-win32-d3d9-host/host" / name.decode())
                 if included.is_file():
                     extra += included.read_bytes()
                     if name == b"d3d9_thread.inc":

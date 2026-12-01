@@ -1,6 +1,6 @@
-"""Check the device's HLSL compiler (android/host/hlsl_vkd3d.c, vkd3d-shader) on a phone.
+"""Check the device's HLSL compiler (ext/android-win32-d3d9-host/host/hlsl_vkd3d.c, vkd3d-shader) on a phone.
 
-Builds tests/test_vkd3d_requests.c for Android, pushes it with a folder of recorded
+Builds ext/android-win32-d3d9-host/tests/test_vkd3d_requests.c for Android, pushes it with a folder of recorded
 D3DXCompileShader requests (<data>/shadercache/requests/*.req, "ARKSHADERREQ 2") and the
 bytecode d3dx9_35.dll made from them on Windows (tools/compile_shader_requests.py), runs it in
 parallel shards and sums up: how many compile, how many MojoShader parses, how many constant
@@ -35,9 +35,9 @@ SUMMARY = re.compile(r'SUMMARY total (\d+) compiled (\d+) failed (\d+) mojoshade
 def build():
     subprocess.run([sys.executable, str(ROOT / 'tools/build_vkd3d.py')], cwd=ROOT, check=True)
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    command = [str(CLANG), '--target=aarch64-linux-android29', '-O2', '-w', '-std=gnu11', '-Iandroid/runtime',
-               '-Ireference/mojoshader', '-Ireference/vkd3d/include', *MOJO_FLAGS, 'tests/test_vkd3d_requests.c',
-               *[f'reference/mojoshader/{name}' for name in MOJO], 'build/vkd3d/libvkd3d_shader.a', '-lm',
+    command = [str(CLANG), '--target=aarch64-linux-android29', '-O2', '-w', '-std=gnu11', '-Iext/android-win32-d3d9-host/runtime',
+               '-Iext/android-win32-d3d9-host/reference/mojoshader', '-Ireference/vkd3d/include', *MOJO_FLAGS, 'ext/android-win32-d3d9-host/tests/test_vkd3d_requests.c',
+               *[f'ext/android-win32-d3d9-host/reference/mojoshader/{name}' for name in MOJO], 'build/vkd3d/libvkd3d_shader.a', '-lm',
                '-Wl,-z,max-page-size=16384', '-o', str(OUT)]
     subprocess.run(command, cwd=ROOT, check=True)
 
