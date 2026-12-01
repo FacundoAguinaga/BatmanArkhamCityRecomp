@@ -11,7 +11,7 @@
 #include "com.h"
 #include <GLES3/gl32.h>
 #include <GLES2/gl2ext.h>
-#include "../../reference/mojoshader/mojoshader.h"
+#include "../reference/mojoshader/mojoshader.h"
 
 /* Interface IDs (d3d9.h), checked against the system d3d9.dll. */
 static const uint8_t IID_IUnknown[16] = {0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0xC0,0x00,0x00,0x00,0x00,0x00,0x00,0x46};   /* {00000000-0000-0000-C000-000000000046} */

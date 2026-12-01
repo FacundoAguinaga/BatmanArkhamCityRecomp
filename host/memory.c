@@ -518,7 +518,7 @@ static int guest_sys_free(void *p, size_t size);
 #define MUNMAP(a, s) guest_sys_free((a), (s))
 #define PROCEED_ON_ERROR 0
 #define ABORT void_fatal("dlmalloc detected heap corruption")
-#include "../../reference/dlmalloc/malloc.c"
+#include "../reference/dlmalloc/malloc.c"
 
 static void *guest_sys_alloc(size_t size)
 {

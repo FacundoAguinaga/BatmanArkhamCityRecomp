@@ -5,7 +5,6 @@
 #include <AL/al.h>
 #include <AL/alc.h>
 #include <AL/efx.h>
-#include "../../reference/audio-runtime/rebuild/android/audio/metrics.h"
 #include <dlfcn.h>
 #include <strings.h>
 #include <time.h>
@@ -161,8 +160,6 @@ static void (*native_pause)(ALCdevice *), (*native_resume)(ALCdevice *);
 static ALCboolean (*native_reopen)(ALCdevice *,const ALCchar *,const ALCint *);
 static ALenum (*native_eax_set)(const void *,ALuint,ALuint,void *,ALuint);
 static ALenum (*native_eax_get)(const void *,ALuint,ALuint,void *,ALuint);
-static void (*native_probe_enable)(int);
-static int (*native_get_metrics)(FrostpunkAudioMetrics *,uint32_t);
 static void load_native(void)
 {
     native_library=dlopen("libopenal.so",RTLD_NOW|RTLD_LOCAL);
@@ -176,11 +173,8 @@ static void load_native(void)
     native_reopen=N.alcGetProcAddress ? (__typeof__(native_reopen))N.alcGetProcAddress(NULL,"alcReopenDeviceSOFT") : NULL;
     native_eax_set=(__typeof__(native_eax_set))N.alGetProcAddress("EAXSet");
     native_eax_get=(__typeof__(native_eax_get))N.alGetProcAddress("EAXGet");
-    native_probe_enable=(__typeof__(native_probe_enable))dlsym(native_library,"FrostpunkAudio_ProbeEnable");
-    native_get_metrics=(__typeof__(native_get_metrics))dlsym(native_library,"FrostpunkAudio_GetMetrics");
     if (!native_pause || !native_resume || !native_reopen || !native_eax_set || !native_eax_get) ++missing;
     native_ok=!missing;
-    if(native_ok && native_probe_enable)native_probe_enable(1);
     char profile[1100];snprintf(profile,sizeof profile,"%s/audio-profile",void_data_dir());
     audio_profile=access(profile,F_OK)==0;
     void_log("[openal] pinned native library %s (85 core + 33 EFX + EAX 1-5, real Oboe/AAudio)",native_ok?"loaded":"incomplete");
@@ -354,12 +348,6 @@ void void_openal_log_stats(void)
     void_log("[openal] stats device_opens=%llu context_creates=%llu generated_buffers=%llu submitted_bytes=%llu nonzero_submissions=%llu play_calls=%llu game_errors=%llu paused=%d",
         (unsigned long long)device_opens,(unsigned long long)context_creates,(unsigned long long)buffers_generated,(unsigned long long)upload_bytes,
         (unsigned long long)nonzero_uploads,(unsigned long long)source_plays,(unsigned long long)observed_al_errors,audio_paused);
-    FrostpunkAudioMetrics metrics={0};
-    if(native_get_metrics && native_get_metrics(&metrics,sizeof metrics) && metrics.struct_bytes==sizeof metrics)
-        void_log("[openal] AAudio api=%d state=%d callbacks=%llu frames=%llu nonzero=%llu nonfinite=%llu peak=%.6g xruns=%d device=%d rate=%d channels=%d",
-            metrics.audio_api,metrics.stream_state,(unsigned long long)metrics.callbacks,(unsigned long long)metrics.frames,
-            (unsigned long long)metrics.nonzero_samples,(unsigned long long)metrics.nonfinite_samples,metrics.peak_abs,
-            metrics.xruns,metrics.device_id,metrics.sample_rate,metrics.channels);
     /* The busiest entries since the last stats line (by native time when profiled, else by calls). */
     static uint64_t last_log;
     uint64_t now=audio_clock(),span=last_log?now-last_log:0;last_log=now;
