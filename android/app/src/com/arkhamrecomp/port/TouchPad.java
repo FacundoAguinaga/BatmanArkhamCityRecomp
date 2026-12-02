@@ -13,7 +13,8 @@ import android.view.MotionEvent;
 import android.view.View;
 
 /** An on-screen Xbox 360 pad for Arkham City: XInput controller 0 through GameActivity.nativeTouchPad.
- *  Shown while no controller is connected, everywhere except the game's menus (front end, pause:
+ *  Shown unless a controller is in use (a real gamepad attached, or any controller pressed or moved since the
+ *  last touch on the screen), everywhere except the game's menus (front end, pause:
  *  GameActivity.nativeTouchPadState, from the game's objects), where a finger moves the mouse cursor and its
  *  release clicks there instead. A button between LS and RS (a double chevron) hides the pad by hand (it no longer
  *  follows gameplay/cutscene state: that missed some scenes). Hidden, touches pass on to GameControls.
@@ -67,7 +68,13 @@ final class TouchPad extends View {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final int mode;
     private float unit = 2.7f, stickRadius, stickHomeX, stickHomeY, stickSplit;
-    private boolean shown, padAttached, menu;
+    private boolean shown, menu;
+    /** A controller is in use, and its device. A real gamepad (GameControls.fullGamepad: A/B buttons and a
+     *  stick, like a handheld's built-in pad) counts from the start and when it is connected. Some phones have
+     *  built-in devices that only report a joystick or gamepad source: those count once they are used. A touch
+     *  on the screen in play brings the pad back either way. */
+    private int padDevice = GameControls.fullGamepadId();
+    private boolean padInUse = padDevice >= 0;
     /** Hidden by hand with the hide/show button (only the button stays); for this run of the game. */
     private boolean userHidden;
     private float toggleX, toggleY, toggleW, toggleH;
@@ -86,7 +93,6 @@ final class TouchPad extends View {
         menuPressed = true;
         menuPointer(menuX, menuY);
     };
-    private int padPoll;
     // Move stick: its centre while held and the deflection, -1..1, up positive.
     private float stickX, stickY, moveX, moveY;
     // Camera: finger travel since the last frame and the smoothed right stick.
@@ -111,21 +117,33 @@ final class TouchPad extends View {
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setTextAlign(Paint.Align.CENTER);
         setHapticFeedbackEnabled(true);
-        padAttached = GameControls.gamepadAttached();
     }
 
     void start() { handler.removeCallbacks(poll); handler.post(poll); }
     void stop() { handler.removeCallbacks(poll); show(false); menu = false; menuCancel(); }
-    /** A controller came or went: the pad follows at once. */
-    void devicesChanged() { padAttached = GameControls.gamepadAttached(); }
+    /** A controller was used (GameControls.PadUse): the pad hides at once. */
+    void padUsed(int deviceId) {
+        padDevice = deviceId;
+        if (!padInUse) { padInUse = true; pollState(); }
+    }
+    /** A real gamepad was connected: the pad hides at once. */
+    void deviceAdded(int deviceId) {
+        if (GameControls.fullGamepad(android.view.InputDevice.getDevice(deviceId))) padUsed(deviceId);
+    }
+    /** A device went away: if it was the controller in use, another real gamepad takes over, or the pad comes back. */
+    void deviceRemoved() {
+        if (!padInUse || android.view.InputDevice.getDevice(padDevice) != null) return;
+        padDevice = GameControls.fullGamepadId();
+        padInUse = padDevice >= 0;
+        pollState();
+    }
 
     private void pollState() {
-        if (++padPoll >= 10) { padPoll = 0; padAttached = GameControls.gamepadAttached(); }
         int state = GameActivity.nativeTouchPadState();
         boolean inMenu = state > 0 && (state & (STATE_MENU | STATE_PAUSED)) != 0;
         if (inMenu != menu) { menu = inMenu; if (!menu) menuCancel(); }
-        /* No pad in the menus (touch clicks their items there) nor with a controller connected. */
-        show((mode == MODE_ALWAYS || !padAttached) && !inMenu);
+        /* No pad in the menus (touch clicks their items there) nor while a controller is in use. */
+        show((mode == MODE_ALWAYS || !padInUse) && !inMenu);
     }
 
     private void show(boolean visible) {
@@ -203,6 +221,13 @@ final class TouchPad extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
+        /* A finger on the screen means touch again, in the menus too (a tap on the title brings the pad into
+           play). In play the pad shows and this touch already drives it (the thumb that lands on the left moves
+           at once); in a menu the tap still clicks there and the pad waits for play. */
+        if (padInUse && event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            padInUse = false;
+            pollState();
+        }
         if (!shown) return menu && menuTouch(event);
         if (toggleTouch(event)) { invalidate(); return true; }
         if (userHidden) return menu && menuTouch(event);

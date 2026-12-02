@@ -303,13 +303,20 @@ public class ActivityBackCheck extends ActivityBase {
 
     def test_external_device_detection(self):
         source = (ROOT / 'android/app/src/com/arkhamrecomp/port/GameControls.java').read_text(encoding='utf-8')
-        methods = '\n'.join(self._method(source, name) for name in ('static boolean gamepadAttached', 'static boolean externalInputAttached'))
+        methods = '\n'.join(self._method(source, name) for name in (
+            'static boolean gamepadAttached', 'static boolean controllerDevice', 'static boolean externalInputAttached',
+            'static boolean padMoved', 'static boolean fullGamepad', 'static int fullGamepadId'))
         program = r'''
 package com.arkhamrecomp.port;
+class KeyEvent { static final int KEYCODE_BUTTON_A=96,KEYCODE_BUTTON_B=97; }
+class MotionEvent { static final int AXIS_X=0,AXIS_Y=1; }
 class InputDevice {
     static final int SOURCE_GAMEPAD=0x401,SOURCE_JOYSTICK=0x1000010,SOURCE_MOUSE=0x2002,KEYBOARD_TYPE_ALPHABETIC=2;
-    static InputDevice[] devices={}; int sources,keyboard; boolean virtual;
+    static InputDevice[] devices={}; int sources,keyboard; boolean virtual,buttons,stick;
     InputDevice(int sources,int keyboard,boolean virtual){this.sources=sources;this.keyboard=keyboard;this.virtual=virtual;}
+    InputDevice pad(boolean buttons,boolean stick){this.buttons=buttons;this.stick=stick;return this;}
+    boolean[] hasKeys(int... keys){boolean[] has=new boolean[keys.length];java.util.Arrays.fill(has,buttons);return has;}
+    Object getMotionRange(int axis,int source){return stick&&source==SOURCE_JOYSTICK?new Object():null;}
     static int[] getDeviceIds(){int[] ids=new int[devices.length];for(int i=0;i<ids.length;i++)ids[i]=i;return ids;}
     static InputDevice getDevice(int id){return devices[id];}
     int getSources(){return sources;} int getKeyboardType(){return keyboard;} boolean isVirtual(){return virtual;}
@@ -334,7 +341,21 @@ public class DeviceCheck {
         InputDevice.devices=new InputDevice[]{new InputDevice(0x1000411,0,false).named("gf_input fingerprint")};assert !gamepadAttached();
         InputDevice.devices=new InputDevice[]{new InputDevice(0x1000411,0,false).named("uinput-gamesir")};assert externalInputAttached()&&gamepadAttached();
         InputDevice.devices=new InputDevice[]{new InputDevice(0x401,0,false).named(null)};assert gamepadAttached();
-        System.out.println("PASS production device detection: physical pad/joystick or alphabetic keyboard plus mouse; built-in buttons, keyboard-only, mouse-only, virtual devices and fingerprint sensors excluded, other uinput pads kept");
+        assert controllerDevice(new InputDevice(0x1000411,0,false))&&!controllerDevice(null)&&!controllerDevice(new InputDevice(0x401,0,true));
+        // Real use hides the touch pad; drift, a resting trigger or a small nudge does not.
+        assert !padMoved(0,0,0,0,0,0,0)&&!padMoved(.3f,-.4f,.2f,0,.1f,.49f,0);
+        assert padMoved(.5f,0,0,0,0,0,0)&&padMoved(0,0,0,-.7f,0,0,0)&&padMoved(0,0,0,0,0,.9f,0)&&padMoved(0,0,0,0,0,0,4);
+        // A real gamepad (A/B and a stick: a handheld's built-in pad) hides the touch pad from the start; a
+        // built-in device with only a joystick or gamepad source, or without buttons or a stick, does not.
+        InputDevice handheld=new InputDevice(0x1000511,0,false).pad(true,true).named("Xbox Wireless Controller");
+        assert fullGamepad(handheld)&&!fullGamepad(null);
+        assert !fullGamepad(new InputDevice(0x1000010,0,false).pad(true,true).named("vendor-helper"));
+        assert !fullGamepad(new InputDevice(0x1000411,0,false).pad(false,true))&&!fullGamepad(new InputDevice(0x1000411,0,false).pad(true,false));
+        assert !fullGamepad(new InputDevice(0x1000411,0,true).pad(true,true));
+        assert !fullGamepad(new InputDevice(0x1000411,0,false).pad(true,true).named("uinput-fpc"));
+        InputDevice.devices=new InputDevice[]{new InputDevice(0x1000010,0,false).named("vendor-helper"),handheld};assert fullGamepadId()==1;
+        InputDevice.devices=new InputDevice[]{new InputDevice(0x1000411,0,false).named("vendor-helper")};assert fullGamepadId()==-1&&gamepadAttached();
+        System.out.println("PASS production device detection: physical pad/joystick or alphabetic keyboard plus mouse; built-in buttons, keyboard-only, mouse-only, virtual devices and fingerprint sensors excluded, other uinput pads kept; use means half travel or a hat");
     }
 }
 '''

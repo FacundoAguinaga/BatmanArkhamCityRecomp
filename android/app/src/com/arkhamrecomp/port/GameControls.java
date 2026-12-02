@@ -1451,6 +1451,7 @@ final class GameControls extends View implements SensorEventListener {
             else padKeys=down?padKeys|bit:padKeys&~bit;
             padPresent=true;
             padSubmit();
+            if(down)padUsed(event);
         }
         syncContext();
         if(PAD_MENU_KEYS&&(cursorContext&3)==3) {
@@ -1475,6 +1476,7 @@ final class GameControls extends View implements SensorEventListener {
         padHat=(hatX<0?PAD_LEFT:hatX>0?PAD_RIGHT:0)|(hatY<0?PAD_UP:hatY>0?PAD_DOWN:0);
         padPresent=true;
         padSubmit();
+        if(padMoved(padX,padY,padRX,padRY,padLT,padRT,padHat))padUsed(event);
         syncContext();
         if(PAD_MENU_KEYS&&(cursorContext&3)==3) {
             // The stick or the hat as a held arrow key, repeating like a keyboard's.
@@ -1509,21 +1511,64 @@ final class GameControls extends View implements SensorEventListener {
         padKeys=padHat=0;padX=padY=padRX=padRY=padLT=padRT=padKeyLT=padKeyRT=0;
         if(padPresent){padPresent=attached;GameActivity.nativeGamepad(attached,0,0,0,0,0,0,0);}
     }
-    /** Whether a gamepad or joystick is still attached (after a device was removed). */
+    /** Whether a gamepad or joystick is still attached (after a device was removed). Only for what the game is
+     *  told (XInput presence, the title's prompt): some phones have built-in devices that report joystick or
+     *  gamepad sources, so the touch controls follow the input actually used instead (padUse). */
     static boolean gamepadAttached() {
+        for(int id:InputDevice.getDeviceIds())
+            if(controllerDevice(InputDevice.getDevice(id)))return true;
+        return false;
+    }
+    static boolean controllerDevice(InputDevice device) {
+        if(device==null||device.isVirtual())return false;
+        /* Fingerprint sensors can report joystick sources (uinput-fpc, uinput-goodix and the like): not a controller.
+           Other uinput devices stay, they may be real virtual gamepads. */
+        String name=device.getName();
+        name=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
+        if(name.contains("fingerprint")||name.startsWith("uinput-fpc")||name.startsWith("uinput-goodix"))return false;
+        int sources=device.getSources();
+        return (sources&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD||
+            (sources&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK;
+    }
+    /** A real gamepad, not a built-in device that merely reports a gamepad or joystick source: it has A and B
+     *  buttons and a stick. Such a pad hides the touch controls from the start (a handheld's built-in pad);
+     *  anything less counts only once it is used. */
+    static boolean fullGamepad(InputDevice device) {
+        if(!controllerDevice(device)||(device.getSources()&InputDevice.SOURCE_GAMEPAD)!=InputDevice.SOURCE_GAMEPAD)return false;
+        boolean[] keys=device.hasKeys(KeyEvent.KEYCODE_BUTTON_A,KeyEvent.KEYCODE_BUTTON_B);
+        return keys.length==2&&keys[0]&&keys[1]&&
+            device.getMotionRange(MotionEvent.AXIS_X,InputDevice.SOURCE_JOYSTICK)!=null&&
+            device.getMotionRange(MotionEvent.AXIS_Y,InputDevice.SOURCE_JOYSTICK)!=null;
+    }
+    /** The id of an attached real gamepad, or -1. */
+    static int fullGamepadId() {
+        for(int id:InputDevice.getDeviceIds())
+            if(fullGamepad(InputDevice.getDevice(id)))return id;
+        return -1;
+    }
+    /** Every physical input device to the log: a diagnosis of controller detection on a player's phone. */
+    static void logInputDevices() {
         for(int id:InputDevice.getDeviceIds()) {
             InputDevice device=InputDevice.getDevice(id);
             if(device==null||device.isVirtual())continue;
-            /* Fingerprint sensors can report joystick sources (uinput-fpc, uinput-goodix and the like): not a controller.
-               Other uinput devices stay, they may be real virtual gamepads. */
-            String name=device.getName();
-            name=name==null?"":name.toLowerCase(java.util.Locale.ROOT);
-            if(name.contains("fingerprint")||name.startsWith("uinput-fpc")||name.startsWith("uinput-goodix"))continue;
-            int sources=device.getSources();
-            if((sources&InputDevice.SOURCE_GAMEPAD)==InputDevice.SOURCE_GAMEPAD||
-               (sources&InputDevice.SOURCE_JOYSTICK)==InputDevice.SOURCE_JOYSTICK)return true;
+            android.util.Log.i("Arkham",String.format(java.util.Locale.ROOT,"input device %s (%04x:%04x) sources 0x%x%s",
+                device.getName(),device.getVendorId(),device.getProductId(),device.getSources(),
+                fullGamepad(device)?" gamepad":controllerDevice(device)?" controller source":""));
         }
-        return false;
+    }
+
+    /** Told when a controller is really used (a button pressed, a stick or trigger moved well past its rest),
+     *  with the device's id. */
+    interface PadUse { void used(int deviceId); }
+    private PadUse padUse;
+    void setPadUse(PadUse listener) { padUse=listener; }
+    private void padUsed(InputEvent event) {
+        if(padUse!=null&&controllerDevice(event.getDevice()))padUse.used(event.getDeviceId());
+    }
+    /** Deliberate use, not a sensor's drift or a resting trigger: half the travel, or a hat direction. */
+    static boolean padMoved(float x,float y,float rx,float ry,float lt,float rt,int hat) {
+        float most=Math.max(Math.max(Math.abs(x),Math.abs(y)),Math.max(Math.abs(rx),Math.abs(ry)));
+        return hat!=0||most>=.5f||lt>=.5f||rt>=.5f;
     }
     static boolean externalInputAttached() {
         if(gamepadAttached())return true;

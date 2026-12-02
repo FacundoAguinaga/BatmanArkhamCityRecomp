@@ -329,12 +329,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private final android.hardware.input.InputManager.InputDeviceListener gamepads =
         new android.hardware.input.InputManager.InputDeviceListener() {
             @Override public void onInputDeviceAdded(int id) {
-                if (touchPad != null) touchPad.devicesChanged();
+                if (touchPad != null) touchPad.deviceAdded(id);
                 if (controls != null && !touchOnly) controls.announceGamepad();
             }
-            @Override public void onInputDeviceChanged(int id) { if (touchPad != null) touchPad.devicesChanged(); }
+            @Override public void onInputDeviceChanged(int id) { }
             @Override public void onInputDeviceRemoved(int id) {
-                if (touchPad != null) touchPad.devicesChanged();
+                if (touchPad != null) touchPad.deviceRemoved();
                 if (controls != null) controls.releaseGamepad(GameControls.gamepadAttached());
             }
         };
@@ -424,6 +424,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         String touchOption = getIntent().getStringExtra("touchControls");
         touchPad = new TouchPad(this, touchOption != null ? touchOption : "auto");
         root.addView(touchPad, new FrameLayout.LayoutParams(-1, -1));
+        controls.setPadUse(touchPad::padUsed);
+        GameControls.logInputDevices();
         /* The PC game's splash (BmGame/Splash/PC/Splash.bmp, composed at build time by tools/launcher_art.py)
            from Play until the game's first frame, over the surface and the touch controls. */
         int splashImage = getResources().getIdentifier("game_splash", "drawable", getPackageName());
