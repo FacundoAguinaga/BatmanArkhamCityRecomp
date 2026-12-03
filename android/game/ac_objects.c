@@ -437,7 +437,7 @@ void ac_probe_tick(void)
 static struct {
     int resolved;
     uint32_t pc_class, gfx_class, world_class, front_class, kismet_class;
-    uint32_t pawn, cinematic, cinematic_mask, bink, bink_mask, hud_prompt, from_kismet;
+    uint32_t pawn, cinematic, cinematic_mask, bink, bink_mask, hud_prompt, from_kismet, minigame;
     uint32_t open, open_mask, focus, focus_mask, pauser;
     uint32_t pc, movies[48], worlds[16];
     int movie_count, world_count;
@@ -487,6 +487,8 @@ static int gp_resolve(void)
     gp.open = ac_property_offset(p_open); gp.open_mask = ac_bool_mask(p_open);
     gp.focus = ac_property_offset(p_focus); gp.focus_mask = ac_bool_mask(p_focus);
     gp.pauser = ac_property_offset(p_pauser);
+    uint32_t p_minigame = ac_property(pc, "MinigameMovie");   /* optional: the sequencer's movie while it runs */
+    gp.minigame = p_minigame ? ac_property_offset(p_minigame) : 0;
     void_log("[ac] gameplay: Pawn+%X bCinematicMode+%X/%X bInBink+%X/%X HUDPrompt+%X FromKismet+%X "
              "bMovieIsOpen+%X/%X bAllowFocus+%X/%X Pauser+%X", gp.pawn, gp.cinematic, gp.cinematic_mask, gp.bink,
              gp.bink_mask, gp.hud_prompt, gp.from_kismet, gp.open, gp.open_mask, gp.focus, gp.focus_mask, gp.pauser);
@@ -632,6 +634,11 @@ void ac_gameplay_tick(void)
             else {
                 if (!at(gp.pc + gp.pawn)) state |= AC_STATE_NO_PLAYER;
                 if (flag(gp.pc, gp.bink, gp.bink_mask)) state |= AC_STATE_MOVIE;
+                /* The cryptographic sequencer (RGFxMovieResonatorMinigame): the controller holds its movie
+                 * while it runs and drops it after. The movie never takes the focus, so it is play. */
+                uint32_t minigame = gp.minigame ? at(gp.pc + gp.minigame) : 0;
+                if (minigame && instance_of(minigame, gp.gfx_class) && flag(minigame, gp.open, gp.open_mask))
+                    state |= AC_STATE_MINIGAME;
                 if (flag(gp.pc, gp.cinematic, gp.cinematic_mask)) {
                     uint32_t prompt = at(gp.pc + gp.hud_prompt);
                     state |= is_object(prompt) && at(prompt + gp.from_kismet) ? AC_STATE_PROMPT : AC_STATE_CINEMATIC;
@@ -653,7 +660,7 @@ void ac_gameplay_tick(void)
             bar_zoom();
         }
     }
-    if (state >= 0 && !(state & ~AC_STATE_PROMPT)) state |= AC_STATE_GAMEPLAY;
+    if (state >= 0 && !(state & ~(AC_STATE_PROMPT | AC_STATE_MINIGAME))) state |= AC_STATE_GAMEPLAY;
     /* Which movie holds the focus, by class and name: in-game screens (a new gadget) are told apart from the
      * front end and the pause menu by it. */
     static uint32_t logged_movie;
@@ -668,12 +675,13 @@ void ac_gameplay_tick(void)
     }
     int before = __atomic_exchange_n(&gameplay_state, state, __ATOMIC_ACQ_REL);
     if (before != state) {
-        static const char *const names[] = {"gameplay", "prompt", "no-player", "movie", "cinematic", "menu", "paused"};
+        static const char *const names[] = {"gameplay", "prompt", "no-player", "movie", "cinematic", "menu", "paused",
+                                              "minigame"};
         char text[128] = "unknown";
         if (state >= 0) {
             int length = 0;
             text[0] = 0;
-            for (int bit = 0; bit < 7; ++bit)
+            for (int bit = 0; bit < 8; ++bit)
                 if (state & (1 << bit)) length += snprintf(text + length, sizeof text - length, " %s", names[bit]);
         }
         void_log("[ac] state%s%s", state >= 0 ? "" : " ", text);

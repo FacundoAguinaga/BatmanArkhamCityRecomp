@@ -21,7 +21,7 @@ import android.view.View;
  *  For tests, mode "always" shows it with a controller too (GameActivity's "touchControls" intent extra).
  *
  *  Left side: a floating move stick where the thumb lands. Right side: dragging turns the camera (the
- *  right stick, from the finger's speed); the face buttons, triggers, bumpers, d-pad, Start/Back and the
+ *  right stick, from the finger's speed; in a minigame that wants the stick held, a floating stick too); the face buttons, triggers, bumpers, d-pad, Start/Back and the
  *  stick clicks are buttons. A finger may slide between the face buttons (combat: strike, counter). */
 final class TouchPad extends View {
     static final int MODE_AUTO = 0, MODE_ALWAYS = 1;
@@ -30,7 +30,7 @@ final class TouchPad extends View {
         LTHUMB = 0x40, RTHUMB = 0x80, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
     /** Pseudo masks for the triggers, which XInput reports as axes. */
     private static final int LT = 0x10000, RT = 0x20000;
-    private static final int STATE_MENU = 32, STATE_PAUSED = 64;
+    private static final int STATE_MENU = 32, STATE_PAUSED = 64, STATE_MINIGAME = 128;
     private static final int KIND_STICK = 1, KIND_LOOK = 2, KIND_BUTTON = 3, KIND_TOGGLE = 4;
 
     private static final class Button {
@@ -69,6 +69,8 @@ final class TouchPad extends View {
     private final int mode;
     private float unit = 2.7f, stickRadius, stickHomeX, stickHomeY, stickSplit;
     private boolean shown, menu;
+    /** A minigame that wants the right stick held (the cryptographic sequencer): the camera finger is a stick. */
+    private boolean minigame;
     /** A controller is in use, and its device. A real gamepad (GameControls.fullGamepad: A/B buttons and a
      *  stick, like a handheld's built-in pad) counts from the start and when it is connected. Some phones have
      *  built-in devices that only report a joystick or gamepad source: those count once they are used. A touch
@@ -142,6 +144,15 @@ final class TouchPad extends View {
         int state = GameActivity.nativeTouchPadState();
         boolean inMenu = state > 0 && (state & (STATE_MENU | STATE_PAUSED)) != 0;
         if (inMenu != menu) { menu = inMenu; if (!menu) menuCancel(); }
+        boolean inMinigame = state > 0 && (state & STATE_MINIGAME) != 0;
+        if (inMinigame != minigame) {
+            minigame = inMinigame;
+            /* A camera finger already down carries on in the new mode from where it is. */
+            for (Touch t : touches) if (t.id >= 0 && t.kind == KIND_LOOK) { t.startX = t.x; t.startY = t.y; }
+            lookDX = lookDY = lookX = lookY = 0;
+            send();
+            invalidate();
+        }
         /* No pad in the menus (touch clicks their items there) nor while a controller is in use. */
         show((mode == MODE_ALWAYS || !padInUse) && !inMenu);
     }
@@ -258,7 +269,13 @@ final class TouchPad extends View {
                     if (len > 1) { stickX += (dx - dx / len) * stickRadius; stickY += (dy - dy / len) * stickRadius; dx /= len; dy /= len; }
                     moveX = dx; moveY = -dy;
                 } else if (t.kind == KIND_LOOK) {
-                    lookDX += t.x - t.lastX; lookDY += t.y - t.lastY; queueFrame();
+                    if (minigame) {
+                        /* A stick about where the finger landed, held where the finger rests; past the
+                           rim it follows the finger, like the move stick. */
+                        float dx = (t.x - t.startX) / stickRadius, dy = (t.y - t.startY) / stickRadius, len = (float) Math.hypot(dx, dy);
+                        if (len > 1) { t.startX += (dx - dx / len) * stickRadius; t.startY += (dy - dy / len) * stickRadius; dx /= len; dy /= len; }
+                        lookX = dx; lookY = -dy;
+                    } else { lookDX += t.x - t.lastX; lookDY += t.y - t.lastY; queueFrame(); }
                 } else if (t.button != null && t.button.face && !t.button.hit(t.x, t.y, 4 * unit)) {
                     Button next = buttonAt(t.x, t.y, true);
                     if (next != null && next != t.button) { t.button = next; performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); }
@@ -270,6 +287,7 @@ final class TouchPad extends View {
             Touch t = touch(event.getPointerId(index));
             if (t != null) {
                 if (t.kind == KIND_STICK) moveX = moveY = 0;
+                else if (t.kind == KIND_LOOK && minigame) lookX = lookY = 0;
                 t.id = -1; t.button = null;
             }
             break;
@@ -385,6 +403,7 @@ final class TouchPad extends View {
 
     /** The camera stick from the finger's speed: about 7 units a frame turns at full rate (at 100%). */
     private void stepLook() {
+        if (minigame) return;   // the camera finger sets the stick itself
         boolean looking = false;
         for (Touch t : touches) looking |= t.id >= 0 && t.kind == KIND_LOOK;
         float scale = lookSensitivity / (7 * unit);
@@ -429,6 +448,15 @@ final class TouchPad extends View {
         canvas.drawCircle(cx, cy, stickRadius, paint);
         paint.setStyle(Paint.Style.FILL); paint.setColor(stickHeld ? 0xA0FFFFFF : 0x50FFFFFF);
         canvas.drawCircle(cx + moveX * stickRadius, cy - moveY * stickRadius, stickRadius * 0.45f, paint);
+        if (minigame) for (Touch t : touches) {
+            if (t.id < 0 || t.kind != KIND_LOOK) continue;
+            paint.setStyle(Paint.Style.FILL); paint.setColor(0x40FFFFFF);
+            canvas.drawCircle(t.startX, t.startY, stickRadius, paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paint.setColor(0x60FFFFFF);
+            canvas.drawCircle(t.startX, t.startY, stickRadius, paint);
+            paint.setStyle(Paint.Style.FILL); paint.setColor(0xA0FFFFFF);
+            canvas.drawCircle(t.startX + lookX * stickRadius, t.startY - lookY * stickRadius, stickRadius * 0.45f, paint);
+        }
         for (Button b : buttons) drawButton(canvas, b, (held & b.mask) != 0);
     }
 

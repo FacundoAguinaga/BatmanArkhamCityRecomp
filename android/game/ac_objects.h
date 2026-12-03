@@ -23,7 +23,7 @@ void ac_probe_tick(void);
 enum {
     AC_STATE_UNKNOWN = -1,
     AC_STATE_GAMEPLAY = 1, AC_STATE_PROMPT = 2, AC_STATE_NO_PLAYER = 4, AC_STATE_MOVIE = 8,
-    AC_STATE_CINEMATIC = 16, AC_STATE_MENU = 32, AC_STATE_PAUSED = 64,
+    AC_STATE_CINEMATIC = 16, AC_STATE_MENU = 32, AC_STATE_PAUSED = 64, AC_STATE_MINIGAME = 128,
 };
 void ac_gameplay_tick(void);
 int ac_gameplay_state(void);

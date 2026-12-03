@@ -6,7 +6,8 @@
 #include "ac_objects.h"
 
 _Static_assert(AC_STATE_GAMEPLAY == PORT_STATE_GAMEPLAY && AC_STATE_MENU == PORT_STATE_MENU &&
-               AC_STATE_PAUSED == PORT_STATE_PAUSED && AC_STATE_UNKNOWN == PORT_STATE_UNKNOWN,
+               AC_STATE_PAUSED == PORT_STATE_PAUSED && AC_STATE_MINIGAME == PORT_STATE_MINIGAME &&
+               AC_STATE_UNKNOWN == PORT_STATE_UNKNOWN,
                "ac_gameplay_state reports PORT_STATE_* bits");
 
 /* ---------------------------------------------------------- DLLs (pe.c) */
