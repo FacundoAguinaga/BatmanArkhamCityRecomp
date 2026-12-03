@@ -436,7 +436,7 @@ void ac_probe_tick(void)
  * Kismet help prompt asking for input (tutorials run inside cinematic mode and wait for buttons). */
 static struct {
     int resolved;
-    uint32_t pc_class, gfx_class, world_class, front_class;
+    uint32_t pc_class, gfx_class, world_class, front_class, kismet_class;
     uint32_t pawn, cinematic, cinematic_mask, bink, bink_mask, hud_prompt, from_kismet;
     uint32_t open, open_mask, focus, focus_mask, pauser;
     uint32_t pc, movies[48], worlds[16];
@@ -479,6 +479,7 @@ static int gp_resolve(void)
     }
     gp.pc_class = pc; gp.gfx_class = gfx; gp.world_class = world;
     gp.front_class = ac_find("RGFxMovieFrontMost", "Class");   /* the prompt bar, the saving icon, fades */
+    gp.kismet_class = ac_find("RGFxMovieKismetBase", "Class");   /* screens a level opens (a new gadget) */
     gp.pawn = ac_property_offset(p_pawn);
     gp.cinematic = ac_property_offset(p_cine); gp.cinematic_mask = ac_bool_mask(p_cine);
     gp.bink = ac_property_offset(p_bink); gp.bink_mask = ac_bool_mask(p_bink);
@@ -615,6 +616,7 @@ void ac_gameplay_tick(void)
     if (now - gp.polled < UINT64_C(100000000)) return;
     gp.polled = now;
     int state = AC_STATE_UNKNOWN;
+    uint32_t menu_movie = 0;   /* the focused movie that makes this a menu, named in the log */
     if (gp.resolved >= 0 && ac_ready()) {
         if (!gp.resolved) gp.resolved = gp_resolve();
         if (gp.resolved == 1) {
@@ -637,13 +639,33 @@ void ac_gameplay_tick(void)
             }
             for (int i = 0; i < gp.movie_count; ++i)
                 if (instance_of(gp.movies[i], gp.gfx_class) && flag(gp.movies[i], gp.open, gp.open_mask) &&
-                    flag(gp.movies[i], gp.focus, gp.focus_mask)) { state |= AC_STATE_MENU; break; }
+                    flag(gp.movies[i], gp.focus, gp.focus_mask)) {
+                    menu_movie = gp.movies[i];
+                    /* A screen a level opens (a new gadget: "Continue (A)") waits for the pad's buttons, not
+                     * the mouse: it is play, so the touch pad stays. The front end's screens are RGFxMovieUI_*
+                     * and the pause menu also pauses the world. */
+                    if (gp.kismet_class && class_chain_has(at(menu_movie + ac.cls), gp.kismet_class)) continue;
+                    state |= AC_STATE_MENU;
+                    break;
+                }
             for (int i = 0; i < gp.world_count; ++i)
                 if (instance_of(gp.worlds[i], gp.world_class) && at(gp.worlds[i] + gp.pauser)) { state |= AC_STATE_PAUSED; break; }
             bar_zoom();
         }
     }
     if (state >= 0 && !(state & ~AC_STATE_PROMPT)) state |= AC_STATE_GAMEPLAY;
+    /* Which movie holds the focus, by class and name: in-game screens (a new gadget) are told apart from the
+     * front end and the pause menu by it. */
+    static uint32_t logged_movie;
+    if (menu_movie != logged_movie) {
+        logged_movie = menu_movie;
+        char movie[64] = "", movie_class[64] = "";
+        if (menu_movie) {
+            ac_object_name(menu_movie, movie, sizeof movie);
+            ac_object_name(ac_class(menu_movie), movie_class, sizeof movie_class);
+            void_log("[ac] focused movie %s %s", movie_class, movie);
+        }
+    }
     int before = __atomic_exchange_n(&gameplay_state, state, __ATOMIC_ACQ_REL);
     if (before != state) {
         static const char *const names[] = {"gameplay", "prompt", "no-player", "movie", "cinematic", "menu", "paused"};
