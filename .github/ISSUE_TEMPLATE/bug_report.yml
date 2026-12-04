@@ -4,6 +4,13 @@ body:
   - type: markdown
     attributes:
       value: Please write in English (a machine translation is fine). Issues in other languages are closed.
+  - type: checkboxes
+    id: searched
+    attributes:
+      label: Existing issues
+      options:
+        - label: I searched the open and closed issues and this is not reported yet.
+          required: true
   - type: textarea
     id: problem
     attributes:
