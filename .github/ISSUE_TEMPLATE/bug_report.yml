@@ -19,6 +19,14 @@ body:
       options:
         - label: This issue covers a single problem.
           required: true
+  - type: checkboxes
+    id: priorities
+    attributes:
+      label: Project priorities
+      description: The README lists what the port is built and tested for. Other setups may work, but get less attention.
+      options:
+        - label: I read the [project priorities](https://github.com/Plastiquewind/BatmanArkhamCityRecomp#status-and-priorities) in the README (Turnip, a physical controller, active cooling) and understand that problems on other GPUs, touch controls or passively cooled phones get less attention.
+          required: true
   - type: textarea
     id: problem
     attributes:
@@ -58,3 +66,8 @@ body:
       label: Diagnostic report
       description: Launcher, Diagnostics page, copy the diagnostic report and paste it here.
       render: text
+  - type: textarea
+    id: save
+    attributes:
+      label: Save file
+      description: Optional. If the problem depends on your progress or on a particular save, put the save files from `Android/data/com.arkhamrecomp.port/files/userdata` in a ZIP and drag it here, so the problem can be reproduced. Skip it when the problem has nothing to do with a save. Saves are public on this page.

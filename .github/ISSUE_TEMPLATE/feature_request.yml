@@ -19,6 +19,14 @@ body:
       options:
         - label: This issue covers a single request.
           required: true
+  - type: checkboxes
+    id: priorities
+    attributes:
+      label: Project priorities
+      description: The README lists what the port is built and tested for. Other setups may work, but get less attention.
+      options:
+        - label: I read the [project priorities](https://github.com/Plastiquewind/BatmanArkhamCityRecomp#status-and-priorities) in the README (Turnip, a physical controller, active cooling) and understand that requests for other GPUs, touch controls or passively cooled phones get less attention.
+          required: true
   - type: textarea
     id: request
     attributes:
