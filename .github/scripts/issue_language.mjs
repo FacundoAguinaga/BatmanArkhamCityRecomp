@@ -5,9 +5,10 @@
 //   node issue_language.mjs sweep    close labelled issues whose request is older than GRACE_DAYS
 //   node issue_language.mjs detect   print the verdict for text on stdin (local testing)
 //
-// Language detection is franc-min (FRANC_MODULE: path to its index.js, default the package name). Short texts,
-// code blocks, logs, links and the issue forms' own headings are left out, and an issue counts as not English
-// only when the detector is confident, so a misdetection costs a polite comment, never a closed report.
+// Language detection is franc-min (FRANC_MODULE: path to its index.js, default the package name). The title and
+// the body are checked separately. Short texts, code blocks, logs, links and the issue forms' own headings and
+// checkboxes are left out, and an issue counts as not English only when the detector is confident, so a
+// misdetection costs a polite comment, never a closed report.
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
 
@@ -15,25 +16,31 @@ const LABEL = 'needs English';
 const MARKER = '<!-- issue-language-check -->';
 const GRACE_DAYS = 7;
 const MIN_LETTERS = 60;          // below this the detector guesses; such issues are left alone
+const MIN_TITLE_LETTERS = 20;    // titles are short; below this they are left alone
 const MIN_OTHER_SCRIPT = 15;     // letters enough when most of them are not Latin
-const ENGLISH_SCORE = 0.8;       // English this close to the best guess still counts as English
+const ENGLISH_SCORE = 0.9;       // English this close to the best guess still counts as English
 const TRUSTED = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
 const REQUEST = `${MARKER}
 This issue does not seem to be written in English. Please edit it into English (a machine translation is fine); otherwise it will be closed in ${GRACE_DAYS} days.`;
 const CLOSING = 'Closed because it is not in English. You are welcome to open a new issue in English.';
 
-export function cleanText(title, body) {
-  let text = `${title ?? ''}\n${body ?? ''}`;
-  text = text.replace(/<!--[\s\S]*?-->/g, ' ')
+function stripMarkup(text) {
+  return text.replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/(```|~~~)[\s\S]*?(\1|$)/g, ' ')              // fenced code and logs (also an unclosed fence)
     .replace(/`[^`\n]*`/g, ' ')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/https?:\/\/\S+/g, ' ');
+}
+
+// The reporter's own words in the body: without the form's headings and its ticked checkbox sentences, which
+// are English whatever language the reporter writes in.
+export function cleanText(body) {
   const lines = [];
-  for (const raw of text.split('\n')) {
+  for (const raw of stripMarkup(body ?? '').split('\n')) {
     const line = raw.trim();
     if (!line || /^#{1,6}\s/.test(line) || line === '_No response_') continue;   // issue form headings
+    if (/^[-*]\s*\[[ xX]\]/.test(line)) continue;                               // issue form checkboxes
     const letters = (line.match(/\p{L}/gu) ?? []).length;
     if (letters < line.length * 0.5) continue;                                  // log lines, paths, numbers
     lines.push(line);
@@ -41,21 +48,36 @@ export function cleanText(title, body) {
   return lines.join('\n');
 }
 
-export function verdict(francAll, title, body) {
-  const text = cleanText(title, body);
+// Title and body are judged separately, so one cannot hide the other. The body decides when it has enough text. A
+// title of a few words is too short for the detector (English titles come back as German or Spanish), so a title
+// in the Latin script only counts when the body has too little text to judge; a title in another script always
+// counts.
+function judge(francAll, text, minLetters) {
   const letters = text.match(/\p{L}/gu) ?? [];
   // Mostly another script (Cyrillic, Chinese, Arabic ...) is clear from fewer letters: one Chinese character
   // says as much as a word.
   const latin = letters.filter((c) => /\p{Script=Latin}/u.test(c)).length;
   if (letters.length >= MIN_OTHER_SCRIPT && latin < letters.length * 0.5)
     return { result: 'other', reason: 'non-Latin script', letters: letters.length };
-  if (letters.length < MIN_LETTERS) return { result: 'short', letters: letters.length };
+  if (letters.length < minLetters) return { result: 'short', letters: letters.length };
   const scores = francAll(text, { minLength: 10 });
   const best = scores[0];
   const english = scores.find(([code]) => code === 'eng')?.[1] ?? 0;
   const top = scores.slice(0, 3).map(([code, score]) => `${code} ${score.toFixed(2)}`).join(', ');
   if (best[0] === 'eng' || english >= ENGLISH_SCORE) return { result: 'english', top };
   return { result: 'other', reason: `detected ${best[0]}`, top };
+}
+
+export function verdict(francAll, title, body) {
+  const parts = {
+    title: judge(francAll, cleanText(title), MIN_TITLE_LETTERS),
+    body: judge(francAll, cleanText(body), MIN_LETTERS),
+  };
+  if (parts.body.result === 'other') return { ...parts.body, part: 'body' };
+  const titleCounts = parts.title.reason === 'non-Latin script' || parts.body.result === 'short';
+  if (parts.title.result === 'other' && titleCounts) return { ...parts.title, part: 'title' };
+  if (Object.values(parts).some((found) => found.result === 'english')) return { result: 'english', ...parts };
+  return { result: 'short', ...parts };
 }
 
 async function loadFranc() {
