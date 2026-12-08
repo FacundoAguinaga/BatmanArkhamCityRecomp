@@ -543,6 +543,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             return;
         }
         int renderWidth, renderHeight;
+        String resolution = android.system.Os.getenv("PORT_OPTION_RESOLUTION");
         try {
             if (portPreferences.getString("language", null) == null) {
                 portPreferences.put("language", GameSettings.defaultLanguage(game, java.util.Locale.getDefault()));
@@ -553,13 +554,22 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 File debug = new File(userdata, "tu-debug.txt");
                 if (!debug.exists() && !debug.createNewFile()) throw new IOException("Cannot create driver diagnostics file");
             }
-            /* The display's resolution: the render scale lowers only the 3D scene, never the interface. */
-            renderHeight = displayHeight;
-            renderWidth = GameSettings.renderWidth(displayWidth, displayHeight, renderHeight);
+            /* The mode the host advertises to the game: the launcher's resolution when it names one, else the
+               display's aspect. The game only accepts sizes the host enumerates (d3d9_device.c), so passing the
+               surface size here made 960x540 fall back to a listed mode. The Android surface still scales the
+               rendered frame to the screen; this only changes the size the game and host render at. */
+            int[] chosen = ArkhamConfig.resolution(resolution);
+            if (chosen != null) {
+                renderWidth = chosen[0];
+                renderHeight = chosen[1];
+            } else {
+                renderHeight = displayHeight;
+                renderWidth = GameSettings.renderWidth(displayWidth, displayHeight, renderHeight);
+            }
             /* Arkham City keeps its own settings (userdata/Documents/WB Games/...). The launcher's resolution,
                graphics and language options go into them here; "game" (or a start without the launcher) leaves the
                values of the game's own menu. */
-            int written = ArkhamConfig.apply(userdata, android.system.Os.getenv("PORT_OPTION_RESOLUTION"),
+            int written = ArkhamConfig.apply(userdata, resolution,
                 android.system.Os.getenv("PORT_OPTION_GRAPHICS"), android.system.Os.getenv("PORT_OPTION_GAME_LANGUAGE"), fpsLimit());
             if (written > 0) android.util.Log.i("Arkham", "launcher options written to " + written + " settings file(s)");
         } catch (IOException | IllegalArgumentException error) {
