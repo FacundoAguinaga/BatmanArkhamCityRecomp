@@ -1146,6 +1146,20 @@ uint32_t d3d_decl_create(d3d_device *dev, uint32_t elements, uint32_t fvf)
         }
     }
     uint32_t guest = void_com_wrap(&d->com, &decl_class, 0);
+    /* Index the elements the draws look up: same filters as find_element
+     * (d3d9_gl.c), first match wins. POSITIONT feeds POSITION only when no
+     * POSITION element takes the slot, whatever the order (two passes). */
+    memset(d->element_lookup, 0xFF, sizeof d->element_lookup);
+    for (int pass = 0; pass < 2; ++pass)
+        for (int i = 0; i < d->count; ++i) {
+            const d3d_vertex_element *e = &d->elements[i];
+            if (e->type >= 17 || e->stream >= 16 || e->usage > 13 || e->usage_index >= 16) continue;
+            if (pass == 0) {
+                if (d->element_lookup[e->usage][e->usage_index] < 0)
+                    d->element_lookup[e->usage][e->usage_index] = (int8_t)i;
+            } else if (e->usage == 9 && d->element_lookup[0][e->usage_index] < 0)
+                d->element_lookup[0][e->usage_index] = (int8_t)i;
+        }
     return guest;
 }
 

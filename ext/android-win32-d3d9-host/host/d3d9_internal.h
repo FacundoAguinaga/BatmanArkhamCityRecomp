@@ -186,6 +186,10 @@ typedef struct d3d_decl {
     d3d_device *dev;
     int count;
     d3d_vertex_element elements[64];
+    /* (usage, usage_index) to element, -1 when absent: declarations never
+     * change after creation, so draws resolve attributes without scanning.
+     * D3DDECLUSAGE tops out at 13 (SAMPLE); usage 0 also matches POSITIONT. */
+    int8_t element_lookup[14][16];
     uint32_t fvf;
 } d3d_decl;
 

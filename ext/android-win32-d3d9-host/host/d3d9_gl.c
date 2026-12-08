@@ -871,6 +871,13 @@ static const d3d_vertex_element *find_element(d3d_device *d, int usage, int inde
 {
     d3d_decl *decl = (d3d_decl *)d->st.decl;
     if (!decl) return NULL;
+    /* The declaration's index (d3d_decl_create): same result as the scan
+     * below, without it. Out-of-table inputs keep the old path. */
+    if (usage >= 0 && usage <= 13 && index >= 0 && index < 16) {
+        int slot = decl->element_lookup[usage][index];
+        if (slot >= 0) return slot < decl->count ? &decl->elements[slot] : NULL;
+        return NULL;
+    }
     for (int i = 0; i < decl->count; ++i)
         if (decl->elements[i].usage == usage && decl->elements[i].usage_index == index &&
             decl->elements[i].type < 17 && decl->elements[i].stream < 16)
