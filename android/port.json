@@ -396,6 +396,80 @@
       ]
     },
     {
+      "key": "fsr1",
+      "page": "display",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "FidelityFX Super Resolution (FSR 1.0)",
+        "ru": "FidelityFX Super Resolution (FSR 1.0)",
+        "de": "FidelityFX Super Resolution (FSR 1.0)",
+        "pl": "FidelityFX Super Resolution (FSR 1.0)"
+      },
+      "hint": {
+        "en": "Upscales the 3D scene from the game resolution to the screen more sharply than plain scaling. Best paired with a lower game resolution: 720p on a 1080p screen looks close to 1080p and costs much less. Adds a small GPU cost.",
+        "ru": "Масштабирует 3D-сцену из разрешения игры до экрана чётче обычного растяжения. Лучше всего работает с пониженным разрешением игры: 720p на экране 1080p выглядит почти как 1080p и стоит намного дешевле. Небольшая нагрузка на GPU.",
+        "de": "Skaliert die 3D-Szene von der Spielauflösung auf den Bildschirm, schärfer als einfaches Hochskalieren. Am besten mit niedrigerer Spielauflösung: 720p auf einem 1080p-Bildschirm sieht fast wie 1080p aus und kostet viel weniger. Etwas zusätzliche GPU-Last.",
+        "pl": "Skaluje scenę 3D z rozdzielczości gry do ekranu ostrzej niż zwykłe rozciąganie. Najlepiej łączyć z niższą rozdzielczością gry: 720p na ekranie 1080p wygląda prawie jak 1080p i kosztuje znacznie mniej. Niewielki dodatkowy koszt GPU."
+      }
+    },
+    {
+      "key": "antialias",
+      "page": "display",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "FXAA anti-aliasing",
+        "ru": "Сглаживание FXAA",
+        "de": "FXAA-Kantenglättung",
+        "pl": "Wygładzanie FXAA"
+      },
+      "hint": {
+        "en": "Smooths jagged edges in the 3D scene after upscaling. A small GPU cost; turn it off if FSR already looks clean enough.",
+        "ru": "Сглаживает зубцы в 3D-сцене после масштабирования. Небольшая нагрузка на GPU; выключите, если FSR уже даёт чистую картинку.",
+        "de": "Glättet Treppeneffekte in der 3D-Szene nach dem Hochskalieren. Etwas GPU-Last; ausschalten, wenn FSR bereits sauber genug aussieht.",
+        "pl": "Wygładza krawędzie w scenie 3D po skalowaniu. Niewielki koszt GPU; wyłącz, jeśli FSR daje już wystarczająco czysty obraz."
+      }
+    },
+    {
+      "key": "execution_mode",
+      "page": "diagnostics",
+      "type": "choice",
+      "default": "optimal",
+      "title": {
+        "en": "Game code execution",
+        "ru": "Выполнение кода игры",
+        "de": "Ausführung des Spielcodes",
+        "pl": "Wykonywanie kodu gry"
+      },
+      "hint": {
+        "en": "Fast uses the port's native replacements for common engine routines; Exact runs the original recompiled code. Use Exact only if Fast shows a glitch or crash.",
+        "ru": "«Быстро» использует нативные замены частых функций движка; «Точно» выполняет исходный перекомпилированный код. «Точно» — только если «Быстро» даёт сбой или вылет.",
+        "de": "Schnell nutzt die nativen Ersetzungen des Ports für häufige Engine-Routinen; Exakt führt den ursprünglichen rekompilierten Code aus. Exakt nur bei Fehlern oder Abstürzen mit Schnell.",
+        "pl": "Szybko korzysta z natywnych zamienników typowych procedur silnika; Dokładnie uruchamia oryginalny zrekompilowany kod. Dokładnie tylko przy błędach lub awariach w trybie Szybko."
+      },
+      "choices": [
+        {
+          "value": "optimal",
+          "title": {
+            "en": "Fast (recommended)",
+            "ru": "Быстро (рекомендуется)",
+            "de": "Schnell (empfohlen)",
+            "pl": "Szybko (zalecane)"
+          }
+        },
+        {
+          "value": "exact",
+          "title": {
+            "en": "Exact (troubleshooting)",
+            "ru": "Точно (для диагностики)",
+            "de": "Exakt (Fehlersuche)",
+            "pl": "Dokładnie (diagnostyka)"
+          }
+        }
+      ]
+    },
+    {
       "key": "crash_monitor",
       "page": "diagnostics",
       "type": "bool",
@@ -417,7 +491,7 @@
       "key": "fps_counter",
       "page": "display",
       "type": "choice",
-      "default": "1",
+      "default": "0",
       "title": {
         "en": "FPS counter in the top left corner of the game (every renderer)",
         "ru": "Счётчик FPS в левом верхнем углу игры (в любом режиме рендера)",
@@ -474,6 +548,128 @@
         "ru": "Как быстро поворачивается камера, когда ведёте пальцем по правой части экрана с экранным управлением.",
         "de": "Wie schnell Ziehen auf der rechten Bildschirmseite die Kamera mit der Touch-Steuerung dreht.",
         "pl": "Jak szybko przeciąganie po prawej stronie ekranu obraca kamerę przy sterowaniu dotykowym."
+      }
+    },
+    {
+      "key": "touch_look_vertical",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 25,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Touch camera vertical sensitivity",
+        "ru": "Вертикальная чувствительность камеры (сенсор)",
+        "de": "Vertikale Kameraempfindlichkeit (Touch)",
+        "pl": "Pionowa czułość kamery (dotyk)"
+      },
+      "hint": {
+        "en": "How fast vertical drags turn the camera, relative to the horizontal speed. Lower it if looking up and down feels too fast.",
+        "ru": "Как быстро вертикальные движения поворачивают камеру относительно горизонтальной скорости. Уменьшите, если взгляд вверх и вниз слишком быстрый.",
+        "de": "Wie schnell vertikale Bewegungen die Kamera relativ zur horizontalen Geschwindigkeit drehen. Verringern, wenn Hoch- und Unterschauen zu schnell wirkt.",
+        "pl": "Jak szybko pionowe przesunięcia obracają kamerę względem prędkości poziomej. Zmniejsz, jeśli patrzenie w górę i w dół jest zbyt szybkie."
+      }
+    },
+    {
+      "key": "touch_look_invert_y",
+      "page": "controls",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "Invert touch camera Y",
+        "ru": "Инвертировать вертикаль камеры (сенсор)",
+        "de": "Touch-Kamera Y umkehren",
+        "pl": "Odwróć pion kamery (dotyk)"
+      },
+      "hint": {
+        "en": "Drag up to look down and down to look up. The sequencer's stick is not affected.",
+        "ru": "Ведите вверх, чтобы смотреть вниз, и вниз, чтобы смотреть вверх. На стик секвенсора не влияет.",
+        "de": "Nach oben ziehen, um nach unten zu schauen, und umgekehrt. Der Stick des Sequenzers bleibt unverändert.",
+        "pl": "Przeciągnij w górę, aby patrzeć w dół, i odwrotnie. Nie dotyczy drążka sekwencera."
+      }
+    },
+    {
+      "key": "touch_layout",
+      "page": "controls",
+      "type": "choice",
+      "default": "compact",
+      "title": {
+        "en": "On-screen controls",
+        "ru": "Экранное управление",
+        "de": "Bildschirmsteuerung",
+        "pl": "Sterowanie ekranowe"
+      },
+      "hint": {
+        "en": "Compact keeps A/B/X/Y, the triggers, LB/RB and Start on screen; the + button between the sticks reveals the D-pad, stick clicks and Back when a scene needs them. Complete always shows every button.",
+        "ru": "«Компактно» оставляет на экране A/B/X/Y, триггеры, LB/RB и Start; кнопка «+» между стиками показывает крестовину, нажатия стиков и Back, когда они нужны. «Полностью» всегда показывает все кнопки.",
+        "de": "Kompakt lässt A/B/X/Y, die Trigger, LB/RB und Start auf dem Bildschirm; die +-Taste zwischen den Sticks zeigt D-Pad, Stick-Klicks und Zurück, wenn eine Szene sie braucht. Vollständig zeigt immer alle Tasten.",
+        "pl": "Kompakt pozostawia na ekranie A/B/X/Y, spusty, LB/RB i Start; przycisk + między drążkami pokazuje D-pad, kliknięcia drążków i Wstecz, gdy scena ich wymaga. Pełne zawsze pokazuje wszystkie przyciski."
+      },
+      "choices": [
+        {
+          "value": "compact",
+          "title": {
+            "en": "Compact (recommended)",
+            "ru": "Компактно (рекомендуется)",
+            "de": "Kompakt (empfohlen)",
+            "pl": "Kompakt (zalecane)"
+          }
+        },
+        {
+          "value": "complete",
+          "title": {
+            "en": "Complete",
+            "ru": "Полностью",
+            "de": "Vollständig",
+            "pl": "Pełne"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_scale",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 75,
+      "max": 125,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "On-screen control size",
+        "ru": "Размер экранных кнопок",
+        "de": "Größe der Bildschirmsteuerung",
+        "pl": "Rozmiar sterowania ekranowego"
+      },
+      "hint": {
+        "en": "Scales the on-screen pad and sticks. Bigger is easier to hit; smaller leaves more of the scene visible.",
+        "ru": "Масштабирует экранный пульт и стики. Крупнее — проще попасть; мельче — больше видно сцену.",
+        "de": "Skaliert Pad und Sticks auf dem Bildschirm. Größer ist leichter zu treffen; kleiner lässt mehr von der Szene sichtbar.",
+        "pl": "Skaluje ekranowy pad i drążki. Większe łatwiej trafić; mniejsze zostawia więcej widocznej sceny."
+      }
+    },
+    {
+      "key": "touch_opacity",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 30,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "On-screen control opacity",
+        "ru": "Прозрачность экранных кнопок",
+        "de": "Deckkraft der Bildschirmsteuerung",
+        "pl": "Przezroczystość sterowania ekranowego"
+      },
+      "hint": {
+        "en": "How solid the on-screen pad looks over the game. Lower it to see more of the scene.",
+        "ru": "Насколько плотно экранный пульт закрывает игру. Уменьшите, чтобы лучше видеть сцену.",
+        "de": "Wie deckend das Pad über dem Spiel liegt. Verringern, um mehr von der Szene zu sehen.",
+        "pl": "Jak kryjący jest ekranowy pad na tle gry. Zmniejsz, aby widzieć więcej sceny."
       }
     },
     {

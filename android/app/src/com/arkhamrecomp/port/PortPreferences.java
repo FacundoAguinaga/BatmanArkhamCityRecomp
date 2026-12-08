@@ -12,8 +12,11 @@ import java.util.LinkedHashMap;
 import java.util.Properties;
 import java.util.Locale;
 
-/** Settings live beside saves in the app's external files directory. */
+/** Settings live in the app's private files directory: far faster than the shared one and they never
+ *  depend on the permissions of files restored from another device. The game's own userdata (configs,
+ *  saves, shader cache) stays beside the game. */
 final class PortPreferences {
+    private static final String FOLDER = "port";
     private final File file;
     private final File layoutFile;
     private final Properties values = new Properties();
@@ -23,13 +26,20 @@ final class PortPreferences {
     private long layoutModified, layoutLength;
     private boolean nativeDirty, layoutDirty;
 
-    PortPreferences(File root) throws IOException {
+    PortPreferences(File root) throws IOException { this(root, null); }
+
+    /** root is the app's private files directory. legacyRoot, when given, is the old external files
+     *  directory, whose config held these settings before they moved here: imported once, when readable. */
+    PortPreferences(File root, File legacyRoot) throws IOException {
         if (root == null) throw new IOException("App storage is unavailable");
-        file = new File(root, "userdata/Documents/My Games/Unreal Tournament 3/UTGame/Config/UTAndroidPort.ini");
-        layoutFile = new File(file.getParentFile(), "UTAndroidTouchLayout.ini");
+        File folder = new File(root, FOLDER);
+        file = new File(folder, "UTAndroidPort.ini");
+        layoutFile = new File(folder, "UTAndroidTouchLayout.ini");
+        if (!file.isFile() && !layoutFile.isFile() && legacyRoot != null) importLegacy(legacyRoot);
         if (file.isFile() || layoutFile.isFile()) reloadIfChanged();
         else {
             File legacy = new File(root, "android-port.properties");
+            if (!legacy.isFile() && legacyRoot != null) legacy = new File(legacyRoot, "android-port.properties");
             if (legacy.isFile()) {
                 Properties previous = new Properties();
                 try (FileInputStream in = new FileInputStream(legacy)) { previous.load(in); }
@@ -41,6 +51,29 @@ final class PortPreferences {
         if (values.containsKey("touchweaponswipe") && !values.containsKey("touchweaponbuttonswipe")) {
             put("touchWeaponButtonSwipe", getBoolean("touchWeaponSwipe", true));
             save();
+        }
+    }
+
+    /** One-time import of the settings an older build kept in the game's external userdata. Files
+     *  restored from another device may be unreadable to the app; in that case the defaults apply. */
+    private void importLegacy(File legacyRoot) {
+        File legacyConfig = new File(legacyRoot,
+            "userdata/Documents/My Games/Unreal Tournament 3/UTGame/Config/UTAndroidPort.ini");
+        File legacyLayout = new File(legacyConfig.getParentFile(), "UTAndroidTouchLayout.ini");
+        try {
+            if (legacyConfig.isFile()) {
+                values.putAll(parse(GameSettings.read(legacyConfig), SECTION));
+                nativeDirty = true;
+            }
+            if (legacyLayout.isFile()) {
+                values.putAll(parse(GameSettings.read(legacyLayout), LAYOUT_SECTION));
+                layoutDirty = true;
+            }
+            if (nativeDirty || layoutDirty) save();
+        } catch (IOException | RuntimeException unreadable) {
+            values.clear();
+            nativeDirty = layoutDirty = false;
+            android.util.Log.w("Arkham", "settings import: " + unreadable);
         }
     }
 
@@ -122,7 +155,8 @@ final class PortPreferences {
 
     private void saveFile(File file, String section, boolean layout) throws IOException {
         File parent = file.getParentFile();
-        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("Cannot create settings directory");
+        if (!parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory())
+            throw new IOException("Cannot create settings directory " + parent);
         File temporary = new File(parent, file.getName() + ".tmp");
         LinkedHashMap<String, String> entries = new LinkedHashMap<>();
         Properties expected = new Properties();

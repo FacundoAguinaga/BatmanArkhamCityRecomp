@@ -22,7 +22,8 @@ import android.view.View;
  *
  *  Left side: a floating move stick where the thumb lands. Right side: dragging turns the camera (the
  *  right stick, from the finger's speed; in a minigame that wants the stick held, a floating stick too); the face buttons, triggers, bumpers, d-pad, Start/Back and the
- *  stick clicks are buttons. A finger may slide between the face buttons (combat: strike, counter). */
+ *  stick clicks are buttons. A finger may slide between the face buttons (combat: strike, counter).
+ *  The launcher's touch_layout "compact" hides the D-pad, stick clicks and Back behind a + button. */
 final class TouchPad extends View {
     static final int MODE_AUTO = 0, MODE_ALWAYS = 1;
 
@@ -67,7 +68,12 @@ final class TouchPad extends View {
     private final android.graphics.Path path = new android.graphics.Path();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final int mode;
+    /** Launcher "touch_layout": compact hides the D-pad, stick clicks and Back behind the + button. */
+    private final boolean compact;
+    private boolean extraShown;
     private float unit = 2.7f, stickRadius, stickHomeX, stickHomeY, stickSplit;
+    private float moreX, moreY, moreR;
+    private int moreId = -1;
     private boolean shown, menu;
     /** A minigame that wants the right stick held (the cryptographic sequencer): the camera finger is a stick. */
     private boolean minigame;
@@ -101,6 +107,13 @@ final class TouchPad extends View {
     private float lookDX, lookDY, lookX, lookY;
     /* The launcher's touch_look_sensitivity (PORT_OPTION_TOUCH_LOOK_SENSITIVITY, percent, 25-200; 150 when unset). */
     private final float lookSensitivity = lookSensitivity();
+    /** Y speed relative to X (PORT_OPTION_TOUCH_LOOK_VERTICAL, percent, 25-200; 100 when unset). */
+    private final float lookVertical = lookVertical();
+    /** PORT_OPTION_TOUCH_LOOK_INVERT_Y: drag up to look down. The sequencer's stick keeps its own axes. */
+    private final boolean lookInvertY = lookInvertY();
+    /** PORT_OPTION_TOUCH_SCALE (75-125%) and PORT_OPTION_TOUCH_OPACITY (30-100%). */
+    private final float controlScale = controlScale();
+    private final float controlOpacity = controlOpacity();
     private boolean frameQueued;
     private int sentButtons = -1, sentLX, sentLY, sentRX, sentRY;
     private boolean sentActive;
@@ -115,6 +128,7 @@ final class TouchPad extends View {
     TouchPad(Context context, String option) {
         super(context);
         mode = "always".equals(option) ? MODE_ALWAYS : MODE_AUTO;
+        compact = compactLayout();
         for (int i = 0; i < touches.length; ++i) touches[i] = new Touch();
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setTextAlign(Paint.Align.CENTER);
@@ -160,6 +174,7 @@ final class TouchPad extends View {
     private void show(boolean visible) {
         if (visible == shown) return;
         shown = visible;
+        if (!visible) extraShown = false;   // the + bank starts collapsed each time the pad comes back
         releaseAll();
         invalidate();
         send();
@@ -168,12 +183,13 @@ final class TouchPad extends View {
     private void releaseAll() {
         for (Touch t : touches) { t.id = -1; t.button = null; }
         moveX = moveY = lookDX = lookDY = lookX = lookY = 0;
+        moreId = -1;
         invalidate();
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         super.onSizeChanged(w, h, oldW, oldH);
-        unit = Math.min(w, h) / 400f;
+        unit = Math.min(w, h) / 400f * controlScale;
         float u = unit;
         stickRadius = 52 * u; stickHomeX = 115 * u; stickHomeY = h - 110 * u; stickSplit = w * 0.42f;
         float fx = w - 100 * u, fy = h - 110 * u, gap = 52 * u, face = 50 * u;
@@ -186,6 +202,8 @@ final class TouchPad extends View {
         place(DPAD_LEFT, dx - d, dy, d, d); place(DPAD_RIGHT, dx + d, dy, d, d);
         place(BACK, w / 2f - 50 * u, 24 * u, 70 * u, 26 * u); place(START, w / 2f + 50 * u, 24 * u, 70 * u, 26 * u);
         place(LTHUMB, 235 * u, h - 40 * u, 36 * u, 36 * u); place(RTHUMB, w - 230 * u, h - 40 * u, 36 * u, 36 * u);
+        // Compact mode's + sits in the D-pad's empty middle and reveals the buttons it hides.
+        moreX = dx; moreY = dy; moreR = 15 * u;
         // Between LS and RS, on the bottom edge: below the game's subtitles.
         toggleX = w / 2f; toggleY = h - 13 * u; toggleW = 40 * u; toggleH = 18 * u;
     }
@@ -208,6 +226,7 @@ final class TouchPad extends View {
             toggleId = -1;
             if (toggleHit(event.getX(index), event.getY(index))) {
                 userHidden = !userHidden;
+                if (userHidden) extraShown = false;
                 releaseAll();
                 send();
             }
@@ -221,8 +240,48 @@ final class TouchPad extends View {
         for (Button b : buttons) if (b.mask == mask) { b.x = x; b.y = y; b.w = w; b.h = h; }
     }
 
+    /** The bank compact mode hides until + is pressed: the D-pad, the stick clicks and Back. */
+    private static boolean extraButton(Button b) {
+        return b.mask == DPAD_UP || b.mask == DPAD_DOWN || b.mask == DPAD_LEFT || b.mask == DPAD_RIGHT ||
+            b.mask == LTHUMB || b.mask == RTHUMB || b.mask == BACK;
+    }
+
+    private boolean visible(Button b) { return !compact || extraShown || !extraButton(b); }
+
+    private boolean moreHit(float x, float y) {
+        return compact && Math.hypot(x - moreX, y - moreY) <= moreR + 8 * unit;
+    }
+
+    /** The + button: a finger that lands and lifts on it toggles the bank compact mode hides. */
+    private boolean moreTouch(MotionEvent event) {
+        if (!compact) return false;
+        int action = event.getActionMasked(), index = event.getActionIndex();
+        if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) && moreId < 0 &&
+            moreHit(event.getX(index), event.getY(index))) {
+            moreId = event.getPointerId(index);
+            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            return true;
+        }
+        if (moreId < 0 || event.getPointerId(index) != moreId) return action == MotionEvent.ACTION_MOVE && moreId >= 0 && event.getPointerCount() == 1;
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+            moreId = -1;
+            if (moreHit(event.getX(index), event.getY(index))) {
+                extraShown = !extraShown;
+                if (!extraShown) releaseExtra();
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_CANCEL) { moreId = -1; return true; }
+        return action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1;
+    }
+
+    /** A finger still holding a button the + bank just hid lets go of it. */
+    private void releaseExtra() {
+        for (Touch t : touches) if (t.id >= 0 && t.button != null && extraButton(t.button)) { t.id = -1; t.button = null; }
+    }
+
     private Button buttonAt(float x, float y, boolean faceOnly) {
-        for (Button b : buttons) if ((!faceOnly || b.face) && b.hit(x, y, faceOnly ? 0 : 6 * unit)) return b;
+        for (Button b : buttons) if (visible(b) && (!faceOnly || b.face) && b.hit(x, y, faceOnly ? 0 : 6 * unit)) return b;
         return null;
     }
 
@@ -242,9 +301,12 @@ final class TouchPad extends View {
         if (!shown) return menu && menuTouch(event);
         if (toggleTouch(event)) { invalidate(); return true; }
         if (userHidden) return menu && menuTouch(event);
+        if (moreTouch(event)) { send(); invalidate(); return true; }
         int action = event.getActionMasked(), index = event.getActionIndex();
+        boolean redraw = false;
         switch (action) {
         case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: {
+            redraw = true;
             Touch t = touch(-1);
             if (t == null) break;
             float x = event.getX(index), y = event.getY(index);
@@ -268,6 +330,7 @@ final class TouchPad extends View {
                     /* Past the rim the stick follows the thumb, so turning back answers at once. */
                     if (len > 1) { stickX += (dx - dx / len) * stickRadius; stickY += (dy - dy / len) * stickRadius; dx /= len; dy /= len; }
                     moveX = dx; moveY = -dy;
+                    redraw = true;
                 } else if (t.kind == KIND_LOOK) {
                     if (minigame) {
                         /* A stick about where the finger landed, held where the finger rests; past the
@@ -275,10 +338,15 @@ final class TouchPad extends View {
                         float dx = (t.x - t.startX) / stickRadius, dy = (t.y - t.startY) / stickRadius, len = (float) Math.hypot(dx, dy);
                         if (len > 1) { t.startX += (dx - dx / len) * stickRadius; t.startY += (dy - dy / len) * stickRadius; dx /= len; dy /= len; }
                         lookX = dx; lookY = -dy;
+                        redraw = true;
                     } else { lookDX += t.x - t.lastX; lookDY += t.y - t.lastY; queueFrame(); }
                 } else if (t.button != null && t.button.face && !t.button.hit(t.x, t.y, 4 * unit)) {
                     Button next = buttonAt(t.x, t.y, true);
-                    if (next != null && next != t.button) { t.button = next; performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); }
+                    if (next != null && next != t.button) {
+                        t.button = next;
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        redraw = true;
+                    }
                 }
                 t.lastX = t.x; t.lastY = t.y;
             }
@@ -288,17 +356,21 @@ final class TouchPad extends View {
             if (t != null) {
                 if (t.kind == KIND_STICK) moveX = moveY = 0;
                 else if (t.kind == KIND_LOOK && minigame) lookX = lookY = 0;
+                if (t.kind != KIND_LOOK || minigame) redraw = true;
                 t.id = -1; t.button = null;
             }
             break;
         }
         case MotionEvent.ACTION_CANCEL:
             releaseAll();
+            redraw = true;
             break;
         default: break;
         }
         send();
-        invalidate();
+        /* A camera-only drag changes nothing this view draws (the right side is the game's view),
+           so skip the full redraw; the stick and minigame sticks still redraw while they move. */
+        if (redraw) invalidate();
         return true;
     }
 
@@ -401,13 +473,58 @@ final class TouchPad extends View {
         }
     }
 
+    /** PORT_OPTION_TOUCH_LOOK_VERTICAL: vertical camera speed as a percent of the horizontal one. */
+    private static float lookVertical() {
+        try {
+            String value = android.system.Os.getenv("PORT_OPTION_TOUCH_LOOK_VERTICAL");
+            int percent = value == null ? 100 : Integer.parseInt(value.trim());
+            return Math.max(25, Math.min(200, percent)) / 100f;
+        } catch (NumberFormatException e) {
+            return 1f;
+        }
+    }
+
+    private static boolean lookInvertY() {
+        String value = android.system.Os.getenv("PORT_OPTION_TOUCH_LOOK_INVERT_Y");
+        return value != null && ("1".equals(value) || "true".equalsIgnoreCase(value));
+    }
+
+    /** PORT_OPTION_TOUCH_SCALE, percent 75-125; 100 when unset. */
+    private static float controlScale() {
+        try {
+            String value = android.system.Os.getenv("PORT_OPTION_TOUCH_SCALE");
+            int percent = value == null ? 100 : Integer.parseInt(value.trim());
+            return Math.max(75, Math.min(125, percent)) / 100f;
+        } catch (NumberFormatException e) {
+            return 1f;
+        }
+    }
+
+    /** PORT_OPTION_TOUCH_OPACITY, percent 30-100; 100 when unset. */
+    private static float controlOpacity() {
+        try {
+            String value = android.system.Os.getenv("PORT_OPTION_TOUCH_OPACITY");
+            int percent = value == null ? 100 : Integer.parseInt(value.trim());
+            return Math.max(30, Math.min(100, percent)) / 100f;
+        } catch (NumberFormatException e) {
+            return 1f;
+        }
+    }
+
+    /** The launcher's touch_layout (PORT_OPTION_TOUCH_LAYOUT): "complete" keeps every button, else compact. */
+    private static boolean compactLayout() {
+        String value = android.system.Os.getenv("PORT_OPTION_TOUCH_LAYOUT");
+        return value == null || !"complete".equalsIgnoreCase(value.trim());
+    }
+
     /** The camera stick from the finger's speed: about 7 units a frame turns at full rate (at 100%). */
     private void stepLook() {
         if (minigame) return;   // the camera finger sets the stick itself
         boolean looking = false;
         for (Touch t : touches) looking |= t.id >= 0 && t.kind == KIND_LOOK;
         float scale = lookSensitivity / (7 * unit);
-        float targetX = clamp(lookDX * scale), targetY = clamp(-lookDY * scale);
+        float targetX = clamp(lookDX * scale), targetY = clamp(-lookDY * scale * lookVertical);
+        if (lookInvertY) targetY = -targetY;
         lookDX = lookDY = 0;
         float keep = looking ? 0.45f : 0.2f;
         lookX = lookX * keep + targetX * (1 - keep);
@@ -442,22 +559,41 @@ final class TouchPad extends View {
         for (Touch t : touches) stickHeld |= t.id >= 0 && t.kind == KIND_STICK;
         float cx = stickHeld ? stickX : stickHomeX, cy = stickHeld ? stickY : stickHomeY;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(stickHeld ? 0x40FFFFFF : 0x24FFFFFF);
+        paintColor(stickHeld ? 0x40FFFFFF : 0x24FFFFFF);
         canvas.drawCircle(cx, cy, stickRadius, paint);
-        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paint.setColor(0x60FFFFFF);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paintColor(0x60FFFFFF);
         canvas.drawCircle(cx, cy, stickRadius, paint);
-        paint.setStyle(Paint.Style.FILL); paint.setColor(stickHeld ? 0xA0FFFFFF : 0x50FFFFFF);
+        paint.setStyle(Paint.Style.FILL); paintColor(stickHeld ? 0xA0FFFFFF : 0x50FFFFFF);
         canvas.drawCircle(cx + moveX * stickRadius, cy - moveY * stickRadius, stickRadius * 0.45f, paint);
         if (minigame) for (Touch t : touches) {
             if (t.id < 0 || t.kind != KIND_LOOK) continue;
-            paint.setStyle(Paint.Style.FILL); paint.setColor(0x40FFFFFF);
+            paint.setStyle(Paint.Style.FILL); paintColor(0x40FFFFFF);
             canvas.drawCircle(t.startX, t.startY, stickRadius, paint);
-            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paint.setColor(0x60FFFFFF);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paintColor(0x60FFFFFF);
             canvas.drawCircle(t.startX, t.startY, stickRadius, paint);
-            paint.setStyle(Paint.Style.FILL); paint.setColor(0xA0FFFFFF);
+            paint.setStyle(Paint.Style.FILL); paintColor(0xA0FFFFFF);
             canvas.drawCircle(t.startX + lookX * stickRadius, t.startY - lookY * stickRadius, stickRadius * 0.45f, paint);
         }
-        for (Button b : buttons) drawButton(canvas, b, (held & b.mask) != 0);
+        for (Button b : buttons) if (visible(b)) drawButton(canvas, b, (held & b.mask) != 0);
+        if (compact) drawMore(canvas);
+    }
+
+    /** Paint a colour with the launcher's opacity applied to its own alpha. */
+    private void paintColor(int argb) {
+        paint.setColor(argb);
+        if (controlOpacity != 1f) paint.setAlpha(Math.round((argb >>> 24) * controlOpacity));
+    }
+
+    /** Compact mode's +: it reveals or hides the D-pad, stick clicks and Back that sit around it. */
+    private void drawMore(Canvas canvas) {
+        boolean pressed = moreId >= 0;
+        paint.setStyle(Paint.Style.FILL); paintColor(pressed ? 0x90FFFFFF : 0x38000000);
+        canvas.drawCircle(moreX, moreY, moreR, paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paintColor(0x80FFFFFF);
+        canvas.drawCircle(moreX, moreY, moreR, paint);
+        paint.setStyle(Paint.Style.FILL); paintColor(pressed ? 0xFFFFFFFF : 0xB0FFFFFF);
+        paint.setTextSize(18 * unit);
+        canvas.drawText(extraShown ? "−" : "+", moreX, moreY + 6 * unit, paint);
     }
 
     /** The hide/show button: a pad-styled pill with a double chevron, down to hide the pad, up to bring it back. */
@@ -465,11 +601,11 @@ final class TouchPad extends View {
         boolean pressed = toggleId >= 0;
         rect.set(toggleX - toggleW / 2, toggleY - toggleH / 2, toggleX + toggleW / 2, toggleY + toggleH / 2);
         float radius = toggleH / 2;
-        paint.setStyle(Paint.Style.FILL); paint.setColor(pressed ? 0x90FFFFFF : 0x38000000);
+        paint.setStyle(Paint.Style.FILL); paintColor(pressed ? 0x90FFFFFF : 0x38000000);
         canvas.drawRoundRect(rect, radius, radius, paint);
-        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paint.setColor(0x80FFFFFF);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit); paintColor(0x80FFFFFF);
         canvas.drawRoundRect(rect, radius, radius, paint);
-        paint.setColor(pressed ? 0xFFFFFFFF : 0xB0FFFFFF);
+        paintColor(pressed ? 0xFFFFFFFF : 0xB0FFFFFF);
         paint.setStrokeWidth(2 * unit); paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeJoin(Paint.Join.ROUND);
         float half = 6 * unit, rise = 2.5f * unit, gap = 4 * unit, dir = userHidden ? -1 : 1;   // down: hide
         for (int k = 0; k < 2; ++k) {
@@ -484,15 +620,15 @@ final class TouchPad extends View {
 
     private void drawButton(Canvas canvas, Button b, boolean pressed) {
         int fill = pressed ? (b.face ? (b.color & 0x00FFFFFF) | 0xC0000000 : 0x90FFFFFF) : 0x38000000;
-        paint.setStyle(Paint.Style.FILL); paint.setColor(fill);
+        paint.setStyle(Paint.Style.FILL); paintColor(fill);
         if (b.round) canvas.drawCircle(b.x, b.y, b.w / 2, paint);
         else { rect.set(b.x - b.w / 2, b.y - b.h / 2, b.x + b.w / 2, b.y + b.h / 2); canvas.drawRoundRect(rect, 8 * unit, 8 * unit, paint); }
         paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit);
-        paint.setColor(b.face ? (b.color & 0x00FFFFFF) | 0xB0000000 : 0x80FFFFFF);
+        paintColor(b.face ? (b.color & 0x00FFFFFF) | 0xB0000000 : 0x80FFFFFF);
         if (b.round) canvas.drawCircle(b.x, b.y, b.w / 2, paint);
         else canvas.drawRoundRect(rect, 8 * unit, 8 * unit, paint);
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(pressed ? 0xFFFFFFFF : b.face ? (b.color & 0x00FFFFFF) | 0xD0000000 : 0xB0FFFFFF);
+        paintColor(pressed ? 0xFFFFFFFF : b.face ? (b.color & 0x00FFFFFF) | 0xD0000000 : 0xB0FFFFFF);
         float size = b.label.length() > 2 ? 11 * unit : b.face ? 24 * unit : 15 * unit;
         paint.setTextSize(size);
         canvas.drawText(b.label, b.x, b.y + size * 0.36f, paint);

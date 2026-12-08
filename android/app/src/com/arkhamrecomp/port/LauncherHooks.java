@@ -13,9 +13,14 @@ import com.arkhamrecomp.port.launcher.PortHooks;
  *  agree; the game check asks for BmGame's cooked packages and localization. Runs in the launcher's
  *  process: no GameActivity, no native library. */
 public final class LauncherHooks implements PortHooks {
+    /** The internal settings file both processes share; the external folder only for the one-time import. */
+    private static PortPreferences preferences(Context context) throws IOException {
+        return new PortPreferences(context.getFilesDir(), context.getExternalFilesDir(null));
+    }
+
     @Override public String renderer(Context context) {
         try {
-            return new PortPreferences(context.getExternalFilesDir(null)).getString("renderer", null);
+            return preferences(context).getString("renderer", null);
         } catch (IOException error) {
             return null;
         }
@@ -23,7 +28,7 @@ public final class LauncherHooks implements PortHooks {
 
     @Override public void setRenderer(Context context, String mode) {
         try {
-            PortPreferences preferences = new PortPreferences(context.getExternalFilesDir(null));
+            PortPreferences preferences = preferences(context);
             preferences.put("renderer", mode);
             preferences.save();
         } catch (IOException error) {
@@ -36,7 +41,7 @@ public final class LauncherHooks implements PortHooks {
         if (!"game".equals(part) || folder == null || !folder.isDirectory()) return Collections.emptyList();
         String language = "INT";
         try {
-            language = new PortPreferences(context.getExternalFilesDir(null)).getString("language",
+            language = preferences(context).getString("language",
                 GameSettings.defaultLanguage(folder, java.util.Locale.getDefault()));
         } catch (IOException error) {
             android.util.Log.w("Arkham", "launcher: language setting: " + error);

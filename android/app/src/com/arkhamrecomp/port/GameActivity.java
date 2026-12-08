@@ -91,7 +91,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private boolean touchOnly;
     private PortPreferences portPreferences;
     private final ExecutorService settingsIO = Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicBoolean settingsSaveQueued =
+        new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile Runnable settingsSaveComplete;
     private boolean settingsRefreshPending;
+    private int settingsTicks;
     private boolean surfaceReady, started;
     private String renderer;
     private int powerTicks;
@@ -149,6 +153,22 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
+    /** The port identity (a random virtual adapter MAC, never a physical one) used to live in the
+     *  shared files directory; keep it when settings move to private storage. */
+    private void adoptPortIdentity() {
+        File internal = new File(getFilesDir(), "port-adapter-v1.bin");
+        File external = getExternalFilesDir(null);
+        if (internal.exists() || external == null) return;
+        File legacy = new File(external, "port-adapter-v1.bin");
+        if (!legacy.isFile()) return;
+        try {
+            java.nio.file.Files.copy(legacy.toPath(), internal.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException | RuntimeException error) {
+            android.util.Log.w("Arkham", "port identity: " + error);
+        }
+    }
+
     /** A start the game refuses before native code: shown here and on the launcher's card. */
     private void refuse(String message) {
         status.setText(message);
@@ -165,10 +185,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void savePortSettings(Runnable complete) {
+        if (complete != null) settingsSaveComplete = complete;
+        /* The values live in memory and PortPreferences.save() writes all of them: a save already
+           queued (or running) will include this change, so do not queue another identical one. */
+        if (!settingsSaveQueued.compareAndSet(false, true)) return;
         settingsIO.execute(() -> {
+            settingsSaveQueued.set(false);
             try {
                 portPreferences.save();
-                handler.post(() -> { if (complete != null && !isFinishing()) complete.run(); });
+                Runnable done = settingsSaveComplete;
+                settingsSaveComplete = null;
+                handler.post(() -> { if (done != null && !isFinishing()) done.run(); });
             } catch (IOException error) {
                 handler.post(() -> Toast.makeText(this, say("Could not save the settings: ", "Не удалось сохранить настройки: ",
                     "Die Einstellungen konnten nicht gespeichert werden: ", "Nie udało się zapisać ustawień: ") + error.getMessage(),
@@ -249,6 +276,25 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         return GameSettings.nearestRate(60, rates);
     }
 
+    /** A launcher option (port.json) as Launch.attach() exported it: PORT_OPTION_<KEY>, empty when absent. */
+    private static String launcherOption(String key) {
+        String value = android.system.Os.getenv("PORT_OPTION_" + key.toUpperCase(java.util.Locale.ROOT));
+        return value == null || value.isEmpty() ? null : value;
+    }
+
+    /** A launcher switch; "1" is on and "0" is off (port_env.h). The port's own preference is the fallback. */
+    private static boolean launcherFlag(String key, boolean fallback) {
+        String value = launcherOption(key);
+        return value == null ? fallback : !("0".equals(value) || "false".equalsIgnoreCase(value));
+    }
+
+    /** "optimal" (the port's native replacements) or "exact" (the original recompiled code). */
+    private int executionMode() {
+        String mode = launcherOption("execution_mode");
+        if (mode == null) return portPreferences.getInt("executionMode", 0) == 1 ? 1 : 0;
+        return "exact".equalsIgnoreCase(mode) || "1".equals(mode) ? 1 : 0;
+    }
+
     /** The screen rate to ask for: the lowest one at or above the cap, so a 30 or 40 fps cap keeps 60 Hz. */
     private int displayRateFor(int cap) {
         int[] rates = displayRates();
@@ -270,7 +316,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private final Runnable progress = new Runnable() {
         @Override public void run() {
             if (!started) return;
-            refreshPortSettings();
+            /* Once a second is enough for settings edited outside this process (they now live in
+               private storage) and halves the polling. */
+            if ((settingsTicks++ & 1) == 0) refreshPortSettings();
             if (powerTicks++ % 60 == 0) updatePowerSnapshot();
             int result = nativeStatus();
             if (result == Integer.MAX_VALUE) {
@@ -386,10 +434,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             android.util.Log.w("Arkham", "launcher: " + noLauncher);
         }
         attachArchive();
+        adoptPortIdentity();
         try {
-            PortCrypto.init(getExternalFilesDir(null));
+            PortCrypto.init(getFilesDir());
             SystemInfo.gpuStrings = GameActivity::nativeGpuStrings;
-            portPreferences = new PortPreferences(getExternalFilesDir(null));
+            portPreferences = new PortPreferences(getFilesDir(), getExternalFilesDir(null));
         }
         catch (IOException error) {
             if (launch != null) launch.failed(error.getMessage());
@@ -518,11 +567,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 "Die Spieleinstellungen konnten nicht vorbereitet werden: ", "Nie udało się przygotować ustawień gry: ") + error.getMessage());
             return;
         }
-        int error = nativePostfx(portPreferences.getBoolean("fsr1",false),portPreferences.getBoolean("antialias",false));
+        int error = nativePostfx(launcherFlag("fsr1", portPreferences.getBoolean("fsr1", false)),
+            launcherFlag("antialias", portPreferences.getBoolean("antialias", false)));
         if (error == 0) error = nativeConfigure(fpsLimit(), getIntent().getIntExtra("queryWaitUs", 0),
             getIntent().getIntExtra("precacheWaitUs", 50), getIntent().getBooleanExtra("benchmark", false));
         if (error == 0) error = nativeStart(userdata.getAbsolutePath(), renderer, getIntent().getBooleanExtra("fixedSeed", false), renderWidth, renderHeight,
-            portPreferences.getInt("executionMode", 0) == 1 ? 1 : 0);
+            executionMode());
         if (error != 0) {
             refuse(say("Could not start the game thread: ", "Не удалось запустить игровой поток: ",
                 "Der Spiel-Thread konnte nicht gestartet werden: ", "Nie udało się uruchomić wątku gry: ") + error);
@@ -532,7 +582,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         /* The launcher's FPS counter (1: DXVK's fps and frametimes items, 2: with the system lines), the
            same overlay with every renderer. DXVK's own HUD stays available through userdata/dxvk.conf. */
         String counter = android.system.Os.getenv("PORT_OPTION_FPS_COUNTER");
-        if (counter == null) counter = "1";   /* started without the launcher: on */
+        if (counter == null) counter = "0";   /* started without the launcher: off */
         if ("1".equals(counter) || "2".equals(counter)) {
             SystemInfo system = "2".equals(counter) ? new SystemInfo(this, renderer, displayWidth, displayHeight, fpsLimit(),
                 getDisplay() != null ? getDisplay().getRefreshRate() : 0) : null;
