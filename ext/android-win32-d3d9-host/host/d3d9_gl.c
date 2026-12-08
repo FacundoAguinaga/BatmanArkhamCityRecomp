@@ -672,11 +672,19 @@ static GLenum address(uint32_t a)
     }
 }
 
+static void sampler_key(const uint32_t *ss, int no_filter, uint32_t levels, uint32_t lod, uint32_t *key)
+{
+    key[0] = ss[1]; key[1] = ss[2]; key[2] = ss[3]; key[3] = ss[4];
+    key[4] = no_filter ? 1 : ss[5]; key[5] = no_filter ? 1 : ss[6];
+    key[6] = no_filter ? (ss[7] ? 1u : 0u) : ss[7];
+    key[7] = ss[10]; key[8] = ss[9] > lod ? ss[9] : lod;
+    (void)levels;
+}
+
 static GLuint sampler_for(const uint32_t *ss, int no_filter, uint32_t levels, uint32_t lod)
 {
-    uint32_t key[9] = { ss[1], ss[2], ss[3], ss[4], no_filter ? 1 : ss[5], no_filter ? 1 : ss[6],
-        no_filter ? (ss[7] ? 1u : 0u) : ss[7], ss[10], ss[9] > lod ? ss[9] : lod };
-    (void)levels;
+    uint32_t key[9];
+    sampler_key(ss, no_filter, levels, lod, key);
     for (int i = 0; i < sampler_count; ++i) if (!memcmp(sampler_cache[i].key, key, sizeof key)) return sampler_cache[i].sampler;
     GLuint s;
     glGenSamplers(1, &s);
@@ -709,6 +717,15 @@ static GLuint sampler_for(const uint32_t *ss, int no_filter, uint32_t levels, ui
  * the bindings that changed: Mali revalidates at the draw for every binding
  * call, changed or not. Texture uploads bind on a unit of their own
  * (d3d_gl_upload_unit); deleted textures and buffers are forgotten. */
+
+/* The sampler a slot's effective state last resolved to: sampler states change
+ * far less often than draws bind them, so a direct per-slot hit avoids the
+ * linear search of the shared cache below on almost every draw. The key is
+ * the exact one sampler_for hashes (effective sampler state, filter class,
+ * level count and LOD), so a hit is the same sampler a search would return.
+ * Cleared with the shared cache in gl_device_destroy. */
+typedef struct { uint32_t key[9]; GLuint sampler; int valid; } slot_sampler_entry;
+static slot_sampler_entry slot_sampler[20];
 
 static void activate_unit(GLuint unit)
 {
@@ -745,17 +762,31 @@ static void bind_texture(d3d_device *d, int slot, GLuint unit)
         unit_target[unit] = t->target;
     }
     int no_filter = t->fmt->depth || (t->fmt->is_float && t->fmt->gl_bits / (t->fmt->format == GL_RED ? 1 : t->fmt->format == GL_RG ? 2 : 4) >= 32);
+    /* No mip chain: D3D samples level 0 whatever MIPFILTER says. */
+    const uint32_t *ss = d->st.ss[slot];
+    uint32_t flat[14];
     if (t->levels < 2) {
-        /* No mip chain: D3D samples level 0 whatever MIPFILTER says. */
-        uint32_t ss[14];
-        memcpy(ss, d->st.ss[slot], sizeof ss);
-        ss[7] = 0;
-        GLuint sampler = sampler_for(ss, no_filter, t->levels, TEX_RT(t)->rt_lod);
-        if (unit_sampler[unit] != sampler) { glBindSampler(unit, sampler); unit_sampler[unit] = sampler; }
-    } else {
-        GLuint sampler = sampler_for(d->st.ss[slot], no_filter, t->levels, TEX_RT(t)->rt_lod);
-        if (unit_sampler[unit] != sampler) { glBindSampler(unit, sampler); unit_sampler[unit] = sampler; }
+        memcpy(flat, ss, sizeof flat);
+        flat[7] = 0;
+        ss = flat;
     }
+    /* The shared cache's key for this exact state: a per-slot hit skips its
+     * linear search. */
+    uint32_t lod = TEX_RT(t)->rt_lod;
+    uint32_t key[9];
+    sampler_key(ss, no_filter, t->levels, lod, key);
+    GLuint sampler;
+    if (slot >= 0 && slot < 20 && slot_sampler[slot].valid && !memcmp(slot_sampler[slot].key, key, sizeof key))
+        sampler = slot_sampler[slot].sampler;
+    else {
+        sampler = sampler_for(ss, no_filter, t->levels, lod);
+        if (slot >= 0 && slot < 20) {
+            memcpy(slot_sampler[slot].key, key, sizeof key);
+            slot_sampler[slot].sampler = sampler;
+            slot_sampler[slot].valid = 1;
+        }
+    }
+    if (unit_sampler[unit] != sampler) { glBindSampler(unit, sampler); unit_sampler[unit] = sampler; }
 }
 
 /* Dedicated CPU-only capture; the general render trace performs readbacks. */
@@ -2081,6 +2112,7 @@ static void gl_device_destroy(void)
     for (int i = 0; i < sampler_count; ++i) glDeleteSamplers(1, &sampler_cache[i].sampler);
     memset(sampler_cache, 0, sizeof sampler_cache);
     sampler_count = 0;
+    memset(slot_sampler, 0, sizeof slot_sampler);
     memset(unit_tex, 0, sizeof unit_tex);
     memset(unit_sampler, 0, sizeof unit_sampler);
     memset(unit_target, 0, sizeof unit_target);
