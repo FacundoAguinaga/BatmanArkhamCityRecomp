@@ -14,6 +14,8 @@
 #include <ctype.h>
 #include <dirent.h>
 #include <fcntl.h>
+#include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -283,6 +285,32 @@ static char *alpha_test_source(const char *src, int mode)
     return out;
 }
 
+/* The packed RGBA8 depth shader below needs D3D float precision throughout
+ * (fix_color_shadow); other pixel shaders may run their ALU in mediump. */
+static int is_color_shadow(const char *src)
+{
+    const char *compare = "\tps_r0.xyz = ((ps_r0.w > 0.5) ? ps_r0.xyz : ps_r1.xyz);";
+    return strstr(src, "uniform sampler2D ps_s1;") && strstr(src, "ps_r0.w = clamp((ps_t1.w + -ps_t2.z) * 4.0, 0.0, 1.0);") &&
+        strstr(src, "ps_r0.w = ps_c4.w + ps_r0.w;") && strstr(src, compare);
+}
+
+/* Fragment-shader precision experiment (Mali FP16 ALU is ~2x FP32): 0 keeps
+ * the shipped highp (default), 1 restores the generated mediump float
+ * default while samplers stay highp, 2 keeps everything as generated
+ * (diagnosis only). VOID_PS_PRECISION, read once. Programs are keyed by
+ * their final GLSL, so both arms coexist in the binary cache. */
+static int ps_precision_choice = -1;
+static int ps_precision(void)
+{
+    int choice = __atomic_load_n(&ps_precision_choice, __ATOMIC_RELAXED);
+    if (choice < 0) {
+        const char *text = getenv("VOID_PS_PRECISION");
+        choice = text && atoi(text) >= 1 && atoi(text) <= 2 ? atoi(text) : 0;
+        __atomic_store_n(&ps_precision_choice, choice, __ATOMIC_RELAXED);
+    }
+    return choice;
+}
+
 static char *fix_pixel_precision(const char *src)
 {
     const char *old = "precision mediump float;", *at = strstr(src, old);
@@ -290,6 +318,14 @@ static char *fix_pixel_precision(const char *src)
     /* Depth comparisons need D3D's float precision, including the texture read. */
     const char *precision = "precision highp float;\nprecision highp sampler2D;\n"
                             "precision highp samplerCube;\nprecision highp sampler3D;";
+    if (ps_precision() == 1 && !is_color_shadow(src)) {
+        /* Mediump ALU, highp sampling: varyings stay highp (fix_pixel_varyings)
+         * and the packed-depth shadow shader above keeps its highp fix. */
+        precision = "precision mediump float;\nprecision highp sampler2D;\n"
+                    "precision highp samplerCube;\nprecision highp sampler3D;";
+    } else if (ps_precision() == 2) {
+        return strdup(src);
+    }
     size_t head = (size_t)(at - src);
     char *out = (char *)malloc(strlen(src) + strlen(precision) + 1);
     memcpy(out, src, head);
@@ -300,11 +336,9 @@ static char *fix_pixel_precision(const char *src)
 
 static char *fix_color_shadow(const char *src)
 {
-    const char *compare = "\tps_r0.xyz = ((ps_r0.w > 0.5) ? ps_r0.xyz : ps_r1.xyz);";
     /* A verified terrain shadow shader stores depth in an RGBA8 atlas's alpha. */
-    if (!strstr(src, "uniform sampler2D ps_s1;") ||
-        !strstr(src, "ps_r0.w = clamp((ps_t1.w + -ps_t2.z) * 4.0, 0.0, 1.0);") ||
-        !strstr(src, "ps_r0.w = ps_c4.w + ps_r0.w;") || !strstr(src, compare)) return strdup(src);
+    if (!is_color_shadow(src)) return strdup(src);
+    const char *compare = "\tps_r0.xyz = ((ps_r0.w > 0.5) ? ps_r0.xyz : ps_r1.xyz);";
     const char *helper =
         "float vpShadowCoverage(vec2 uv, float reference, float bias) {\n"
         " vec2 size = vec2(textureSize(ps_s1, 0)), p = uv * size - 0.5;\n"
