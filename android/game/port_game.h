@@ -26,6 +26,11 @@
 /* The arguments after the executable when nothing else gives a command line (the launcher builds its own,
  * android_main.c). No map argument: the game opens its front end. */
 #define PORT_GAME_ARGS "-forcelogflush"
+/* The benchmark's travel URL (FE_Benchmark in DefaultGame.ini): starting the
+ * game with it runs the benchmark map directly instead of the front end.
+ * PORT_BENCHMARK_URL (Java intent extra / launcher) selects it. */
+#define PORT_BENCHMARK_URL \
+    "batentry?Area=benchmark_01,Steel,Steel_A1,Museum,Court,OW?DisableFrameSmoothing?Benchmark?NoFadeIn?Causeevent=PlayCam?Flags=Challenge"
 /* The game's data and userdata when no launcher passes folders (the command-line build). */
 #define PORT_GAME_STORAGE "/sdcard/ArkhamCity"
 

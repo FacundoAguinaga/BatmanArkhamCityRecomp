@@ -424,10 +424,15 @@ JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeStart)(JNIEnv *env, jclass t
     snprintf(render_size, sizeof render_size, "%d", selected_fps);
     if (setenv("VOID_FPS_LIMIT", render_size, 1) || setenv("DXVK_FRAME_RATE", render_size, 1)) return errno;
     /* The game's own arguments (port_game.h). The resolution is the game's own (its ini); the Android surface
-     * scales the frame to the screen. */
-    char command_line[256];
+     * scales the frame to the screen. PORT_BENCHMARK_URL starts the benchmark
+     * map directly ("auto" names the built-in FE_Benchmark URL, anything else
+     * is a literal travel URL for tests); empty boots the frontend. */
+    const char *benchmark = getenv("PORT_BENCHMARK_URL");
+    const char *benchmark_url = benchmark && *benchmark ? (!strcmp(benchmark, "auto") ? PORT_BENCHMARK_URL : benchmark) : NULL;
+    char command_line[512];
     int command_size = snprintf(command_line, sizeof command_line,
-        "\"" PORT_GAME_EXE_PATH "\" " PORT_GAME_ARGS "%s%s",
+        "\"" PORT_GAME_EXE_PATH "\"%s%s " PORT_GAME_ARGS "%s%s",
+        benchmark_url ? " " : "", benchmark_url ? benchmark_url : "",
         skip_intro() ? " -nostartupmovies" : "", fixed_seed ? " -fixedseed" : "");
     if (command_size < 0 || command_size >= (int)sizeof command_line) return EOVERFLOW;
     if (setenv("VOID_COMMAND_LINE", command_line, 1)) return errno;

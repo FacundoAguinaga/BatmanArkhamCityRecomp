@@ -580,6 +580,15 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         }
         int error = nativePostfx(launcherFlag("fsr1", portPreferences.getBoolean("fsr1", false)),
             launcherFlag("antialias", portPreferences.getBoolean("antialias", false)));
+        /* The benchmark map instead of the frontend (am start ... --ez benchmark true):
+         * the URL lives in native code (port_game.h); here only the switch. */
+        if (getIntent().getBooleanExtra("benchmark", false)) {
+            try {
+                android.system.Os.setenv("PORT_BENCHMARK_URL", "auto", true);
+            } catch (android.system.ErrnoException unset) {
+                android.util.Log.w("Arkham", "benchmark switch: " + unset);
+            }
+        }
         /* The launcher's shader precision (port.json "shader_precision"); the intent extra of the
          * same name (am start ... --es shaderPrecision medium) wins for tests without the launcher. */
         String precision = getIntent().getStringExtra("shaderPrecision");
