@@ -3,7 +3,7 @@
   {
    "name": "batman",
    "file": "BatmanAC.exe",
-   "sha256": "40b5b02bff2f430c5a288f4093246721d8d0fb2e0e8ea5e53eef00aaef531a62",
+   "sha256": "f2a117d3809d4735fb7aa9078a23cbd7658359a912d3a883c53006f75044ebd0",
    "base": "0x400000",
    "exe": true,
    "path": "BatmanAC.exe",
@@ -12,7 +12,7 @@
   {
    "name": "msvcr90",
    "file": "msvcr90.dll",
-   "sha256": "1e984b8d06618ed54733d00a2a3f44fde4c6cb11d9a2e4635c7c0312cde7b91a",
+   "sha256": "8e7fe1a1f3550c479ffd86a77bc9d10686d47f8727025bb891d8f4f0259354c8",
    "base": "0x78520000",
    "exe": false,
    "path": "msvcr90.dll",
@@ -21,7 +21,7 @@
   {
    "name": "msvcp90",
    "file": "msvcp90.dll",
-   "sha256": "8ec03abe0a14325804b3d8819f0c3f3400b379105eca7452306f53c93408f238",
+   "sha256": "06918cf99ad26cd6cf106881c0d5bdb212dc0bac4549805c9f5906e3d03d152c",
    "base": "0x78480000",
    "exe": false,
    "path": "msvcp90.dll",

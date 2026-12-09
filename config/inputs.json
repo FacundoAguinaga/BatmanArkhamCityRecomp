@@ -4,8 +4,8 @@
  "modules": [
   {
    "path": "BatmanAC.exe",
-   "size": 20573512,
-   "sha256": "40b5b02bff2f430c5a288f4093246721d8d0fb2e0e8ea5e53eef00aaef531a62",
+   "size": 20567040,
+   "sha256": "f2a117d3809d4735fb7aa9078a23cbd7658359a912d3a883c53006f75044ebd0",
    "machine": "0x14c",
    "image_base": "0x400000",
    "entry_point": "0x10ec449",
@@ -13,8 +13,8 @@
   },
   {
    "path": "msvcr90.dll",
-   "size": 656272,
-   "sha256": "1e984b8d06618ed54733d00a2a3f44fde4c6cb11d9a2e4635c7c0312cde7b91a",
+   "size": 653136,
+   "sha256": "8e7fe1a1f3550c479ffd86a77bc9d10686d47f8727025bb891d8f4f0259354c8",
    "machine": "0x14c",
    "image_base": "0x78520000",
    "entry_point": "0x78542d40",
@@ -22,8 +22,8 @@
   },
   {
    "path": "msvcp90.dll",
-   "size": 572816,
-   "sha256": "8ec03abe0a14325804b3d8819f0c3f3400b379105eca7452306f53c93408f238",
+   "size": 569680,
+   "sha256": "06918cf99ad26cd6cf106881c0d5bdb212dc0bac4549805c9f5906e3d03d152c",
    "machine": "0x14c",
    "image_base": "0x78480000",
    "entry_point": "0x784b9dc7",
