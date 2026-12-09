@@ -470,6 +470,44 @@
       ]
     },
     {
+      "key": "shader_precision",
+      "page": "diagnostics",
+      "type": "choice",
+      "default": "high",
+      "title": {
+        "en": "Shader precision",
+        "ru": "Точность шейдеров",
+        "de": "Shader-Präzision",
+        "pl": "Precyzja shaderów"
+      },
+      "hint": {
+        "en": "Medium runs pixel math at half precision: faster on mobile GPUs, but it can show banding or wrong lighting. Use High if Medium shows any visual glitch.",
+        "ru": "«Средняя» считает пиксели с половинной точностью: быстрее на мобильных GPU, но возможны полосы или неверное освещение. Используйте «Высокую», если «Средняя» даёт артефакты.",
+        "de": "Mittel rechnet Pixel mit halber Genauigkeit: schneller auf mobilen GPUs, kann aber Streifen oder falsche Beleuchtung zeigen. Hoch verwenden, wenn Mittel Fehler zeigt.",
+        "pl": "Średnia liczy piksele z połową precyzji: szybciej na mobilnych GPU, ale możliwe są pasma lub błędne oświetlenie. Użyj Wysokiej, jeśli Średnia daje artefakty."
+      },
+      "choices": [
+        {
+          "value": "high",
+          "title": {
+            "en": "High (recommended)",
+            "ru": "Высокая (рекомендуется)",
+            "de": "Hoch (empfohlen)",
+            "pl": "Wysoka (zalecane)"
+          }
+        },
+        {
+          "value": "medium",
+          "title": {
+            "en": "Medium (experimental, faster)",
+            "ru": "Средняя (экспериментально, быстрее)",
+            "de": "Mittel (experimentell, schneller)",
+            "pl": "Średnia (eksperymentalna, szybsza)"
+          }
+        }
+      ]
+    },
+    {
       "key": "crash_monitor",
       "page": "diagnostics",
       "type": "bool",

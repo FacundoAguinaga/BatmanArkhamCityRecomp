@@ -365,6 +365,12 @@ static void *run_game(void *unused)
     return NULL;
 }
 
+JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativePrecision)(JNIEnv *env, jclass cls, jboolean medium)
+{
+    (void)env; (void)cls;
+    return setenv("VOID_PS_PRECISION", medium ? "1" : "0", 1) ? errno : 0;
+}
+
 JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeConfigure)(JNIEnv *env, jclass type, jint fps, jint query_wait_us, jint precache_wait_us, jboolean benchmark)
 {
     (void)env; (void)type;

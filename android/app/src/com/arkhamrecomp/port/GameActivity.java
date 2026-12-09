@@ -39,6 +39,7 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     static native void nativeSurface(Surface surface);
     static native int nativeStart(String userdata, String renderer, boolean fixedSeed, int renderWidth, int renderHeight, int executionMode);
     static native int nativePostfx(boolean fsr1, boolean antialias);
+    static native int nativePrecision(boolean medium);
     static native int nativeStatus();
     static native void nativePause(boolean paused);
     static native void nativeKey(int vk, boolean down);
@@ -579,6 +580,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         }
         int error = nativePostfx(launcherFlag("fsr1", portPreferences.getBoolean("fsr1", false)),
             launcherFlag("antialias", portPreferences.getBoolean("antialias", false)));
+        /* The launcher's shader precision (port.json "shader_precision"); the intent extra of the
+         * same name (am start ... --es shaderPrecision medium) wins for tests without the launcher. */
+        String precision = getIntent().getStringExtra("shaderPrecision");
+        if (precision == null) precision = launcherOption("shader_precision");
+        if (error == 0) error = nativePrecision("medium".equalsIgnoreCase(precision));
         if (error == 0) error = nativeConfigure(fpsLimit(), getIntent().getIntExtra("queryWaitUs", 0),
             getIntent().getIntExtra("precacheWaitUs", 50), getIntent().getBooleanExtra("benchmark", false));
         if (error == 0) error = nativeStart(userdata.getAbsolutePath(), renderer, getIntent().getBooleanExtra("fixedSeed", false), renderWidth, renderHeight,
