@@ -16,16 +16,16 @@ ROOT = Path(__file__).resolve().parents[1]
 ANALYSIS = local_paths.analysis_dir()
 SOURCES = {
     "batman": ("functions_aug.json", "seeds_*.json"),
-    "msvcr90": ("crt/msvcr90_functions.json", None), "msvcp90": ("crt/msvcp90_functions.json", None),
-    "nvtt": ("crt/nvtt_functions.json", None),
-    "physxloader": ("physx/PhysXLoader_functions.json", None), "physxcore": ("physx/PhysXCore_functions.json", None),
-    "physxcooking": ("physx/PhysXCooking_functions.json", None),
-    "physxdevice": ("physx/PhysXDevice_functions.json", None),
-    "physxextensions": ("physx/PhysXExtensions_functions.json", None),
-    "cudart": ("physx/cudart32_30_9_functions.json", None),
-    "apexframework": ("physx/ApexFramework_x86_functions.json", None),
-    "apexclothing": ("physx/APEX_Clothing_x86_functions.json", None),
-    "apexdestructible": ("physx/APEX_Destructible_x86_functions.json", None),
+    "msvcr90": ("crt/msvcr90_functions.json", "seeds_crt_*.json"), "msvcp90": ("crt/msvcp90_functions.json", "seeds_crt_*.json"),
+    "nvtt": ("crt/nvtt_functions.json", "seeds_nvtt_*.json"),
+    "physxloader": ("physx/PhysXLoader_functions.json", "seeds_physxloader_*.json"), "physxcore": ("physx/PhysXCore_functions.json", "seeds_physxcore_*.json"),
+    "physxcooking": ("physx/PhysXCooking_functions.json", "seeds_physxcooking_*.json"),
+    "physxdevice": ("physx/PhysXDevice_functions.json", "seeds_physxdevice_*.json"),
+    "physxextensions": ("physx/PhysXExtensions_functions.json", "seeds_physxextensions_*.json"),
+    "cudart": ("physx/cudart32_30_9_functions.json", "seeds_cudart_*.json"),
+    "apexframework": ("physx/ApexFramework_x86_functions.json", "seeds_apexframework_*.json"),
+    "apexclothing": ("physx/APEX_Clothing_x86_functions.json", "seeds_apexclothing_*.json"),
+    "apexdestructible": ("physx/APEX_Destructible_x86_functions.json", "seeds_apexdestructible_*.json"),
 }
 # disasm32 also took text the VC9 linker keeps in .text for code: the export and import directories (msvcp90's
 # 160 KB of decorated names decode as one "function"). Starts inside a data directory are dropped.

@@ -103,6 +103,17 @@ final class ArkhamConfig {
     /** The localization folders of BmGame/Localization the launcher offers (port.json "game_language"). */
     static final String[] LANGUAGES = {"INT", "FRA", "DEU", "ITA", "ESN", "ESM", "POR", "POL", "RUS", "JPN", "KOR"};
 
+    /** Texture streaming without visual change: evict what is not seen sooner
+     *  (less pool pressure, fewer forced reloads of visible textures) and
+     *  swap mips instantly instead of fading (no blend pass). */
+    static Map<String, String> streaming() {
+        LinkedHashMap<String, String> v = new LinkedHashMap<>();
+        v.put("OnlyStreamInTextures", "True");
+        v.put("MipFadeInSpeed0", "0");
+        v.put("MipFadeInSpeed1", "0");
+        return v;
+    }
+
     /** Applies the options to both files under userdata; returns how many files changed. */
     static int apply(File userdata, String resolution, String graphics) throws IOException {
         return apply(userdata, resolution, graphics, null);
@@ -118,6 +129,8 @@ final class ArkhamConfig {
         Map<String, Map<String, String>> sections = new LinkedHashMap<>();
         Map<String, String> video = settings(resolution, graphics);
         if (!video.isEmpty()) sections.put("SystemSettings", video);
+        Map<String, String> streaming = streaming();
+        if (!video.isEmpty() && !streaming.isEmpty()) sections.put("TextureStreaming", streaming);
         if (language != null && Arrays.asList(LANGUAGES).contains(language))
             sections.put("Engine.Engine", Collections.singletonMap("Language", language));
         if (fps > 0) {
