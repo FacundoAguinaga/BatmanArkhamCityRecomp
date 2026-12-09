@@ -216,6 +216,10 @@ static void machine_acquire(void)
 {
     __atomic_add_fetch(&machine_acquires, 1, __ATOMIC_RELAXED);
     uint32_t c = 0;
+    /* Untimed fast path: a clock_gettime on each of the hundreds of thousands
+     * of shims a second cost ~10% of a game thread (the timer the statistics
+     * below keep). Only contended acquires pay for timestamps. */
+    t_lock_since_ns = 0;
     if (!__atomic_compare_exchange_n(&hostlock, &c, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
         uint64_t start = now_ns();
         int taken = 0;
@@ -233,9 +237,9 @@ static void machine_acquire(void)
             }
         }
         t_lock_wait_ns += now_ns() - start;
+        t_lock_since_ns = now_ns();
     }
     t_machine_owned = 1;
-    t_lock_since_ns = now_ns();
     /* Android may reset affinity when the app changes lifecycle state. */
     pin_guest_thread();
 }
@@ -243,7 +247,7 @@ static void machine_acquire(void)
 static void machine_release(void)
 {
     t_machine_owned = 0;
-    t_lock_held_ns += now_ns() - t_lock_since_ns;
+    if (t_lock_since_ns) t_lock_held_ns += now_ns() - t_lock_since_ns;
     if (__atomic_exchange_n(&hostlock, 0, __ATOMIC_RELEASE) == 2) hostlock_futex(FUTEX_WAKE, 1);
 }
 
@@ -1299,10 +1303,11 @@ static void big_cores_init(void)
 
 static void pin_guest_thread(void)
 {
-    /* At most once a second per thread: machine_acquire runs at every shim call with RECOMP_THREADED (hundreds of
-     * thousands a second, Direct3D's above all), and a sched_setaffinity each time cost the render thread over half
-     * its time in the kernel. Android's lifecycle affinity resets are rare. */
-    static __thread uint64_t pinned_ns;
+    /* Checked at most every 1024th call per thread: machine_acquire runs at every shim call with RECOMP_THREADED
+     * (hundreds of thousands a second, Direct3D's above all), and even the cache lookup's own clock_gettime
+     * showed up in profiles. Android's lifecycle affinity resets are rare. */
+    static __thread uint64_t pinned_calls, pinned_ns;
+    if ((++pinned_calls & 1023u) != 0) return;
     uint64_t now = now_ns();
     if (pinned_ns && now - pinned_ns < 1000000000ull) return;
     pinned_ns = now;
