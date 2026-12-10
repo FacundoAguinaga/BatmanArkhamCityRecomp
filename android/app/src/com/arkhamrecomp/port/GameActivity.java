@@ -590,6 +590,19 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 android.util.Log.w("Arkham", "benchmark switch: " + unset);
             }
         }
+        /* The render thread's cores (port.json "render_cores"); the intent extra of the
+         * same name wins for tests without the launcher. The host reads it when the
+         * render thread settles on its cores, after the GL context exists. */
+        String renderCores = getIntent().getStringExtra("rtCores");
+        if (renderCores == null) renderCores = launcherOption("render_cores");
+        if (renderCores != null && ("auto".equals(renderCores) || "big".equals(renderCores) ||
+                "next".equals(renderCores) || "any".equals(renderCores))) {
+            try {
+                android.system.Os.setenv("VOID_RT_CORES", renderCores, true);
+            } catch (android.system.ErrnoException unset) {
+                android.util.Log.w("Arkham", "render cores: " + unset);
+            }
+        }
         /* The launcher's shader precision (port.json "shader_precision"); the intent extra of the
          * same name (am start ... --es shaderPrecision medium) wins for tests without the launcher. */
         String precision = getIntent().getStringExtra("shaderPrecision");

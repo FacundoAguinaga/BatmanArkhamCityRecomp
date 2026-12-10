@@ -549,6 +549,62 @@
       ]
     },
     {
+      "key": "render_cores",
+      "page": "diagnostics",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Render thread cores",
+        "ru": "Ядра потока рендера",
+        "de": "Render-Thread-Kerne",
+        "pl": "Rdzenie wątku renderowania"
+      },
+      "hint": {
+        "en": "Which CPU cores draw the frames. Auto follows the device: biggest cores on two-tier chips, middle cores with three tiers or one big core. Only change it to diagnose a slowdown.",
+        "ru": "На каких ядрах рисуются кадры. «Авто» следует устройству: старшие ядра на двухъярусных чипах, средние — на трёхъярусных или с одним большим ядром. Меняйте только для диагностики замедлений.",
+        "de": "Auf welchen CPU-Kernen die Frames gezeichnet werden. Auto folgt dem Gerät: größte Kerne bei Zwei-Ebenen-Chips, mittlere bei Drei-Ebenen oder einem großen Kern. Nur zur Diagnose von Verlangsamungen ändern.",
+        "pl": "Na których rdzeniach rysowane są klatki. Auto podąża za urządzeniem: największe rdzenie na układach dwupoziomowych, środkowe na trójpoziomowych lub z jednym dużym rdzeniem. Zmieniaj tylko w celu diagnostyki spowolnień."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto (recommended)",
+            "ru": "Авто (рекомендуется)",
+            "de": "Auto (empfohlen)",
+            "pl": "Auto (zalecane)"
+          }
+        },
+        {
+          "value": "big",
+          "title": {
+            "en": "Biggest cores",
+            "ru": "Старшие ядра",
+            "de": "Größte Kerne",
+            "pl": "Największe rdzenie"
+          }
+        },
+        {
+          "value": "next",
+          "title": {
+            "en": "Middle cores",
+            "ru": "Средние ядра",
+            "de": "Mittlere Kerne",
+            "pl": "Środkowe rdzenie"
+          }
+        },
+        {
+          "value": "any",
+          "title": {
+            "en": "Any core (scheduler decides)",
+            "ru": "Любое ядро (решает планировщик)",
+            "de": "Beliebiger Kern (Scheduler entscheidet)",
+            "pl": "Dowolny rdzeń (decyduje harmonogram)"
+          }
+        }
+      ]
+    },
+    {
       "key": "crash_monitor",
       "page": "diagnostics",
       "type": "bool",
