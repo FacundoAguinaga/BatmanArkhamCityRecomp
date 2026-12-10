@@ -570,98 +570,121 @@ static GLenum stencil_op(uint32_t op)
 
 static float u2f(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
 
-typedef struct {
-    uint32_t rs[33], viewport[4], scissor[4];
-    float range[2];
-    uint32_t depth[3];
-} raster_state_key;
-static raster_state_key raster_state_held;
+/* Split memos: one changed field used to re-send every call (~28 in the worst
+ * case). Each group is compared and applied on its own; groups whose inputs
+ * did not change cost one memcmp. depth[] fans out to the groups that read
+ * the depth target, which is fine: the target changes per pass, not per draw. */
+typedef struct { uint32_t rs[3], ds[3]; } raster_depth_key;          /* rs[7,23,14] + depth[] */
+typedef struct { uint32_t rs[9]; } raster_blend_key;                 /* rs[27,19,20,171,206,207,208,209,193] */
+typedef struct { uint32_t rs[19], scissor[4], ds[2]; } raster_face_key;
+typedef struct { uint32_t viewport[4]; float range[2]; uint32_t rs[2], ds[2]; } raster_target_key;
+static raster_depth_key raster_depth_held;
+static raster_blend_key raster_blend_held;
+static raster_face_key raster_face_held;
+static raster_target_key raster_target_held;
 
 void d3d_gl_apply_state(d3d_device *d)
 {
     const uint32_t *rs = d->st.rs;
-    raster_state_key key = {
-        { rs[7], rs[23], rs[14], rs[27], rs[19], rs[20], rs[171], rs[206], rs[207], rs[208], rs[209], rs[193],
-          rs[22], rs[52], rs[56], rs[57], rs[58], rs[53], rs[54], rs[55], rs[185], rs[189], rs[186], rs[187],
-          rs[188], rs[59], rs[168], rs[190], rs[191], rs[192], rs[174], rs[195], rs[175] },
-        {0}, {0}, {0},
-        { d->ds != NULL, d->ds && d->ds->fmt && d->ds->fmt->stencil,
-          d->ds && d->ds->fmt && d->ds->fmt->bits == 16 }
-    };
-    ui_rect(d, d->st.viewport, key.viewport);
-    ui_rect(d, d->st.scissor, key.scissor);
-    memcpy(key.range, d->st.viewport_z, sizeof key.range);
-    if (raster_state_valid && !memcmp(&key, &raster_state_held, sizeof key)) return;
-    raster_state_held = key;
+    uint32_t ds_present = d->ds != NULL, ds_stencil = ds_present && d->ds->fmt && d->ds->fmt->stencil;
+    uint32_t ds_16 = ds_present && d->ds->fmt && d->ds->fmt->bits == 16;
+    int valid = raster_state_valid;
     raster_state_valid = 1;
-    /* Depth */
-    if (rs[7] && d->ds) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
-    glDepthFunc(compare(rs[23]));
-    glDepthMask(rs[14] ? GL_TRUE : GL_FALSE);
-    /* Blend */
-    if (rs[27]) {
-        glEnable(GL_BLEND);
-        uint32_t src = rs[19], dst = rs[20];
-        if (src == 12) { src = 5; dst = 6; } else if (src == 13) { src = 6; dst = 5; }
-        uint32_t asrc = src, adst = dst, aop = rs[171];
-        if (rs[206]) {
-            asrc = rs[207]; adst = rs[208]; aop = rs[209];
-            if (asrc == 12) { asrc = 5; adst = 6; } else if (asrc == 13) { asrc = 6; adst = 5; }
+    { /* Depth */
+        raster_depth_key key = { { rs[7], rs[23], rs[14] }, { ds_present, ds_stencil, ds_16 } };
+        if (!valid || memcmp(&key, &raster_depth_held, sizeof key)) {
+            raster_depth_held = key;
+            if (rs[7] && d->ds) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+            glDepthFunc(compare(rs[23]));
+            glDepthMask(rs[14] ? GL_TRUE : GL_FALSE);
         }
-        glBlendFuncSeparate(blend_factor(src, 0), blend_factor(dst, 0), blend_factor(asrc, 1), blend_factor(adst, 1));
-        glBlendEquationSeparate(blend_op(rs[171]), blend_op(aop));
-        uint32_t bf = rs[193];
-        glBlendColor(((bf >> 16) & 255) / 255.0f, ((bf >> 8) & 255) / 255.0f, (bf & 255) / 255.0f, (bf >> 24) / 255.0f);
-    } else {
-        glDisable(GL_BLEND);
     }
-    /* Cull: D3D clockwise is GL counter-clockwise in the flipped targets. */
-    glFrontFace(GL_CCW);
-    if (rs[22] == 1) glDisable(GL_CULL_FACE);
-    else { glEnable(GL_CULL_FACE); glCullFace(rs[22] == 2 ? GL_FRONT : GL_BACK); }
-    /* Stencil */
-    if (rs[52] && d->ds && d->ds->fmt && d->ds->fmt->stencil) {
-        glEnable(GL_STENCIL_TEST);
-        glStencilFuncSeparate(GL_FRONT, compare(rs[56]), (GLint)rs[57], rs[58]);
-        glStencilOpSeparate(GL_FRONT, stencil_op(rs[53]), stencil_op(rs[54]), stencil_op(rs[55]));
-        if (rs[185]) {
-            glStencilFuncSeparate(GL_BACK, compare(rs[189]), (GLint)rs[57], rs[58]);
-            glStencilOpSeparate(GL_BACK, stencil_op(rs[186]), stencil_op(rs[187]), stencil_op(rs[188]));
-        } else {
-            glStencilFuncSeparate(GL_BACK, compare(rs[56]), (GLint)rs[57], rs[58]);
-            glStencilOpSeparate(GL_BACK, stencil_op(rs[53]), stencil_op(rs[54]), stencil_op(rs[55]));
+    { /* Blend */
+        raster_blend_key key = { { rs[27], rs[19], rs[20], rs[171], rs[206], rs[207], rs[208], rs[209], rs[193] } };
+        if (!valid || memcmp(&key, &raster_blend_held, sizeof key)) {
+            raster_blend_held = key;
+            if (rs[27]) {
+                glEnable(GL_BLEND);
+                uint32_t src = rs[19], dst = rs[20];
+                if (src == 12) { src = 5; dst = 6; } else if (src == 13) { src = 6; dst = 5; }
+                uint32_t asrc = src, adst = dst, aop = rs[171];
+                if (rs[206]) {
+                    asrc = rs[207]; adst = rs[208]; aop = rs[209];
+                    if (asrc == 12) { asrc = 5; adst = 6; } else if (asrc == 13) { asrc = 6; adst = 5; }
+                }
+                glBlendFuncSeparate(blend_factor(src, 0), blend_factor(dst, 0), blend_factor(asrc, 1), blend_factor(adst, 1));
+                glBlendEquationSeparate(blend_op(rs[171]), blend_op(aop));
+                uint32_t bf = rs[193];
+                glBlendColor(((bf >> 16) & 255) / 255.0f, ((bf >> 8) & 255) / 255.0f, (bf & 255) / 255.0f, (bf >> 24) / 255.0f);
+            } else {
+                glDisable(GL_BLEND);
+            }
         }
-        glStencilMask(rs[59]);
-    } else {
-        glDisable(GL_STENCIL_TEST);
     }
-    /* Colour write masks */
-    static const int mask_state[4] = { 168, 190, 191, 192 };
-    for (int i = 0; i < 4; ++i) {
-        uint32_t m = rs[mask_state[i]];
-        glColorMaski((GLuint)i, (m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0);
+    { /* Cull, stencil, colour write masks and scissor */
+        raster_face_key key;
+        key.rs[0] = rs[22]; key.rs[1] = rs[52]; key.rs[2] = rs[56]; key.rs[3] = rs[57]; key.rs[4] = rs[58];
+        key.rs[5] = rs[53]; key.rs[6] = rs[54]; key.rs[7] = rs[55]; key.rs[8] = rs[185]; key.rs[9] = rs[189];
+        key.rs[10] = rs[186]; key.rs[11] = rs[187]; key.rs[12] = rs[188]; key.rs[13] = rs[59]; key.rs[14] = rs[168];
+        key.rs[15] = rs[190]; key.rs[16] = rs[191]; key.rs[17] = rs[192]; key.rs[18] = rs[174];
+        ui_rect(d, d->st.scissor, key.scissor);
+        key.ds[0] = ds_present; key.ds[1] = ds_stencil;
+        if (!valid || memcmp(&key, &raster_face_held, sizeof key)) {
+            raster_face_held = key;
+            /* Cull: D3D clockwise is GL counter-clockwise in the flipped targets. */
+            glFrontFace(GL_CCW);
+            if (rs[22] == 1) glDisable(GL_CULL_FACE);
+            else { glEnable(GL_CULL_FACE); glCullFace(rs[22] == 2 ? GL_FRONT : GL_BACK); }
+            if (rs[52] && ds_stencil) {
+                glEnable(GL_STENCIL_TEST);
+                glStencilFuncSeparate(GL_FRONT, compare(rs[56]), (GLint)rs[57], rs[58]);
+                glStencilOpSeparate(GL_FRONT, stencil_op(rs[53]), stencil_op(rs[54]), stencil_op(rs[55]));
+                if (rs[185]) {
+                    glStencilFuncSeparate(GL_BACK, compare(rs[189]), (GLint)rs[57], rs[58]);
+                    glStencilOpSeparate(GL_BACK, stencil_op(rs[186]), stencil_op(rs[187]), stencil_op(rs[188]));
+                } else {
+                    glStencilFuncSeparate(GL_BACK, compare(rs[56]), (GLint)rs[57], rs[58]);
+                    glStencilOpSeparate(GL_BACK, stencil_op(rs[53]), stencil_op(rs[54]), stencil_op(rs[55]));
+                }
+                glStencilMask(rs[59]);
+            } else {
+                glDisable(GL_STENCIL_TEST);
+            }
+            static const int mask_state[4] = { 168, 190, 191, 192 };
+            for (int i = 0; i < 4; ++i) {
+                uint32_t m = rs[mask_state[i]];
+                glColorMaski((GLuint)i, (m & 1) != 0, (m & 2) != 0, (m & 4) != 0, (m & 8) != 0);
+            }
+            if (rs[174]) {
+                glEnable(GL_SCISSOR_TEST);
+                ui_scissor(d, (int)d->st.scissor[0], (int)d->st.scissor[1], (int)d->st.scissor[2], (int)d->st.scissor[3]);
+            } else {
+                glDisable(GL_SCISSOR_TEST);
+            }
+        }
     }
-    /* Scissor */
-    if (rs[174]) {
-        glEnable(GL_SCISSOR_TEST);
-        ui_scissor(d, (int)d->st.scissor[0], (int)d->st.scissor[1], (int)d->st.scissor[2], (int)d->st.scissor[3]);
-    } else {
-        glDisable(GL_SCISSOR_TEST);
+    { /* Viewport, depth range and depth bias */
+        raster_target_key key;
+        ui_rect(d, d->st.viewport, key.viewport);
+        memcpy(key.range, d->st.viewport_z, sizeof key.range);
+        key.rs[0] = rs[195]; key.rs[1] = rs[175];
+        key.ds[0] = ds_present; key.ds[1] = ds_16;
+        if (!valid || memcmp(&key, &raster_target_held, sizeof key)) {
+            raster_target_held = key;
+            float bias = u2f(rs[195]), slope = u2f(rs[175]);
+            if (bias != 0.0f || slope != 0.0f) {
+                glEnable(GL_POLYGON_OFFSET_FILL);
+                float scale = ds_16 ? 65535.0f : 16777215.0f;
+                glPolygonOffset(slope, bias * scale);
+            } else {
+                glDisable(GL_POLYGON_OFFSET_FILL);
+            }
+            uint32_t viewport[4];
+            ui_rect(d, d->st.viewport, viewport);
+            glViewport((GLint)viewport[0], (GLint)viewport[1], (GLsizei)viewport[2], (GLsizei)viewport[3]);
+            glDepthRangef(d->st.viewport_z[0], d->st.viewport_z[1]);
+        }
     }
-    /* Depth bias */
-    float bias = u2f(rs[195]), slope = u2f(rs[175]);
-    if (bias != 0.0f || slope != 0.0f) {
-        glEnable(GL_POLYGON_OFFSET_FILL);
-        float scale = (d->ds && d->ds->fmt && d->ds->fmt->bits == 16) ? 65535.0f : 16777215.0f;
-        glPolygonOffset(slope, bias * scale);
-    } else {
-        glDisable(GL_POLYGON_OFFSET_FILL);
-    }
-    /* Viewport */
-    uint32_t viewport[4];
-    ui_rect(d, d->st.viewport, viewport);
-    glViewport((GLint)viewport[0], (GLint)viewport[1], (GLsizei)viewport[2], (GLsizei)viewport[3]);
-    glDepthRangef(d->st.viewport_z[0], d->st.viewport_z[1]);
 }
 
 /* ------------------------------------------------------------- samplers */
