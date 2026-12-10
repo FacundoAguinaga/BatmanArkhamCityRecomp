@@ -590,6 +590,16 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 android.util.Log.w("Arkham", "benchmark switch: " + unset);
             }
         }
+        /* Bulk recording for the offline GPU-native transcoder
+         * (am start ... --ez textureRecord true): writes each uploaded DXT bulk
+         * once to userdata/textures/requests. Capture run only. */
+        if (getIntent().getBooleanExtra("textureRecord", false)) {
+            try {
+                android.system.Os.setenv("VOID_TEXTURE_RECORD", "1", true);
+            } catch (android.system.ErrnoException unset) {
+                android.util.Log.w("Arkham", "texture record: " + unset);
+            }
+        }
         /* The render thread's cores (port.json "render_cores"); the intent extra of the
          * same name wins for tests without the launcher. The host reads it when the
          * render thread settles on its cores, after the GL context exists. */
