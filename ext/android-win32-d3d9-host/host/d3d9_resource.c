@@ -3,7 +3,9 @@
 #include "d3d9_internal.h"
 #include "d3d9_thread.inc"
 #include <errno.h>
+#include <sys/stat.h>
 #include <time.h>
+#include <unistd.h>
 
 
 /* ------------------------------------------------------------------ util */
@@ -13,6 +15,56 @@ static uint32_t mip_levels(uint32_t w, uint32_t h, uint32_t d)
     if (d > m) m = d;
     while (m > 1) { m >>= 1; ++n; }
     return n;
+}
+
+/* FNV-1a for content keys (shader cache uses its own copy). */
+static uint64_t fnv_bytes(uint64_t h, const void *data, size_t n)
+{
+    const uint8_t *p = (const uint8_t *)data;
+    for (size_t i = 0; i < n; ++i) { h ^= p[i]; h *= 1099511628211ull; }
+    return h;
+}
+
+/* Record block-compressed bulks for offline transcoding to GPU-native blocks
+ * (ASTC/ETC2 sidecar the upload path prefers): VOID_TEXTURE_RECORD=1 writes
+ * userdata/textures/requests/<hash>.dxt on full-level uploads. Off by
+ * default; a capture run's cost only. Capped so a long session cannot fill
+ * the disk. */
+static int texture_record_enabled(void)
+{
+    static int enabled = -1;
+    if (enabled < 0) {
+        const char *v = getenv("VOID_TEXTURE_RECORD");
+        enabled = v && *v == '1';
+    }
+    return enabled;
+}
+static uint64_t texture_records_written;
+#define TEXTURE_RECORD_MAX_FILES 8192u
+
+static void texture_record_request(uint32_t format, uint32_t w, uint32_t h, uint32_t level,
+    const uint8_t *bulk, uint32_t bytes)
+{
+    if (__atomic_load_n(&texture_records_written, __ATOMIC_RELAXED) >= TEXTURE_RECORD_MAX_FILES) return;
+    uint64_t h64 = fnv_bytes(1469598103934665603ull, &format, 4);
+    h64 = fnv_bytes(h64, &w, 4);
+    h64 = fnv_bytes(h64, &h, 4);
+    h64 = fnv_bytes(h64, bulk, bytes);
+    char dir[1100], path[1200];
+    snprintf(dir, sizeof dir, "%s/textures", void_data_dir());
+    mkdir(dir, 0775);
+    snprintf(dir, sizeof dir, "%s/textures/requests", void_data_dir());
+    snprintf(path, sizeof path, "%s/%016llx.dxt", dir, (unsigned long long)h64);
+    FILE *probe = fopen(path, "rb");
+    if (probe) { fclose(probe); return; }   /* already captured */
+    mkdir(dir, 0775);
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    uint32_t head[8] = { FOURCC('H', '5', 'R', 'Q'), 1, format, w, h, level, bytes, 0 };
+    int ok = fwrite(head, sizeof head, 1, f) == 1 && (!bytes || fwrite(bulk, bytes, 1, f) == 1);
+    if (fclose(f) != 0) ok = 0;
+    if (!ok) unlink(path);
+    else __atomic_fetch_add(&texture_records_written, 1u, __ATOMIC_RELAXED);
 }
 
 static void level_dims(uint32_t w, uint32_t h, uint32_t level, uint32_t *lw, uint32_t *lh)
@@ -614,6 +666,12 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
     if (t->target == GL_TEXTURE_3D) { slices = t->depth >> level; if (!slices) slices = 1; }
     uint32_t bytes = slices > 1 ? pitch * d3d_format_rows(t->fmt, h) * slices
                                 : pitch * (d3d_format_rows(t->fmt, h) - 1u) + d3d_format_pitch(t->fmt, w);
+    if (texture_record_enabled() && t->fmt->block_bytes && !x && !y) {
+        uint32_t lw, lh;
+        level_dims(t->width, t->height, level, &lw, &lh);
+        if (w == lw && h == lh)
+            texture_record_request(t->format, lw, lh, level, data, bytes);
+    }
     texture_upload_args *a = (texture_upload_args *)d3d_rt_begin(run_texture_upload, (uint32_t)sizeof *a + bytes);
     *a = (texture_upload_args){ t, face, level, x, y, w, h, pitch };
     memcpy(a + 1, data, bytes);
