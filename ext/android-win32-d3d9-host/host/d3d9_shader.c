@@ -1475,6 +1475,7 @@ int d3d_shader_bind(d3d_device *dev, d3d_shader *vs, d3d_shader *ps, uint32_t *a
 }
 
 void d3d_shader_forget_current(void) { current_program = NULL; }
+void *d3d_shader_current(void) { return current_program; }
 
 /* Frame tracing (d3d9_gl.c): the current program's vertex GLSL, once per
  * program, and the packed vertex constants it was given. */

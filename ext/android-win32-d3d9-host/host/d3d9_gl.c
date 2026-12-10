@@ -27,10 +27,18 @@ static GLenum unit_target[32];
 static int active_unit = -1;
 static uint64_t draw_calls;   /* for the per-frame statistics */
 static uint64_t vb_upload_calls, vb_upload_bytes, vb_upload_frame_bytes, vb_upload_peak_bytes, vb_sparse_calls, vb_sparse_saved;
-typedef struct { GLuint buffer; GLint size; GLenum type; GLboolean norm; GLsizei stride; uintptr_t offset; GLuint divisor; } attr_state;
-static attr_state attr_cache[16];
+/* Separate attribute format and binding (GL ES 3.1): an attribute's format and
+ * binding follow its program and declaration, its buffer follows its stream.
+ * Formats and bindings are sent once per program and declaration; each draw
+ * only binds the streams it reads. */
+static void *bind_program = (void *)-1;   /* never a live program: forces the first formats */
+static d3d_decl *bind_decl;
+static int bind_count, bind_usage[16], bind_index[16], bind_stream[16], bind_divisor[16];
+static int bind_uses_stream0;
+static GLuint bind_buffer[16];
+static uintptr_t bind_offset[16];
+static GLsizei bind_stride[16];
 static GLuint elem_buffer = FB_UNKNOWN;
-static int attr_cache_ready;
 static int raster_state_valid;
 static uint64_t frame_deadline_ns, frame_period_ns;       /* the game's thread: frame limiter */
 /* Render thread -> game: a window surface to present into; the limiter starts over. */
@@ -738,7 +746,7 @@ void d3d_gl_upload_unit(void) { activate_unit(upload_unit); }
 
 void d3d_gl_forget_buffer(GLuint buffer)
 {
-    for (int i = 0; i < 16; ++i) if (attr_cache[i].buffer == buffer) attr_cache[i].buffer = FB_UNKNOWN;
+    for (int i = 0; i < 16; ++i) if (bind_buffer[i] == buffer) bind_buffer[i] = FB_UNKNOWN;
     if (elem_buffer == buffer) elem_buffer = FB_UNKNOWN;
 }
 
@@ -975,6 +983,7 @@ static int draw_rebase(uint32_t base, uint32_t first, int indexed, int32_t *out_
 int d3d_shader_bind2(d3d_device *dev, d3d_shader *vs, d3d_shader *ps, int (*bgra)(d3d_device *, int, int),
     int *attr_count, const int **attr_usage, const int **attr_index, uint32_t *ps_samplers, uint32_t *vs_samplers,
     const int **ps_types, const int **vs_types);
+void *d3d_shader_current(void);
 void d3d_shader_upload(d3d_device *dev, float half_x, float half_y, int alpha_func, float alpha_ref, uint32_t srgb);
 
 /* The sRGB conversions the draw's D3D9 states ask for (d3d9_shader.c applies them): bit n
@@ -1393,11 +1402,10 @@ static int gl_draw(d3d_device *d, uint32_t primitive, uint32_t start_vertex, uin
     }
     uint32_t instances = (d->st.stream_freq[0] & 0x40000000u) ? (d->st.stream_freq[0] & 0x3FFFFFFFu) : 0;
     uint32_t first_vertex = 0, last_vertex = 0;
-    const d3d_vertex_element *elements[16];
     uint32_t stream_end[16] = {0}, stream_lo[16] = {0}, stream_bytes[16] = {0};
     int buffer_streams = 0, local_streams = 0;
     for (int i = 0; i < attr_count; ++i) {
-        const d3d_vertex_element *e = elements[i] = find_element(d, attr_usage[i], attr_index[i]);
+        const d3d_vertex_element *e = find_element(d, attr_usage[i], attr_index[i]);
         if (!e || (up_vertices && e->stream == 0)) continue;
         d3d_buffer *b = (d3d_buffer *)d->st.streams[e->stream];
         if (!b) continue;
@@ -1443,56 +1451,86 @@ static int gl_draw(d3d_device *d, uint32_t primitive, uint32_t start_vertex, uin
         }
     }
     uint32_t want = 0;
-    if (!attr_cache_ready) {
-        for (int i = 0; i < 16; ++i) attr_cache[i].buffer = FB_UNKNOWN;
-        attr_cache_ready = 1;
+    /* Attribute formats and bindings follow the program and declaration: resend
+     * them only when either changes (the fixed-function layout is rebuilt per
+     * draw, so it compares by value). The attribute to stream mapping is
+     * immutable for the pair and reused for the per-draw binds below. */
+    if (attr_count > 16) attr_count = 16;
+    void *cur_program = d3d_shader_current();
+    d3d_decl *decl = (d3d_decl *)d->st.decl;
+    if (cur_program != bind_program || decl != bind_decl || bind_count != attr_count ||
+        (cur_program == NULL && (memcmp(attr_usage, bind_usage, (size_t)attr_count * sizeof(int)) ||
+                                 memcmp(attr_index, bind_index, (size_t)attr_count * sizeof(int))))) {
+        bind_program = cur_program;
+        bind_decl = decl;
+        bind_count = attr_count;
+        bind_uses_stream0 = 0;
+        if (cur_program == NULL) {
+            memcpy(bind_usage, attr_usage, (size_t)attr_count * sizeof(int));
+            memcpy(bind_index, attr_index, (size_t)attr_count * sizeof(int));
+        }
+        for (int i = 0; i < attr_count; ++i) {
+            const d3d_vertex_element *e = find_element(d, attr_usage[i], attr_index[i]);
+            if (!e) { bind_stream[i] = -1; continue; }
+            const attr_format *f = &attr_formats[e->type];
+            glVertexAttribFormat((GLuint)i, f->size, f->type, f->norm, e->offset);
+            glVertexAttribBinding((GLuint)i, (GLuint)e->stream);
+            bind_stream[i] = e->stream;
+            if (e->stream == 0) bind_uses_stream0 = 1;
+        }
     }
-    GLuint array_buffer = FB_UNKNOWN;
+    /* Buffers follow the streams: rebind a stream only when its buffer, base
+     * or stride changed. Flushing uploads the stream's whole fetched range. */
+    uint32_t bound = 0;
+    for (unsigned s = 0; s < 16; ++s) {
+        int wanted = stream_end[s] != 0 || (up_vertices && s == 0 && bind_uses_stream0);
+        if (!wanted) continue;
+        GLuint buffer;
+        uintptr_t base;
+        GLsizei stride;
+        if (up_vertices && s == 0) {
+            buffer = up_buffer;
+            base = (uintptr_t)up_ring_at;
+            stride = (GLsizei)up_stride;
+        } else {
+            d3d_buffer *b = (d3d_buffer *)d->st.streams[s];
+            if (!b) continue;
+            int instanced = instances && (d->st.stream_freq[s] & 0x80000000u);
+            if (local_streams && (b->dirty_pages || (sparse_count && !instanced))) {
+                if (stream_ring[s] != UINT32_MAX) {
+                    buffer = ring_buffer;
+                    base = (uintptr_t)stream_ring[s];
+                } else {
+                    buffer = stream_vbos[s];
+                    base = 0;
+                }
+            } else {
+                buffer_flush_vertices(b, (uint64_t)d->st.stream_offset[s], d->st.stream_stride[s], stream_end[s],
+                    instanced ? 0 : first_vertex, instanced ? instances - 1u : last_vertex,
+                    instanced || vertex_bounds);
+                buffer = b->gl;
+                base = (uintptr_t)d->st.stream_offset[s];
+                if (local_streams && !instanced) base += (uintptr_t)first_vertex * d->st.stream_stride[s];
+            }
+            stride = (GLsizei)d->st.stream_stride[s];
+        }
+        bound |= 1u << s;
+        if (bind_buffer[s] != buffer || bind_offset[s] != base || bind_stride[s] != stride) {
+            glBindVertexBuffer(s, buffer, (GLintptr)base, stride);
+            bind_buffer[s] = buffer;
+            bind_offset[s] = base;
+            bind_stride[s] = stride;
+        }
+    }
     for (int i = 0; i < attr_count; ++i) {
-        const d3d_vertex_element *e = elements[i];
-        if (!e) {
+        int s = bind_stream[i];
+        if (s < 0 || !(bound & (1u << (unsigned)s))) {
             if (attr_usage[i] == 10) glVertexAttrib4f((GLuint)i, 1, 1, 1, 1);
             else glVertexAttrib4f((GLuint)i, 0, 0, 0, 1);
             continue;
         }
-        const attr_format *f = &attr_formats[e->type];
-        uintptr_t offset;
-        GLsizei stride;
-        GLuint buffer;
-        if (up_vertices && e->stream == 0) {
-            buffer = up_buffer;
-            offset = (uintptr_t)up_ring_at + e->offset;
-            stride = (GLsizei)up_stride;
-        } else {
-            d3d_buffer *b = (d3d_buffer *)d->st.streams[e->stream];
-            if (!b) { glVertexAttrib4f((GLuint)i, 0, 0, 0, 1); continue; }
-            int instanced = instances && (d->st.stream_freq[e->stream] & 0x80000000u);
-            if (local_streams && (b->dirty_pages || (sparse_count && !instanced))) {
-                if (stream_ring[e->stream] != UINT32_MAX) {
-                    buffer = ring_buffer; offset = (uintptr_t)stream_ring[e->stream] + e->offset;
-                } else {
-                    buffer = stream_vbos[e->stream]; offset = e->offset;
-                }
-            } else {
-                buffer_flush_vertices(b, (uint64_t)d->st.stream_offset[e->stream] + e->offset,
-                    d->st.stream_stride[e->stream], attr_bytes[e->type],
-                    instanced ? 0 : first_vertex, instanced ? instances - 1u : last_vertex,
-                    instanced || vertex_bounds);
-                buffer = b->gl;
-                offset = (uintptr_t)d->st.stream_offset[e->stream] + e->offset;
-                if (local_streams && !instanced) offset += (uintptr_t)first_vertex * d->st.stream_stride[e->stream];
-            }
-            stride = (GLsizei)d->st.stream_stride[e->stream];
-        }
-        attr_state *c = &attr_cache[i];
-        if (c->buffer != buffer || c->size != f->size || c->type != f->type || c->norm != f->norm || c->stride != stride ||
-            c->offset != offset) {
-            if (array_buffer != buffer) { glBindBuffer(GL_ARRAY_BUFFER, buffer); array_buffer = buffer; }
-            glVertexAttribPointer((GLuint)i, f->size, f->type, f->norm, stride, (const void *)offset);
-            c->buffer = buffer; c->size = f->size; c->type = f->type; c->norm = f->norm; c->stride = stride; c->offset = offset;
-        }
-        GLuint divisor = (instances && (d->st.stream_freq[e->stream] & 0x80000000u)) ? 1u : 0u;
-        if (c->divisor != divisor) { glVertexAttribDivisor((GLuint)i, divisor); c->divisor = divisor; }
+        GLuint divisor = (instances && (d->st.stream_freq[s] & 0x80000000u)) ? 1u : 0u;
+        if (bind_divisor[i] != (int)divisor) { glVertexAttribDivisor((GLuint)i, divisor); bind_divisor[i] = (int)divisor; }
         want |= 1u << i;
     }
     for (int i = 0; i < 16; ++i) {
@@ -2136,8 +2174,10 @@ static void gl_device_destroy(void)
     sparse_capacity = sparse_hash_capacity = sparse_data_capacity = 0;
     sparse_map = NULL; sparse_map_capacity = sparse_map_generation = 0;
     vao = up_vbo = up_ibo = 0;
-    memset(attr_cache, 0, sizeof attr_cache);
-    attr_cache_ready = 0;
+    bind_program = (void *)-1;
+    bind_decl = NULL;
+    memset(bind_buffer, 0, sizeof bind_buffer);
+    memset(bind_divisor, 0, sizeof bind_divisor);
     enabled_attribs = 0;
     elem_buffer = FB_UNKNOWN;
     trace_rt = NULL;
