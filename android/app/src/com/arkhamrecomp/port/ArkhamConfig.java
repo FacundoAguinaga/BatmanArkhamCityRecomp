@@ -105,12 +105,15 @@ final class ArkhamConfig {
 
     /** Texture streaming without visual change: evict what is not seen sooner
      *  (less pool pressure, fewer forced reloads of visible textures) and
-     *  swap mips instantly instead of fading (no blend pass). */
-    static Map<String, String> streaming() {
+     *  swap mips instantly instead of fading (no blend pass). The pool size in
+     *  MB ("game" leaves the default 1024). */
+    static Map<String, String> streaming(String poolSize) {
         LinkedHashMap<String, String> v = new LinkedHashMap<>();
         v.put("OnlyStreamInTextures", "True");
         v.put("MipFadeInSpeed0", "0");
         v.put("MipFadeInSpeed1", "0");
+        if (poolSize != null && poolSize.matches("[0-9]+"))
+            v.put("PoolSize", poolSize);
         return v;
     }
 
@@ -120,16 +123,21 @@ final class ArkhamConfig {
     }
 
     static int apply(File userdata, String resolution, String graphics, String language) throws IOException {
-        return apply(userdata, resolution, graphics, language, 0);
+        return apply(userdata, resolution, graphics, language, 0, null);
     }
 
     /** fps: the port's frame cap; above 60 the game's own smoother (MaxSmoothedFrameRate 62) would stop it
-     *  first, so its ceiling goes to the cap + 2 (62 at or below 60, the game's value). 0 leaves it. */
+     *  first, so its ceiling goes to the cap + 2 (62 at or below 60, the game's value). 0 leaves it.
+     *  poolSize: the texture streaming pool in MB ("game" or null leaves the default 1024). */
     static int apply(File userdata, String resolution, String graphics, String language, int fps) throws IOException {
+        return apply(userdata, resolution, graphics, language, fps, null);
+    }
+
+    static int apply(File userdata, String resolution, String graphics, String language, int fps, String poolSize) throws IOException {
         Map<String, Map<String, String>> sections = new LinkedHashMap<>();
         Map<String, String> video = settings(resolution, graphics);
         if (!video.isEmpty()) sections.put("SystemSettings", video);
-        Map<String, String> streaming = streaming();
+        Map<String, String> streaming = streaming(poolSize);
         if (!video.isEmpty() && !streaming.isEmpty()) sections.put("TextureStreaming", streaming);
         if (language != null && Arrays.asList(LANGUAGES).contains(language))
             sections.put("Engine.Engine", Collections.singletonMap("Language", language));

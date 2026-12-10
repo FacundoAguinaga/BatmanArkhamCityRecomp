@@ -571,7 +571,8 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                graphics and language options go into them here; "game" (or a start without the launcher) leaves the
                values of the game's own menu. */
             int written = ArkhamConfig.apply(userdata, resolution,
-                android.system.Os.getenv("PORT_OPTION_GRAPHICS"), android.system.Os.getenv("PORT_OPTION_GAME_LANGUAGE"), fpsLimit());
+                android.system.Os.getenv("PORT_OPTION_GRAPHICS"), android.system.Os.getenv("PORT_OPTION_GAME_LANGUAGE"), fpsLimit(),
+                android.system.Os.getenv("PORT_OPTION_TEXTURE_POOL"));
             if (written > 0) android.util.Log.i("Arkham", "launcher options written to " + written + " settings file(s)");
         } catch (IOException | IllegalArgumentException error) {
             refuse(say("Could not prepare the game's settings: ", "Не удалось подготовить настройки игры: ",

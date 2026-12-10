@@ -432,6 +432,47 @@
       }
     },
     {
+      "key": "texture_pool",
+      "page": "display",
+      "type": "choice",
+      "default": "game",
+      "title": {
+        "en": "Texture streaming pool",
+        "ru": "Пул потоковых текстур",
+        "de": "Textur-Streaming-Pool",
+        "pl": "Pula strumieniowanych tekstur"
+      },
+      "hint": {
+        "en": "How much memory the texture streamer may use. A smaller pool evicts unseen textures sooner and can smooth out loading hitches; \"As set in the game\" keeps the default 1024 MB.",
+        "ru": "Сколько памяти может использовать потоковая подгрузка текстур. Меньший пул быстрее выгружает невидимое и может сгладить подгрузки; «Как в игре» оставляет 1024 МБ по умолчанию.",
+        "de": "Wie viel Speicher das Textur-Streaming nutzen darf. Ein kleinerer Pool verdrängt Unsichtbares früher und kann Nachladeruckler glätten; „Wie im Spiel“ behält die standardmäßigen 1024 MB.",
+        "pl": "Ile pamięci może używać strumieniowanie tekstur. Mniejszy pul szybciej usuwa niewidoczne i może wygładzić doczytywanie; „Jak w grze” zostawia domyślne 1024 MB."
+      },
+      "choices": [
+        {
+          "value": "game",
+          "title": {
+            "en": "As set in the game",
+            "ru": "Как в игре",
+            "de": "Wie im Spiel",
+            "pl": "Jak w grze"
+          }
+        },
+        {
+          "value": "512",
+          "title": "512 MB"
+        },
+        {
+          "value": "768",
+          "title": "768 MB"
+        },
+        {
+          "value": "1536",
+          "title": "1536 MB"
+        }
+      ]
+    },
+    {
       "key": "execution_mode",
       "page": "diagnostics",
       "type": "choice",
