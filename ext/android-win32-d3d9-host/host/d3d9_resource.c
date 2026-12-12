@@ -254,6 +254,7 @@ static void run_set_storage(void *args)
                    (GLsizei)t->height);
     glTexParameteri(t->target, GL_TEXTURE_MAX_LEVEL, (GLint)t->levels - 1);
     apply_swizzle(t->target, t->fmt, t->usage);
+    t->applied_base_level = 0;
     d3d_gl_forget_texture(old);
     glDeleteTextures(1, &old);
     GLenum e = glGetError();
@@ -271,6 +272,9 @@ static void texture_set_storage(d3d_texture *t, const d3d_native_format *native)
     d3d_rt_call(run_set_storage, &a, sizeof a);
     t->native = native;
     t->native_lock_logged = 0;
+    t->native_has_level = 0;
+    t->native_min_level = 0;
+    t->native_max_level = 0;
 }
 
 COM_METHOD(surf, LockRect, 4)
@@ -527,6 +531,7 @@ d3d_texture *d3d_texture_new_native(d3d_device *dev, uint32_t rtype, uint32_t w,
     t->levels = levels; t->usage = usage; t->format = format; t->pool = pool;
     t->fmt = f;
     t->native = native;
+    t->native_guest = 1;
     t->faces = rtype == D3DRTYPE_CUBETEXTURE ? 6 : 1;
     t->target = rtype == D3DRTYPE_CUBETEXTURE ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
     t->autogen_filter = 2;
@@ -538,8 +543,16 @@ d3d_texture *d3d_texture_new_native(d3d_device *dev, uint32_t rtype, uint32_t w,
     return t;
 }
 
-/* Converted blocks of a whole level, copied after the arguments. */
-typedef struct { d3d_texture *t; uint32_t face, level, w, h, size; GLenum internal; } native_upload_args;
+/* Converted blocks of a whole level, either copied inline after the arguments
+ * (guest memory) or referenced directly via `external` (persistent read-only
+ * sidecar mmap, avoiding game-thread memcpy and page faults). */
+typedef struct {
+    d3d_texture *t;
+    uint32_t face, level, w, h, size;
+    GLenum internal;
+    int32_t max_level;          /* >= 0: update GL_TEXTURE_MAX_LEVEL after upload */
+    const uint8_t *external;    /* non-NULL: persistent pointer, no inline payload */
+} native_upload_args;
 
 static void run_native_upload(void *args)
 {
@@ -549,7 +562,9 @@ static void run_native_upload(void *args)
     d3d_gl_upload_unit();
     glBindTexture(t->target, t->gl);
     glCompressedTexSubImage2D(face_target(t, a->face), (GLint)a->level, 0, 0, (GLsizei)a->w, (GLsizei)a->h, a->internal,
-        (GLsizei)a->size, a + 1);
+        (GLsizei)a->size, a->external ? (const void *)a->external : (const void *)(a + 1));
+    if (a->max_level >= 0)
+        glTexParameteri(t->target, GL_TEXTURE_MAX_LEVEL, (GLint)a->max_level);
     GLenum e = glGetError();
     if (e) void_log("[d3d9] converted upload %ux%u level %u internal %04X: GL error %04X", a->w, a->h, a->level,
                     a->internal, e);
@@ -557,11 +572,12 @@ static void run_native_upload(void *args)
 }
 
 static void record_native_upload(d3d_texture *t, uint32_t face, uint32_t level, uint32_t w, uint32_t h,
-    const uint8_t *data, uint32_t size)
+    const uint8_t *data, uint32_t size, int32_t max_level, int persistent)
 {
-    native_upload_args *a = (native_upload_args *)d3d_rt_begin(run_native_upload, (uint32_t)sizeof *a + size);
-    *a = (native_upload_args){ t, face, level, w, h, size, t->native->internal };
-    memcpy(a + 1, data, size);
+    uint32_t inline_bytes = persistent ? 0u : size;
+    native_upload_args *a = (native_upload_args *)d3d_rt_begin(run_native_upload, (uint32_t)sizeof *a + inline_bytes);
+    *a = (native_upload_args){ t, face, level, w, h, size, t->native->internal, max_level, persistent ? data : NULL };
+    if (!persistent) memcpy(a + 1, data, size);
     d3d_rt_commit();
 }
 
@@ -576,7 +592,7 @@ void d3d_texture_upload_native(d3d_texture *t, uint32_t face, uint32_t level, co
                  d3d_native_size(t->native, w, h));
         return;
     }
-    record_native_upload(t, face, level, w, h, data, size);
+    record_native_upload(t, face, level, w, h, data, size, -1, 0);
 }
 
 uint32_t d3d_wrap_texture(d3d_texture *t)
@@ -647,7 +663,7 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
     const uint8_t *data, uint32_t pitch)
 {
     if (!TEX_RT(t)->has_gl || !w || !h) return;
-    if (t->native) {
+    if (t->native && t->native_guest) {
         uint32_t lw, lh;
         level_dims(t->width, t->height, level, &lw, &lh);
         uint32_t size = d3d_native_size(t->native, lw, lh);
@@ -657,20 +673,24 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
                          w, h, x, y, level);
             return;
         }
-        record_native_upload(t, face, level, lw, lh, data, size);
+        record_native_upload(t, face, level, lw, lh, data, size, -1, 0);
         (void)pitch;
         return;
     }
     /* Sidecar: static DXT levels the offline bake transcoded skip the CPU
      * decode entirely. Keyed by the exact upload bytes, so a patched or
-     * overridden texture simply misses and decodes as before. Cube faces
-     * each carry their own bytes (and pack entries); volumes stay on the
-     * classic path (the native upload is 2D-only). */
+     * overridden texture simply misses and decodes as before. Only level 0
+     * may switch a texture from classic storage to native storage: otherwise
+     * a small-mip content collision on an unextracted texture (e.g. a lightmap
+     * or UI texture whose level 0 missed) would recreate GL storage and wipe
+     * level 0 to black. Cube faces each carry their own bytes (and pack
+     * entries); volumes stay on the classic path (the native upload is 2D-only). */
     if (t->fmt && t->fmt->block_bytes &&
+        (t->native || level == 0) &&
         (t->rtype == D3DRTYPE_TEXTURE || t->rtype == D3DRTYPE_CUBETEXTURE) &&
         !(t->usage & (D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL | D3DUSAGE_AUTOGENMIPMAP)) &&
         t->pool != D3DPOOL_SYSTEMMEM && t->pool != D3DPOOL_SCRATCH) {
-        static uint64_t sc_full, sc_shape_miss, sc_hits, sc_native_miss, sc_logged;
+        static uint64_t sc_full, sc_shape_miss, sc_hits, sc_native_miss, sc_fmt_mismatch;
         uint32_t lw, lh;
         level_dims(t->width, t->height, level, &lw, &lh);
         if (!x && !y && w == lw && h == lh) {
@@ -681,19 +701,39 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
                 if (void_texture_cache_find(void_texture_key(t->format, lw, lh, data, bytes), &hit) &&
                     hit.width == lw && hit.height == lh &&
                     hit.size == d3d_native_size(hit.native, lw, lh)) {
+                    if (t->native && t->native != hit.native) {
+                        /* Only switch storage if a larger (lower-index) mip
+                         * disagrees with a smaller mip that collided in key;
+                         * otherwise keep the existing native format intact. */
+                        if (t->native_has_level && level >= t->native_min_level) {
+                            ++sc_fmt_mismatch;
+                            return;
+                        }
+                        texture_set_storage(t, hit.native);
+                    } else if (!t->native) {
+                        texture_set_storage(t, hit.native);
+                    }
                     ++sc_hits;
-                    if ((sc_hits & 1023) == 0 || sc_hits < 20)
-                        void_log("[d3d9] sidecar: %llu hits / %llu full uploads (%llu shape miss, %llu native miss) last %ux%u L%u",
+                    if ((sc_hits & 1023) == 0)
+                        void_log("[d3d9] sidecar: %llu hits / %llu full uploads (%llu shape miss, %llu native miss, %llu fmt mismatch) last %ux%u L%u",
                                  (unsigned long long)sc_hits, (unsigned long long)sc_full,
-                                 (unsigned long long)sc_shape_miss, (unsigned long long)sc_native_miss, lw, lh, level);
-                    texture_set_storage(t, hit.native);
-                    record_native_upload(t, face, level, lw, lh, hit.data, hit.size);
+                                 (unsigned long long)sc_shape_miss, (unsigned long long)sc_native_miss,
+                                 (unsigned long long)sc_fmt_mismatch, lw, lh, level);
+                    int32_t max_level = -1;
+                    if (!t->native_has_level) {
+                        t->native_has_level = 1;
+                        t->native_min_level = (uint8_t)level;
+                        t->native_max_level = (uint8_t)level;
+                        max_level = (int32_t)level;
+                    } else {
+                        if (level < t->native_min_level) t->native_min_level = (uint8_t)level;
+                        if (level > t->native_max_level) {
+                            t->native_max_level = (uint8_t)level;
+                            max_level = (int32_t)level;
+                        }
+                    }
+                    record_native_upload(t, face, level, lw, lh, hit.data, hit.size, max_level, 1);
                     return;
-                }
-                if (sc_logged < 400) {
-                    ++sc_logged;
-                    void_log("[d3d9] sidecar miss %ux%u L%u fmt %.4s%s", lw, lh, level,
-                             (const char *)&t->format, t->native ? " (native kept)" : "");
                 }
                 /* A native texture only ever holds native blocks: anything
                  * else for this level (a below-pack mip, an override) cannot
@@ -704,6 +744,8 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
                 ++sc_shape_miss;
             }
         }
+        /* Never fall through to RGBA8 upload on an already-native texture. */
+        if (t->native) { ++sc_native_miss; return; }
     }
     /* What d3d_format_convert reads of the source: its rows, for volumes each slice. */
     uint32_t slices = 1;
@@ -904,7 +946,10 @@ void d3d_update_surface(d3d_surface *src, uint32_t src_rect, d3d_surface *dst, u
 void d3d_update_texture(d3d_texture *src, d3d_texture *dst)
 {
     if (!src->sysmem) { void_log("[d3d9] UpdateTexture from a non-system texture"); return; }
-    if (src->fmt->block_bytes && dst->fmt == src->fmt) texture_set_storage(dst, src->native);
+    if (src->fmt->block_bytes && dst->fmt == src->fmt) {
+        texture_set_storage(dst, src->native);
+        dst->native_guest = src->native_guest;
+    }
     for (int f = 0; f < src->faces; ++f) {
         for (uint32_t l = 0; l < src->levels && l < dst->levels; ++l) {
             uint32_t mem = src->sysmem[f * (int)src->levels + (int)l];

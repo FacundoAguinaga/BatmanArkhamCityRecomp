@@ -165,6 +165,10 @@ struct d3d_texture {
     /* A converted texture: GPU-native blocks behind the original DXT format. */
     const d3d_native_format *native;
     int native_lock_logged;
+    uint8_t native_guest;         /* 1 when guest LockRect bytes are already native blocks */
+    uint8_t native_has_level;     /* 1 once a sidecar level has been uploaded to current storage */
+    uint8_t native_min_level;     /* smallest level index (largest mip) uploaded via sidecar */
+    uint8_t native_max_level;     /* largest level index (smallest mip) uploaded via sidecar */
     /* Sampler parameters currently applied to the GL texture object. */
     uint32_t applied_base_level;
 };

@@ -24,6 +24,9 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#if defined(__ARM_FEATURE_CRC32)
+#include <arm_acle.h>
+#endif
 
 #define AKTX_MAGIC FOURCC('A', 'K', 'T', 'X')
 #define AKTX_VERSION 1u
@@ -41,7 +44,8 @@ static uint32_t pack_count;
 static uint64_t pack_entries_off;
 static int pack_tried;
 
-/* --- CRC-32 (IEEE) + CRC-32C (Castagnoli), table-driven, no dependencies. */
+#if !defined(__ARM_FEATURE_CRC32)
+/* --- CRC-32 (IEEE) + CRC-32C (Castagnoli), table-driven fallback. */
 static uint32_t crc_table[2][256];
 static int crc_ready;
 static void crc_init(void)
@@ -58,16 +62,38 @@ static void crc_init(void)
     }
     crc_ready = 1;
 }
+#endif
 
 uint64_t void_texture_key(uint32_t fourcc, uint32_t w, uint32_t h,
     const uint8_t *data, uint32_t bytes)
 {
-    crc_init();
     uint32_t lo = 0xFFFFFFFFu, hi = 0xFFFFFFFFu;
+#if defined(__ARM_FEATURE_CRC32)
+    uint32_t i = 0;
+    for (; i + 8 <= bytes; i += 8) {
+        uint64_t v;
+        memcpy(&v, data + i, 8);
+        lo = __crc32d(lo, v);
+        hi = __crc32cd(hi, v);
+    }
+    if (i + 4 <= bytes) {
+        uint32_t v;
+        memcpy(&v, data + i, 4);
+        lo = __crc32w(lo, v);
+        hi = __crc32cw(hi, v);
+        i += 4;
+    }
+    for (; i < bytes; ++i) {
+        lo = __crc32b(lo, data[i]);
+        hi = __crc32cb(hi, data[i]);
+    }
+#else
+    crc_init();
     for (uint32_t i = 0; i < bytes; ++i) {
         lo = crc_table[0][(lo ^ data[i]) & 0xFF] ^ (lo >> 8);
         hi = crc_table[1][(hi ^ data[i]) & 0xFF] ^ (hi >> 8);
     }
+#endif
     lo ^= 0xFFFFFFFFu;
     hi ^= 0xFFFFFFFFu;
     uint64_t meta = ((uint64_t)fourcc << 32) ^ ((uint64_t)(w & 0xFFFF) << 16) ^ (h & 0xFFFF);
