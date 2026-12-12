@@ -182,14 +182,13 @@ static void tls_thread_callbacks(uint32_t reason)
 }
 
 /* ---------------------------------------------------------- machine lock */
-/* Time this thread spent waiting for the machine (frame statistics). */
-static __thread uint64_t t_lock_wait_ns;
-static __thread int t_machine_owned;
-uint64_t void_lock_wait_ns(void) { return t_lock_wait_ns; }
+/* Time this thread spent waiting for the machine (frame statistics). One TLS
+ * object, so a hot shim pays a single descriptor lookup instead of four. */
+static __thread struct { uint64_t wait_ns, held_ns, since_ns; int owned; } t_lock;
+uint64_t void_lock_wait_ns(void) { return t_lock.wait_ns; }
 /* Nanoseconds this thread has held the host lock (RECOMP_THREADED), for the per-shim report in core.c. */
-static __thread uint64_t t_lock_held_ns, t_lock_since_ns;
-uint64_t void_lock_held_ns(void) { return t_lock_held_ns; }
-int void_machine_is_owned(void) { return t_self && t_self->depth > 0 && t_machine_owned; }
+uint64_t void_lock_held_ns(void) { return t_lock.held_ns; }
+int void_machine_is_owned(void) { return t_self && t_self->depth > 0 && t_lock.owned; }
 
 static uint64_t now_ns(void)
 {
@@ -219,7 +218,7 @@ static void machine_acquire(void)
     /* Untimed fast path: a clock_gettime on each of the hundreds of thousands
      * of shims a second cost ~10% of a game thread (the timer the statistics
      * below keep). Only contended acquires pay for timestamps. */
-    t_lock_since_ns = 0;
+    t_lock.since_ns = 0;
     if (!__atomic_compare_exchange_n(&hostlock, &c, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
         uint64_t start = now_ns();
         int taken = 0;
@@ -236,18 +235,18 @@ static void machine_acquire(void)
                 c = __atomic_exchange_n(&hostlock, 2, __ATOMIC_ACQUIRE);
             }
         }
-        t_lock_wait_ns += now_ns() - start;
-        t_lock_since_ns = now_ns();
+        t_lock.wait_ns += now_ns() - start;
+        t_lock.since_ns = now_ns();
     }
-    t_machine_owned = 1;
+    t_lock.owned = 1;
     /* Android may reset affinity when the app changes lifecycle state. */
     pin_guest_thread();
 }
 
 static void machine_release(void)
 {
-    t_machine_owned = 0;
-    if (t_lock_since_ns) t_lock_held_ns += now_ns() - t_lock_since_ns;
+    t_lock.owned = 0;
+    if (t_lock.since_ns) t_lock.held_ns += now_ns() - t_lock.since_ns;
     if (__atomic_exchange_n(&hostlock, 0, __ATOMIC_RELEASE) == 2) hostlock_futex(FUTEX_WAKE, 1);
 }
 
@@ -265,17 +264,17 @@ static void machine_acquire(void)
     if (ticket != ticket_serving) {
         uint64_t start = now_ns();
         while (ticket != ticket_serving) pthread_cond_wait(MCOND(ticket), &mlock);
-        t_lock_wait_ns += now_ns() - start;
+        t_lock.wait_ns += now_ns() - start;
     }
     pthread_mutex_unlock(&mlock);
-    t_machine_owned = 1;
+    t_lock.owned = 1;
     /* Android may reset affinity when the app changes lifecycle state. */
     pin_guest_thread();
 }
 
 static void machine_release(void)
 {
-    t_machine_owned = 0;
+    t_lock.owned = 0;
     pthread_mutex_lock(&mlock);
     ++ticket_serving;
     pthread_cond_broadcast(MCOND(ticket_serving));
@@ -289,7 +288,7 @@ static void machine_release(void)
  * (void_call_guest). Both are no-ops for a thread already in the matching state, so they nest. */
 int void_host_gate_enter(void)
 {
-    if (t_machine_owned) return 0;
+    if (t_lock.owned) return 0;
     machine_acquire();
     return 1;
 }
@@ -297,11 +296,11 @@ void void_host_gate_leave(int taken)
 {
     if (taken) machine_release();
 }
-int void_host_gate_owned(void) { return t_machine_owned; }
+int void_host_gate_owned(void) { return t_lock.owned; }
 /* Before a jump into a lifted landing pad (eh.c): lifted code holds no lock. */
 void void_host_lock_drop(void)
 {
-    if (t_machine_owned) machine_release();
+    if (t_lock.owned) machine_release();
 }
 
 #ifndef RECOMP_THREADED
@@ -454,12 +453,12 @@ static void yield_hook(void)
      * the next owner mistake a preempted yielding thread for no contender. */
     uint64_t ticket = ticket_next++;
     uint64_t start = now_ns();
-    t_machine_owned = 0;
+    t_lock.owned = 0;
     ++ticket_serving;
     pthread_cond_broadcast(MCOND(ticket_serving));
     while (ticket != ticket_serving) pthread_cond_wait(MCOND(ticket), &mlock);
-    t_machine_owned = 1;
-    t_lock_wait_ns += now_ns() - start;
+    t_lock.owned = 1;
+    t_lock.wait_ns += now_ns() - start;
     pthread_mutex_unlock(&mlock);
     pin_guest_thread();
     void_regs_load(&t->regs);
@@ -478,7 +477,7 @@ uint32_t void_call_guest(uint32_t va, int nargs, const uint32_t *args, int stdca
     for (int i = nargs; i > 0; --i) PUSH32(g_esp, args[i - 1]);
     PUSH32(g_esp, RECOMP_RETADDR);
 #ifdef RECOMP_THREADED
-    int dropped = t_machine_owned;
+    int dropped = t_lock.owned;
     if (dropped) machine_release();
     fn();
     if (dropped) machine_acquire();

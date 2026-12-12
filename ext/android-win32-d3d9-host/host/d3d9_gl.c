@@ -281,6 +281,9 @@ GLenum d3d_gl_error(void)
 
 /* ------------------------------------------------------------- targets */
 static GLuint fbo, read_fbo, draw_fbo;
+/* The driver's glBindFramebuffer runs its own formatting per call; the draw
+ * path rebinds the same FBO thousands of times a frame, so memoize it. */
+static GLuint bound_framebuffer = 0xFFFFFFFFu;
 
 static void attach(GLenum fb_target, GLenum attachment, d3d_surface *s)
 {
@@ -455,7 +458,7 @@ static void ui_scissor(d3d_device *d, int x, int y, int w, int h)
 void d3d_gl_bind_targets(d3d_device *dev)
 {
     if (!fbo) glGenFramebuffers(1, &fbo);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    if (bound_framebuffer != fbo) { glBindFramebuffer(GL_FRAMEBUFFER, fbo); bound_framebuffer = fbo; }
     if (!dev->fbo_dirty) return;
     if (tracing(dev) && trace_rt != dev->rt[0]) {
         if (trace_rt) trace_dump(dev, trace_rt, "target done");
@@ -1943,7 +1946,7 @@ static void gl_blit(d3d_surface *src, const uint32_t *sr, d3d_surface *dst, cons
     src = source; dst = target;
     if (slot >= 0) {
         d3d_gl_bind_targets(dev);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo); bound_framebuffer = 0xFFFFFFFFu;
         if (slot < 4) {
             GLenum bufs[4] = { GL_NONE, GL_NONE, GL_NONE, GL_NONE };
             bufs[slot] = GL_COLOR_ATTACHMENT0 + (GLenum)slot;
@@ -1951,10 +1954,10 @@ static void gl_blit(d3d_surface *src, const uint32_t *sr, d3d_surface *dst, cons
             fb_buf_count = -1;
         }
     } else {
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw_fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, draw_fbo); bound_framebuffer = 0xFFFFFFFFu;
         attach(GL_DRAW_FRAMEBUFFER, depth ? depth_attachment(dst) : GL_COLOR_ATTACHMENT0, dst);
     }
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo); bound_framebuffer = 0xFFFFFFFFu;
     attach(GL_READ_FRAMEBUFFER, attachment, src);
     glDisable(GL_SCISSOR_TEST);
     /* StretchRect ignores the write masks; some GL drivers apply them to
@@ -1976,7 +1979,7 @@ static void gl_blit(d3d_surface *src, const uint32_t *sr, d3d_surface *dst, cons
         void_log("[trace]   blit read fb %04X buffer %04X, draw fb %04X buffer %04X", rs, rb, ds, db);
         trace_dump(RDEV, dst, "blit result");
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo); bound_framebuffer = fbo;
     if (RDEV) RDEV->fbo_dirty = 1;
 }
 
@@ -1986,7 +1989,7 @@ static int gl_read_rgba(d3d_surface *s, const uint32_t *r, float *out)
 {
     if (!s->fmt || s->fmt->depth || !s->fmt->internal) return 0;
     if (!read_fbo) { glGenFramebuffers(1, &read_fbo); glGenFramebuffers(1, &draw_fbo); }
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo); bound_framebuffer = 0xFFFFFFFFu;
     attach(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, s);
     glReadBuffer(GL_COLOR_ATTACHMENT0);
     GLsizei w = (GLsizei)(r[2] - r[0]), h = (GLsizei)(r[3] - r[1]);
@@ -2003,7 +2006,7 @@ static int gl_read_rgba(d3d_surface *s, const uint32_t *r, float *out)
         }
         ok = glGetError() == GL_NO_ERROR;
     }
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo); bound_framebuffer = fbo;
     if (RDEV) RDEV->fbo_dirty = 1;
     if (!ok) return 0;
     /* Standalone GPU surfaces are stored like render targets (d3d_surface_new). */
@@ -2088,7 +2091,7 @@ static void gl_fill(d3d_surface *dst, const uint32_t *r, uint32_t color)
         r = scaled; dst = target;
     }
     if (!read_fbo) { glGenFramebuffers(1, &read_fbo); glGenFramebuffers(1, &draw_fbo); }
-    glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, draw_fbo); bound_framebuffer = draw_fbo;
     attach(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, dst);
     glEnable(GL_SCISSOR_TEST);
     glScissor((GLint)r[0], (GLint)r[1], (GLsizei)(r[2] - r[0]), (GLsizei)(r[3] - r[1]));
@@ -2096,7 +2099,7 @@ static void gl_fill(d3d_surface *dst, const uint32_t *r, uint32_t color)
     glClearColor(((color >> 16) & 255) / 255.0f, ((color >> 8) & 255) / 255.0f, (color & 255) / 255.0f, (color >> 24) / 255.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo); bound_framebuffer = fbo;
     if (RDEV) RDEV->fbo_dirty = 1;
 }
 
@@ -2116,10 +2119,10 @@ void d3d_gl_dump_frame(d3d_device *dev, const char *path)
     uint32_t w = bb->width, h = bb->height;
     uint8_t *px = (uint8_t *)malloc((size_t)w * h * 4);
     if (!read_fbo) { glGenFramebuffers(1, &read_fbo); glGenFramebuffers(1, &draw_fbo); }
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo); bound_framebuffer = 0xFFFFFFFFu;
     attach(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, bb);
     glReadPixels(0, 0, (GLsizei)w, (GLsizei)h, GL_RGBA, GL_UNSIGNED_BYTE, px);
-    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, fbo); bound_framebuffer = fbo;
     dev->fbo_dirty = 1;
     FILE *f = fopen(path, "wb");
     if (f) {
@@ -2159,7 +2162,7 @@ static void gl_device_destroy(void)
     glUseProgram(0);
     d3d_shader_reset();
     d3d_ff_reset();
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0); bound_framebuffer = 0;
     if (fbo) glDeleteFramebuffers(1, &fbo);
     if (read_fbo) glDeleteFramebuffers(1, &read_fbo);
     if (draw_fbo) glDeleteFramebuffers(1, &draw_fbo);
@@ -2348,9 +2351,9 @@ static void gl_present(d3d_device *dev)
         eglQuerySurface(egl_display, egl_surface, EGL_HEIGHT, &sh);
         d3d_surface *bb = ui_surface(dev, dev->backbuffer);
         if (!read_fbo) { glGenFramebuffers(1, &read_fbo); glGenFramebuffers(1, &draw_fbo); }
-        glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, read_fbo); bound_framebuffer = 0xFFFFFFFFu;
         attach(GL_READ_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, bb);
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0); bound_framebuffer = 0xFFFFFFFFu;
         glDisable(GL_SCISSOR_TEST);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glClearColor(0, 0, 0, 1);
@@ -2367,7 +2370,7 @@ static void gl_present(d3d_device *dev)
         clock_gettime(CLOCK_MONOTONIC, &swap_end);
         swap_ns += (uint64_t)(swap_end.tv_sec - swap_start.tv_sec) * 1000000000ull + (uint64_t)swap_end.tv_nsec -
                    (uint64_t)swap_start.tv_nsec;
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo); bound_framebuffer = fbo;
         dev->fbo_dirty = 1;
     } else {
         glFlush();

@@ -108,6 +108,15 @@ typedef struct d3d_native_format {
 const d3d_native_format *d3d_native_find(uint32_t fourcc);
 int d3d_native_supported(const d3d_native_format *n);
 uint32_t d3d_native_size(const d3d_native_format *n, uint32_t width, uint32_t height);
+/* Content-keyed sidecar of pre-transcoded native blocks (host/texture_cache.c):
+ * a pack the offline bake built from the game's own DXT, mmap'd read-only. */
+uint64_t void_texture_key(uint32_t fourcc, uint32_t w, uint32_t h, const uint8_t *data, uint32_t bytes);
+typedef struct {
+    const d3d_native_format *native;
+    const uint8_t *data;
+    uint32_t size, width, height;
+} texture_cache_hit;
+int void_texture_cache_find(uint64_t key, texture_cache_hit *hit);
 /* Guest pitch of one row (or block row) of `width` texels. */
 uint32_t d3d_format_pitch(const d3d_format *f, uint32_t width);
 uint32_t d3d_format_rows(const d3d_format *f, uint32_t height);

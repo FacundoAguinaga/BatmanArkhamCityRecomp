@@ -651,7 +651,7 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
         uint32_t lw, lh;
         level_dims(t->width, t->height, level, &lw, &lh);
         uint32_t size = d3d_native_size(t->native, lw, lh);
-        if (x || y || w != lw || h != lh || size > d3d_format_pitch(t->fmt, lw) * d3d_format_rows(t->fmt, lh)) {
+        if (x || y || w != lw || h != lh || size != d3d_format_pitch(t->fmt, lw) * d3d_format_rows(t->fmt, lh)) {
             if (!t->native_lock_logged++)
                 void_log("[d3d9] converted %ux%u texture: write %ux%u at %u,%u of level %u ignored", t->width, t->height,
                          w, h, x, y, level);
@@ -660,6 +660,45 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
         record_native_upload(t, face, level, lw, lh, data, size);
         (void)pitch;
         return;
+    }
+    /* Sidecar: static DXT levels the offline bake transcoded skip the CPU
+     * decode entirely. Keyed by the exact upload bytes, so a patched or
+     * overridden texture simply misses and decodes as before. Cube faces
+     * each carry their own bytes (and pack entries); volumes stay on the
+     * classic path (the native upload is 2D-only). */
+    if (t->fmt && t->fmt->block_bytes &&
+        (t->rtype == D3DRTYPE_TEXTURE || t->rtype == D3DRTYPE_CUBETEXTURE) &&
+        !(t->usage & (D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL | D3DUSAGE_AUTOGENMIPMAP)) &&
+        t->pool != D3DPOOL_SYSTEMMEM && t->pool != D3DPOOL_SCRATCH) {
+        static uint64_t sc_full, sc_shape_miss, sc_hits, sc_native_miss;
+        uint32_t lw, lh;
+        level_dims(t->width, t->height, level, &lw, &lh);
+        if (!x && !y && w == lw && h == lh) {
+            ++sc_full;
+            if (pitch == d3d_format_pitch(t->fmt, lw)) {
+                uint32_t bytes = pitch * d3d_format_rows(t->fmt, lh);
+                texture_cache_hit hit;
+                if (void_texture_cache_find(void_texture_key(t->format, lw, lh, data, bytes), &hit) &&
+                    hit.width == lw && hit.height == lh &&
+                    hit.size == d3d_native_size(hit.native, lw, lh)) {
+                    ++sc_hits;
+                    if ((sc_hits & 1023) == 0)
+                        void_log("[d3d9] sidecar: %llu hits / %llu full uploads (%llu shape miss, %llu native miss)",
+                                 (unsigned long long)sc_hits, (unsigned long long)sc_full,
+                                 (unsigned long long)sc_shape_miss, (unsigned long long)sc_native_miss);
+                    texture_set_storage(t, hit.native);
+                    record_native_upload(t, face, level, lw, lh, hit.data, hit.size);
+                    return;
+                }
+                /* A native texture only ever holds native blocks: anything
+                 * else for this level (a below-pack mip, an override) cannot
+                 * be written without recreating storage, so leave the level
+                 * as-is instead of recording a mismatched upload. */
+                if (t->native) { ++sc_native_miss; return; }
+            } else {
+                ++sc_shape_miss;
+            }
+        }
     }
     /* What d3d_format_convert reads of the source: its rows, for volumes each slice. */
     uint32_t slices = 1;
