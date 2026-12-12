@@ -183,8 +183,9 @@ static void tls_thread_callbacks(uint32_t reason)
 
 /* ---------------------------------------------------------- machine lock */
 /* Time this thread spent waiting for the machine (frame statistics). One TLS
- * object, so a hot shim pays a single descriptor lookup instead of four. */
-static __thread struct { uint64_t wait_ns, held_ns, since_ns; int owned; } t_lock;
+ * object, so a hot shim pays a single descriptor lookup instead of several. */
+typedef struct { uint64_t wait_ns, held_ns, since_ns, pinned_calls, pinned_ns; int owned; } lock_tls_t;
+static __thread lock_tls_t t_lock;
 uint64_t void_lock_wait_ns(void) { return t_lock.wait_ns; }
 /* Nanoseconds this thread has held the host lock (RECOMP_THREADED), for the per-shim report in core.c. */
 uint64_t void_lock_held_ns(void) { return t_lock.held_ns; }
@@ -197,7 +198,13 @@ static uint64_t now_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
-static void pin_guest_thread(void);
+static __attribute__((noinline, cold)) void pin_guest_thread_slow(uint64_t *pinned_ns);
+static inline void pin_guest_thread_tls(lock_tls_t *lk)
+{
+    if (__builtin_expect((++lk->pinned_calls & 1023u) == 0, 0))
+        pin_guest_thread_slow(&lk->pinned_ns);
+}
+static inline void pin_guest_thread(void) { pin_guest_thread_tls(&t_lock); }
 
 static volatile uint64_t machine_acquires;   /* progress, for the stall watchdog */
 #ifdef RECOMP_THREADED
@@ -211,44 +218,51 @@ static void hostlock_futex(int op, uint32_t value)
 {
     syscall(SYS_futex, &hostlock, op | FUTEX_PRIVATE_FLAG, value, NULL, NULL, 0);
 }
-static void machine_acquire(void)
+static __attribute__((noinline, cold)) void machine_acquire_slow(lock_tls_t *lk)
 {
-    __atomic_add_fetch(&machine_acquires, 1, __ATOMIC_RELAXED);
+    uint64_t start = now_ns();
+    int taken = 0;
+    for (int spin = 0; spin < 400 && !taken; ++spin) {
+        __asm__ volatile("yield");
+        uint32_t c = 0;
+        taken = __atomic_load_n(&hostlock, __ATOMIC_RELAXED) == 0 &&
+                __atomic_compare_exchange_n(&hostlock, &c, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
+    }
+    if (!taken) {
+        uint32_t c = __atomic_exchange_n(&hostlock, 2, __ATOMIC_ACQUIRE);
+        while (c != 0) {
+            hostlock_futex(FUTEX_WAIT, 2);
+            c = __atomic_exchange_n(&hostlock, 2, __ATOMIC_ACQUIRE);
+        }
+    }
+    uint64_t end = now_ns();
+    lk->wait_ns += end - start;
+    lk->since_ns = end;
+}
+static inline void machine_acquire_tls(lock_tls_t *lk)
+{
     uint32_t c = 0;
     /* Untimed fast path: a clock_gettime on each of the hundreds of thousands
      * of shims a second cost ~10% of a game thread (the timer the statistics
      * below keep). Only contended acquires pay for timestamps. */
-    t_lock.since_ns = 0;
-    if (!__atomic_compare_exchange_n(&hostlock, &c, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
-        uint64_t start = now_ns();
-        int taken = 0;
-        for (int spin = 0; spin < 400 && !taken; ++spin) {
-            __asm__ volatile("yield");
-            c = 0;
-            taken = __atomic_load_n(&hostlock, __ATOMIC_RELAXED) == 0 &&
-                    __atomic_compare_exchange_n(&hostlock, &c, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED);
-        }
-        if (!taken) {
-            c = __atomic_exchange_n(&hostlock, 2, __ATOMIC_ACQUIRE);
-            while (c != 0) {
-                hostlock_futex(FUTEX_WAIT, 2);
-                c = __atomic_exchange_n(&hostlock, 2, __ATOMIC_ACQUIRE);
-            }
-        }
-        t_lock.wait_ns += now_ns() - start;
-        t_lock.since_ns = now_ns();
-    }
-    t_lock.owned = 1;
+    lk->since_ns = 0;
+    if (__builtin_expect(!__atomic_compare_exchange_n(&hostlock, &c, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED), 0))
+        machine_acquire_slow(lk);
+    /* Under hostlock: plain store avoids an extra atomic RMW per shim. */
+    __atomic_store_n(&machine_acquires, machine_acquires + 1, __ATOMIC_RELAXED);
+    lk->owned = 1;
     /* Android may reset affinity when the app changes lifecycle state. */
-    pin_guest_thread();
+    pin_guest_thread_tls(lk);
 }
+static void machine_acquire(void) { machine_acquire_tls(&t_lock); }
 
-static void machine_release(void)
+static inline void machine_release_tls(lock_tls_t *lk)
 {
-    t_lock.owned = 0;
-    if (t_lock.since_ns) t_lock.held_ns += now_ns() - t_lock.since_ns;
-    if (__atomic_exchange_n(&hostlock, 0, __ATOMIC_RELEASE) == 2) hostlock_futex(FUTEX_WAKE, 1);
+    lk->owned = 0;
+    if (__builtin_expect(lk->since_ns != 0, 0)) lk->held_ns += now_ns() - lk->since_ns;
+    if (__builtin_expect(__atomic_exchange_n(&hostlock, 0, __ATOMIC_RELEASE) == 2, 0)) hostlock_futex(FUTEX_WAKE, 1);
 }
+static void machine_release(void) { machine_release_tls(&t_lock); }
 
 static int machine_contended(void)
 {
@@ -257,6 +271,7 @@ static int machine_contended(void)
 #else
 static void machine_acquire(void)
 {
+    lock_tls_t *lk = &t_lock;
     pthread_once(&mslot_once, mslot_init);
     __atomic_add_fetch(&machine_acquires, 1, __ATOMIC_RELAXED);
     pthread_mutex_lock(&mlock);
@@ -264,12 +279,12 @@ static void machine_acquire(void)
     if (ticket != ticket_serving) {
         uint64_t start = now_ns();
         while (ticket != ticket_serving) pthread_cond_wait(MCOND(ticket), &mlock);
-        t_lock.wait_ns += now_ns() - start;
+        lk->wait_ns += now_ns() - start;
     }
     pthread_mutex_unlock(&mlock);
-    t_lock.owned = 1;
+    lk->owned = 1;
     /* Android may reset affinity when the app changes lifecycle state. */
-    pin_guest_thread();
+    pin_guest_thread_tls(lk);
 }
 
 static void machine_release(void)
@@ -288,19 +303,35 @@ static void machine_release(void)
  * (void_call_guest). Both are no-ops for a thread already in the matching state, so they nest. */
 int void_host_gate_enter(void)
 {
-    if (t_lock.owned) return 0;
+    lock_tls_t *lk = &t_lock;
+    if (lk->owned) return 0;
+#ifdef RECOMP_THREADED
+    machine_acquire_tls(lk);
+#else
     machine_acquire();
+#endif
     return 1;
 }
 void void_host_gate_leave(int taken)
 {
-    if (taken) machine_release();
+    if (!taken) return;
+#ifdef RECOMP_THREADED
+    machine_release_tls(&t_lock);
+#else
+    machine_release();
+#endif
 }
 int void_host_gate_owned(void) { return t_lock.owned; }
 /* Before a jump into a lifted landing pad (eh.c): lifted code holds no lock. */
 void void_host_lock_drop(void)
 {
-    if (t_lock.owned) machine_release();
+    lock_tls_t *lk = &t_lock;
+    if (!lk->owned) return;
+#ifdef RECOMP_THREADED
+    machine_release_tls(lk);
+#else
+    machine_release();
+#endif
 }
 
 #ifndef RECOMP_THREADED
@@ -1322,16 +1353,11 @@ static void big_cores_init(void)
         use_capacity ? "capacity" : "max frequency", best, worst);
 }
 
-static void pin_guest_thread(void)
+static __attribute__((noinline, cold)) void pin_guest_thread_slow(uint64_t *pinned_ns)
 {
-    /* Checked at most every 1024th call per thread: machine_acquire runs at every shim call with RECOMP_THREADED
-     * (hundreds of thousands a second, Direct3D's above all), and even the cache lookup's own clock_gettime
-     * showed up in profiles. Android's lifecycle affinity resets are rare. */
-    static __thread uint64_t pinned_calls, pinned_ns;
-    if ((++pinned_calls & 1023u) != 0) return;
     uint64_t now = now_ns();
-    if (pinned_ns && now - pinned_ns < 1000000000ull) return;
-    pinned_ns = now;
+    if (*pinned_ns && now - *pinned_ns < 1000000000ull) return;
+    *pinned_ns = now;
     pthread_once(&big_cores_once, big_cores_init);
     if (big_cores_count) sched_setaffinity(0, sizeof big_cores, &big_cores);
 }
