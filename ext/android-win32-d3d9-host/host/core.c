@@ -628,8 +628,14 @@ uint32_t void_thunk(void_fn fn, const char *name)
         "SetEvent", "ResetEvent", "ReleaseMutex", "ReleaseSemaphore", "WaitForSingleObject", "WaitForSingleObjectEx",
         "D3DXMatrixInverse",   /* arithmetic on guest memory only (d3dx_math.c) */
     };
-    /* Direct3D (the DXVK bridge, d3d9_dxvk.c) has its own lock and takes the host lock only for host state. */
+    /* Direct3D (the DXVK bridge, d3d9_dxvk.c) has its own lock and takes the host lock only for host state.
+     * COM AddRef (#1) and Release (#2) on host COM objects are atomic/lock-free (void_com_release takes the
+     * host gate itself only on the final release). */
     int gated = !(name && !strncmp(name, "DXVK::", 6));
+    if (gated && name && !strncmp(name, "IDirect", 7)) {
+        const char *hash = strchr(name, '#');
+        if (hash && (hash[1] == '1' || hash[1] == '2') && hash[2] == '\0') gated = 0;
+    }
     for (size_t i = 0; gated && name && i < sizeof lock_free / sizeof lock_free[0]; ++i)
         if (!strcmp(name, lock_free[i])) gated = 0;
     if (gated) {
