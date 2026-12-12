@@ -515,13 +515,15 @@ static pthread_cond_t wait_cond = PTHREAD_COND_INITIALIZER;
  * times a second, and a broadcast on one condition variable woke every waiting thread of the process each time.
  * Waits on several objects (or with an extra condition) still use wait_cond; signals wake it only while such a
  * wait is in progress. All of them go with wait_lock. */
-#define WAIT_BUCKETS 64u
+#define WAIT_BUCKETS 256u
 static pthread_cond_t wait_bucket[WAIT_BUCKETS];
 static pthread_once_t wait_bucket_once = PTHREAD_ONCE_INIT;
-static int wide_waiters;   /* under wait_lock */
-/* Sleepers per bucket, under wait_lock: bionic's broadcast is a futex system call even with nobody waiting, and
- * UE3 signals the rendering thread's event for every render command it queues. */
+/* Sleepers per bucket, under wait_lock: bionic's broadcast is a futex system
+ * call even with nobody waiting, and engines often signal a worker event for
+ * every queued command. Tracking multi-object waiters per bucket as well avoids
+ * waking unrelated WaitForMultipleObjects sleepers on every SetEvent. */
 static int bucket_waiters[WAIT_BUCKETS];
+static int bucket_wide_waiters[WAIT_BUCKETS];
 static void wait_bucket_init(void) { for (unsigned i = 0; i < WAIT_BUCKETS; ++i) pthread_cond_init(&wait_bucket[i], NULL); }
 static unsigned object_bucket(void_object *o)
 {
@@ -533,8 +535,9 @@ static pthread_cond_t *object_cond(void_object *o) { return &wait_bucket[object_
 static void object_wake(void_object *o)
 {
     pthread_once(&wait_bucket_once, wait_bucket_init);
-    if (bucket_waiters[object_bucket(o)]) pthread_cond_broadcast(object_cond(o));
-    if (wide_waiters) pthread_cond_broadcast(&wait_cond);
+    unsigned b = object_bucket(o);
+    if (bucket_waiters[b]) pthread_cond_broadcast(&wait_bucket[b]);
+    if (bucket_wide_waiters[b]) pthread_cond_broadcast(&wait_cond);
 }
 static uint32_t handle_hint;
 
@@ -653,7 +656,7 @@ static void object_consume(void_object *o, uint32_t tid)
 {
     switch (o->kind) {
     case VOID_OBJ_EVENT: case VOID_OBJ_TIMER:
-        if (!o->manual_reset) o->signaled = 0;
+        if (!o->manual_reset) __atomic_store_n(&o->signaled, 0, __ATOMIC_SEQ_CST);
         break;
     case VOID_OBJ_SEMAPHORE:
         --o->count;
@@ -710,7 +713,6 @@ static uint32_t wait_core(int count, void_object **objects, int wait_all, uint32
     pthread_cond_t *cond = count == 1 && !extra ? object_cond(objects[0]) : &wait_cond;
     int *sleepers = cond == &wait_cond ? NULL : &bucket_waiters[object_bucket(objects[0])];
     pthread_mutex_lock(&wait_lock);
-    if (cond == &wait_cond) ++wide_waiters;
     uint32_t result = WAIT_TIMEOUT_;
     for (;;) {
         if (wait_all) {
@@ -732,17 +734,24 @@ static uint32_t wait_core(int count, void_object **objects, int wait_all, uint32
         }
         if (extra && extra(extra_arg)) { result = WAIT_OBJECT_0_ + (uint32_t)count; break; }
         if (!timeout) break;
-        if (sleepers) ++*sleepers;
+        if (sleepers) {
+            ++*sleepers;
+        } else {
+            for (int i = 0; i < count; ++i) ++bucket_wide_waiters[object_bucket(objects[i])];
+        }
         int rc = timeout == INFINITE_ ? pthread_cond_wait(cond, &wait_lock)
                                       : pthread_cond_timedwait(cond, &wait_lock, &deadline);
-        if (sleepers) --*sleepers;
+        if (sleepers) {
+            --*sleepers;
+        } else {
+            for (int i = 0; i < count; ++i) --bucket_wide_waiters[object_bucket(objects[i])];
+        }
         if (rc == ETIMEDOUT) {
             result = WAIT_TIMEOUT_;
             /* One last check: a signal may have raced the timeout. */
             timeout = 0;
         }
     }
-    if (cond == &wait_cond) --wide_waiters;
     pthread_mutex_unlock(&wait_lock);
     if (blocking) void_blocking_end();
     return result;
@@ -1119,10 +1128,23 @@ uint32_t void_event_op(uint32_t h, int op)
     void_object *o = void_handle_get(h, VOID_OBJ_EVENT);
     if (!o) { void_set_last_error(ERROR_INVALID_HANDLE_); return 0; }
     if (!event_handle_allows(h, 2)) { void_set_last_error(ERROR_ACCESS_DENIED_); return 0; }
+    if (op == 1) {
+        /* Fast path: if already signaled, state does not change and no waiter
+         * needs waking. Fence pairs with the SEQ_CST reset in object_consume
+         * and ResetEvent so a concurrent consume is never missed. */
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+        if (__atomic_load_n(&o->signaled, __ATOMIC_RELAXED)) return 1;
+        pthread_mutex_lock(&wait_lock);
+        if (!o->signaled) {
+            __atomic_store_n(&o->signaled, 1, __ATOMIC_RELAXED);
+            object_wake(o);
+        }
+        pthread_mutex_unlock(&wait_lock);
+        return 1;
+    }
     pthread_mutex_lock(&wait_lock);
-    if (op == 1) { o->signaled = 1; object_wake(o); }
-    else if (op == 0) o->signaled = 0;
-    else { o->signaled = 1; object_wake(o); }
+    if (op == 0) __atomic_store_n(&o->signaled, 0, __ATOMIC_SEQ_CST);
+    else { __atomic_store_n(&o->signaled, 1, __ATOMIC_RELAXED); object_wake(o); }
     pthread_mutex_unlock(&wait_lock);
     if (op == 2) {
         /* PulseEvent: release current waiters, then reset. */
@@ -1130,7 +1152,7 @@ uint32_t void_event_op(uint32_t h, int op)
         sched_yield();
         void_blocking_end();
         pthread_mutex_lock(&wait_lock);
-        o->signaled = 0;
+        __atomic_store_n(&o->signaled, 0, __ATOMIC_SEQ_CST);
         pthread_mutex_unlock(&wait_lock);
     }
     return 1;
