@@ -670,7 +670,7 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
         (t->rtype == D3DRTYPE_TEXTURE || t->rtype == D3DRTYPE_CUBETEXTURE) &&
         !(t->usage & (D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL | D3DUSAGE_AUTOGENMIPMAP)) &&
         t->pool != D3DPOOL_SYSTEMMEM && t->pool != D3DPOOL_SCRATCH) {
-        static uint64_t sc_full, sc_shape_miss, sc_hits, sc_native_miss;
+        static uint64_t sc_full, sc_shape_miss, sc_hits, sc_native_miss, sc_logged;
         uint32_t lw, lh;
         level_dims(t->width, t->height, level, &lw, &lh);
         if (!x && !y && w == lw && h == lh) {
@@ -682,13 +682,18 @@ void d3d_texture_upload_rect(d3d_texture *t, uint32_t face, uint32_t level, uint
                     hit.width == lw && hit.height == lh &&
                     hit.size == d3d_native_size(hit.native, lw, lh)) {
                     ++sc_hits;
-                    if ((sc_hits & 1023) == 0)
-                        void_log("[d3d9] sidecar: %llu hits / %llu full uploads (%llu shape miss, %llu native miss)",
+                    if ((sc_hits & 1023) == 0 || sc_hits < 20)
+                        void_log("[d3d9] sidecar: %llu hits / %llu full uploads (%llu shape miss, %llu native miss) last %ux%u L%u",
                                  (unsigned long long)sc_hits, (unsigned long long)sc_full,
-                                 (unsigned long long)sc_shape_miss, (unsigned long long)sc_native_miss);
+                                 (unsigned long long)sc_shape_miss, (unsigned long long)sc_native_miss, lw, lh, level);
                     texture_set_storage(t, hit.native);
                     record_native_upload(t, face, level, lw, lh, hit.data, hit.size);
                     return;
+                }
+                if (sc_logged < 400) {
+                    ++sc_logged;
+                    void_log("[d3d9] sidecar miss %ux%u L%u fmt %.4s%s", lw, lh, level,
+                             (const char *)&t->format, t->native ? " (native kept)" : "");
                 }
                 /* A native texture only ever holds native blocks: anything
                  * else for this level (a below-pack mip, an override) cannot
