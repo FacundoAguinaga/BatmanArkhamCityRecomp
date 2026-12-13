@@ -29,9 +29,22 @@ static uint32_t dxvk_guest_call(uint32_t,unsigned,unsigned,const uint32_t *);
 #include <linux/futex.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#ifndef SYS_membarrier
+#define SYS_membarrier 283
+#endif
+#define DXVK_MB_PRIVATE_EXPEDITED 8
+#define DXVK_MB_REGISTER_PRIVATE_EXPEDITED 16
 static uint32_t dxvk_lock_word;            /* 0 free, 1 held, 2 held with waiters */
 static void *dxvk_lock_owner;
-static unsigned dxvk_lock_depth;            /* the owner's */
+static unsigned dxvk_lock_depth;            /* slow-path owner's recursion depth */
+/* Asymmetric biased lock for the UE3 render thread: zero atomics / zero barriers on the
+ * fast-owner thread; rare cross-thread callers synchronize via SYS_membarrier. Falls back
+ * transparently to the futex lock above if membarrier is unavailable. */
+static int dxvk_mb_ready;                   /* 0 uninit, 1 active, -1 unavailable */
+static void *dxvk_fast_owner;
+static uint32_t dxvk_fast_in_cs;
+static uint32_t dxvk_slow_want;
+static unsigned dxvk_fast_depth;
 static inline void *dxvk_self(void){return __builtin_thread_pointer();}
 static __attribute__((noinline)) void dxvk_lock_slow(void)
 {
@@ -39,22 +52,80 @@ static __attribute__((noinline)) void dxvk_lock_slow(void)
     while(c){syscall(SYS_futex,&dxvk_lock_word,FUTEX_WAIT|FUTEX_PRIVATE_FLAG,2,NULL,NULL,0);
              c=__atomic_exchange_n(&dxvk_lock_word,2,__ATOMIC_ACQUIRE);}
 }
-/* Returns 0 if it had to wait. */
-static inline int dxvk_lock_enter(void)
+static __attribute__((noinline)) int dxvk_lock_enter_slow(void *self)
 {
-    void *self=dxvk_self();
     if(__atomic_load_n(&dxvk_lock_owner,__ATOMIC_RELAXED)==self){++dxvk_lock_depth;return 1;}
     uint32_t c=0;int fast=__atomic_compare_exchange_n(&dxvk_lock_word,&c,1,0,__ATOMIC_ACQUIRE,__ATOMIC_RELAXED);
     if(!fast)dxvk_lock_slow();
     __atomic_store_n(&dxvk_lock_owner,self,__ATOMIC_RELAXED);dxvk_lock_depth=1;
+    if(dxvk_mb_ready==1&&self!=dxvk_fast_owner){
+        __atomic_store_n(&dxvk_slow_want,1u,__ATOMIC_RELAXED);
+        syscall(SYS_membarrier,DXVK_MB_PRIVATE_EXPEDITED,0,0);
+        while(__atomic_load_n(&dxvk_fast_in_cs,__ATOMIC_RELAXED)!=0u){
+            fast=0;
+            syscall(SYS_futex,&dxvk_fast_in_cs,FUTEX_WAIT|FUTEX_PRIVATE_FLAG,1u,NULL,NULL,0);
+        }
+        syscall(SYS_membarrier,DXVK_MB_PRIVATE_EXPEDITED,0,0);
+    }
     return fast;
 }
-static inline void dxvk_lock_leave(void)
+static __attribute__((noinline)) void dxvk_lock_leave_slow(void)
 {
     if(--dxvk_lock_depth)return;
+    if(dxvk_mb_ready==1&&__atomic_load_n(&dxvk_slow_want,__ATOMIC_RELAXED)!=0u){
+        syscall(SYS_membarrier,DXVK_MB_PRIVATE_EXPEDITED,0,0);
+        __atomic_store_n(&dxvk_slow_want,0u,__ATOMIC_RELAXED);
+    }
     __atomic_store_n(&dxvk_lock_owner,NULL,__ATOMIC_RELAXED);
     if(__atomic_exchange_n(&dxvk_lock_word,0,__ATOMIC_RELEASE)==2)
         syscall(SYS_futex,&dxvk_lock_word,FUTEX_WAKE|FUTEX_PRIVATE_FLAG,1,NULL,NULL,0);
+}
+/* Must be called while holding the slow lock (dxvk_lock_word) on the render thread. */
+static __attribute__((noinline)) void dxvk_mb_init_owner(void)
+{
+    if(dxvk_mb_ready!=0)return;
+    if(syscall(SYS_membarrier,DXVK_MB_REGISTER_PRIVATE_EXPEDITED,0,0)==0){
+        dxvk_fast_owner=dxvk_self();
+        __atomic_store_n(&dxvk_mb_ready,1,__ATOMIC_RELEASE);
+        void_log("[dxvk] asymmetric membarrier lock active for render thread");
+    } else {
+        __atomic_store_n(&dxvk_mb_ready,-1,__ATOMIC_RELEASE);
+        void_log("[dxvk] membarrier unavailable (errno=%d); keeping futex lock",errno);
+    }
+}
+/* Returns 0 if it had to wait. */
+static __attribute__((always_inline)) inline int dxvk_lock_enter(void)
+{
+    void *self=dxvk_self();
+    if(__builtin_expect(self==dxvk_fast_owner,1)){
+        if(__builtin_expect(dxvk_fast_depth!=0,0)){++dxvk_fast_depth;return 1;}
+        if(__builtin_expect(__atomic_load_n(&dxvk_lock_owner,__ATOMIC_RELAXED)!=self,1)){
+            __atomic_store_n(&dxvk_fast_in_cs,1u,__ATOMIC_RELAXED);
+            __asm__ __volatile__("":::"memory");
+            if(__builtin_expect(__atomic_load_n(&dxvk_slow_want,__ATOMIC_RELAXED)==0u,1)){
+                dxvk_fast_depth=1;
+                return 1;
+            }
+            __atomic_store_n(&dxvk_fast_in_cs,0u,__ATOMIC_RELEASE);
+            syscall(SYS_futex,&dxvk_fast_in_cs,FUTEX_WAKE|FUTEX_PRIVATE_FLAG,1,NULL,NULL,0);
+        }
+    }
+    return dxvk_lock_enter_slow(self);
+}
+static __attribute__((always_inline)) inline void dxvk_lock_leave(void)
+{
+    if(__builtin_expect(dxvk_self()==dxvk_fast_owner&&dxvk_fast_depth!=0,1)){
+        if(__builtin_expect(--dxvk_fast_depth!=0,0))return;
+        __asm__ __volatile__("":::"memory");
+        __atomic_store_n(&dxvk_fast_in_cs,0u,__ATOMIC_RELAXED);
+        __asm__ __volatile__("":::"memory");
+        if(__builtin_expect(__atomic_load_n(&dxvk_slow_want,__ATOMIC_RELAXED)!=0u,0)){
+            __atomic_thread_fence(__ATOMIC_SEQ_CST);
+            syscall(SYS_futex,&dxvk_fast_in_cs,FUTEX_WAKE|FUTEX_PRIVATE_FLAG,1,NULL,NULL,0);
+        }
+        return;
+    }
+    dxvk_lock_leave_slow();
 }
 static void dxvk_return_float(uint32_t bits)
 {
@@ -237,66 +308,68 @@ static uint32_t dxvk_guest_call(uint32_t guest,unsigned kind,unsigned slot,const
             dxvk_recording_sb=0;
             dxvk_state_cache_reset();
         }
+        uint32_t result=0u;
         /* Guest-side redundant state/bind filter: avoids void_dxvk_native_call,
          * void_com_host L3 misses, and DXVK state validation on unchanged binds. */
         if(__builtin_expect(!dxvk_recording_sb,1)){
             switch(slot){
                 case 57u:{
                     uint32_t st=args[0],val=args[1];
-                    if(st<256u&&st!=154u&&st!=181u&&dxvk_rs_valid[st]&&dxvk_rs_val[st]==val){dxvk_lock_leave();return 0u;}
-                    uint32_t r=void_dxvk_native_call(2u,native,57u,args);
-                    if(r==0u&&st<256u&&st!=154u&&st!=181u){dxvk_rs_valid[st]=1;dxvk_rs_val[st]=val;}
-                    dxvk_lock_leave();return r;
+                    if(st<256u&&st!=154u&&st!=181u&&dxvk_rs_valid[st]&&dxvk_rs_val[st]==val)goto hot_done;
+                    result=void_dxvk_native_call(2u,native,57u,args);
+                    if(result==0u&&st<256u&&st!=154u&&st!=181u){dxvk_rs_valid[st]=1;dxvk_rs_val[st]=val;}
+                    goto hot_done;
                 }
                 case 65u:{
                     int s=dxvk_sampler_slot(args[0]);
-                    if(s>=0&&dxvk_bound_tex[s]==args[1]){dxvk_lock_leave();return 0u;}
-                    uint32_t r=void_dxvk_native_call(2u,native,65u,args);
-                    if(r==0u&&s>=0)dxvk_bound_tex[s]=args[1];
-                    dxvk_lock_leave();return r;
+                    if(s>=0&&dxvk_bound_tex[s]==args[1])goto hot_done;
+                    result=void_dxvk_native_call(2u,native,65u,args);
+                    if(result==0u&&s>=0)dxvk_bound_tex[s]=args[1];
+                    goto hot_done;
                 }
                 case 69u:{
                     int s=dxvk_sampler_slot(args[0]);uint32_t ty=args[1],val=args[2];
-                    if(s>=0&&ty<16u&&dxvk_ss_valid[s][ty]&&dxvk_ss_val[s][ty]==val){dxvk_lock_leave();return 0u;}
-                    uint32_t r=void_dxvk_native_call(2u,native,69u,args);
-                    if(r==0u&&s>=0&&ty<16u){dxvk_ss_valid[s][ty]=1;dxvk_ss_val[s][ty]=val;}
-                    dxvk_lock_leave();return r;
+                    if(s>=0&&ty<16u&&dxvk_ss_valid[s][ty]&&dxvk_ss_val[s][ty]==val)goto hot_done;
+                    result=void_dxvk_native_call(2u,native,69u,args);
+                    if(result==0u&&s>=0&&ty<16u){dxvk_ss_valid[s][ty]=1;dxvk_ss_val[s][ty]=val;}
+                    goto hot_done;
                 }
                 case 87u:{
-                    if(dxvk_bound_decl==args[0]){dxvk_lock_leave();return 0u;}
-                    uint32_t r=void_dxvk_native_call(2u,native,87u,args);
-                    if(r==0u)dxvk_bound_decl=args[0];
-                    dxvk_lock_leave();return r;
+                    if(dxvk_bound_decl==args[0])goto hot_done;
+                    result=void_dxvk_native_call(2u,native,87u,args);
+                    if(result==0u)dxvk_bound_decl=args[0];
+                    goto hot_done;
                 }
                 case 92u:{
-                    if(dxvk_bound_vs==args[0]){dxvk_lock_leave();return 0u;}
-                    uint32_t r=void_dxvk_native_call(2u,native,92u,args);
-                    if(r==0u)dxvk_bound_vs=args[0];
-                    dxvk_lock_leave();return r;
+                    if(dxvk_bound_vs==args[0])goto hot_done;
+                    result=void_dxvk_native_call(2u,native,92u,args);
+                    if(result==0u)dxvk_bound_vs=args[0];
+                    goto hot_done;
                 }
                 case 100u:{
                     uint32_t st=args[0];
-                    if(st<16u&&dxvk_bound_stream[st]==args[1]&&dxvk_bound_stream_off[st]==args[2]&&dxvk_bound_stream_stride[st]==args[3]){dxvk_lock_leave();return 0u;}
-                    uint32_t r=void_dxvk_native_call(2u,native,100u,args);
-                    if(r==0u&&st<16u){dxvk_bound_stream[st]=args[1];dxvk_bound_stream_off[st]=args[2];dxvk_bound_stream_stride[st]=args[3];}
-                    dxvk_lock_leave();return r;
+                    if(st<16u&&dxvk_bound_stream[st]==args[1]&&dxvk_bound_stream_off[st]==args[2]&&dxvk_bound_stream_stride[st]==args[3])goto hot_done;
+                    result=void_dxvk_native_call(2u,native,100u,args);
+                    if(result==0u&&st<16u){dxvk_bound_stream[st]=args[1];dxvk_bound_stream_off[st]=args[2];dxvk_bound_stream_stride[st]=args[3];}
+                    goto hot_done;
                 }
                 case 104u:{
-                    if(dxvk_bound_indices==args[0]){dxvk_lock_leave();return 0u;}
-                    uint32_t r=void_dxvk_native_call(2u,native,104u,args);
-                    if(r==0u)dxvk_bound_indices=args[0];
-                    dxvk_lock_leave();return r;
+                    if(dxvk_bound_indices==args[0])goto hot_done;
+                    result=void_dxvk_native_call(2u,native,104u,args);
+                    if(result==0u)dxvk_bound_indices=args[0];
+                    goto hot_done;
                 }
                 case 107u:{
-                    if(dxvk_bound_ps==args[0]){dxvk_lock_leave();return 0u;}
-                    uint32_t r=void_dxvk_native_call(2u,native,107u,args);
-                    if(r==0u)dxvk_bound_ps=args[0];
-                    dxvk_lock_leave();return r;
+                    if(dxvk_bound_ps==args[0])goto hot_done;
+                    result=void_dxvk_native_call(2u,native,107u,args);
+                    if(result==0u)dxvk_bound_ps=args[0];
+                    goto hot_done;
                 }
                 default:break;
             }
         }
-        uint32_t result=void_dxvk_native_call(2u,native,slot,args);
+        result=void_dxvk_native_call(2u,native,slot,args);
+    hot_done:
         dxvk_lock_leave();
         return result;
     }
@@ -343,6 +416,7 @@ static uint32_t dxvk_guest_call_locked(uint32_t guest,unsigned kind,unsigned slo
     if((kind==2u&&slot==17u)||(kind==17u&&slot==3u)) {
         extern void void_adpf_dxvk_present(void);
         extern void void_postfx_present(uint32_t);
+        if(dxvk_mb_ready==0)dxvk_mb_init_owner();
         void_postfx_present(kind==2u?guest:0);
         void_adpf_dxvk_present();
     }
