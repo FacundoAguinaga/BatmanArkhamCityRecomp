@@ -92,7 +92,8 @@
       "renderers": [
         "dxvk-turnip",
         "dxvk",
-        "gles"
+        "gles",
+        "dxvk-mali"
       ],
       "intro": {
         "default": true
@@ -172,7 +173,34 @@
         }
       },
       {
-        "id": "gles",
+        "id": "dxvk-mali",
+        "kind": "mali",
+        "title": "DXVK (Mali stock driver, experimental)",
+        "vulkan": "1.3",
+        "minSdk": 30,
+        "needsBC": false,
+        "tolerates": [
+          "robustness2",
+          "robustBufferAccess2",
+          "nullDescriptor",
+          "fillModeNonSolid",
+          "shaderClipDistance",
+          "shaderCullDistance",
+          "multiViewport"
+        ],
+        "libraries": [
+          "libdxvk_d3d9.so",
+          "libc++_shared.so"
+        ],
+        "description": {
+          "en": "Experimental DXVK on the Mali stock Vulkan driver, with DXT textures served from the ASTC sidecar pack in the game folder (PortTextures/textures.aktx). Choose it by hand only.",
+          "ru": "Экспериментальный DXVK на штатном драйвере Vulkan Mali: текстуры DXT берутся из пакета ASTC в папке игры (PortTextures/textures.aktx). Выбирайте только вручную.",
+          "de": "Experimentelles DXVK auf dem Mali-Stocktreiber, DXT-Texturen aus dem ASTC-Paket im Spieleordner (PortTextures/textures.aktx). Nur von Hand wählen.",
+          "pl": "Eksperymentalne DXVK na stockowym sterowniku Vulkan Mali, tekstury DXT z pakietu ASTC w folderze gry (PortTextures/textures.aktx). Wybieraj tylko ręcznie."
+        }
+      },
+      {
+        "id": "gles", 
         "kind": "gles",
         "title": "OpenGL ES",
         "description": {

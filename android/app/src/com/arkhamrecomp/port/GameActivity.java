@@ -503,11 +503,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         });
         setContentView(root);
         String requested = getIntent().getStringExtra("renderer");
-        if ("gles".equals(requested) || "dxvk".equals(requested) || "dxvk-turnip".equals(requested)) {
+        if ("gles".equals(requested) || "dxvk".equals(requested) || "dxvk-turnip".equals(requested) || "dxvk-mali".equals(requested)) {
             renderer = requested;
         } else {
             String saved = portPreferences.getString("renderer", "dxvk-turnip");
-            renderer = "dxvk".equals(saved) || "gles".equals(saved) ? saved : "dxvk-turnip";
+            renderer = "dxvk".equals(saved) || "gles".equals(saved) || "dxvk-mali".equals(saved) ? saved : "dxvk-turnip";
             startIfReady();
         }
     }
