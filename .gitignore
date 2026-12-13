@@ -45,6 +45,8 @@
 /config/*
 !/config/inputs.json
 !/config/modules.json
+!/config/warm_functions.txt
+!/config/hot_symbols.txt
 
 !/tools/
 /tools/*
