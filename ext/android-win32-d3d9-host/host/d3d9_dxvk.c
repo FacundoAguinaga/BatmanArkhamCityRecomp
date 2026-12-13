@@ -125,12 +125,13 @@ void *void_dxvk_unwrap_guest(uint32_t guest)
 {
     if(!guest)return NULL;
     void_com_object *base=void_com_host(guest);
-    for(unsigned kind=0;kind<sizeof(dxvk_classes)/sizeof(*dxvk_classes);++kind)
-        if(base->cls==&dxvk_classes[kind]){
-            dxvk_object *object=(dxvk_object*)base;
-            if(object->kind!=kind)void_lift_trap(g_cur_func,"DXVK object kind mismatch");
-            return object->native;
-        }
+    uintptr_t off=(uintptr_t)base->cls-(uintptr_t)dxvk_classes;
+    if(__builtin_expect(off<sizeof(dxvk_classes)&&(off%sizeof(*dxvk_classes))==0,1)){
+        dxvk_object *object=(dxvk_object*)base;
+        unsigned kind=(unsigned)(off/sizeof(*dxvk_classes));
+        if(__builtin_expect(object->kind==kind,1))return object->native;
+        void_lift_trap(g_cur_func,"DXVK object kind mismatch");
+    }
     void_lift_trap(g_cur_func,"DXVK object has another COM owner");
     return NULL;
 }
