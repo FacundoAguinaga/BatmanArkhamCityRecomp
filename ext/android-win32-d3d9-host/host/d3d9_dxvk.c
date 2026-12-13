@@ -135,9 +135,12 @@ void *void_dxvk_unwrap_guest(uint32_t guest)
     void_lift_trap(g_cur_func,"DXVK object has another COM owner");
     return NULL;
 }
+static uint32_t dxvk_last_dev_guest;
+static void *dxvk_last_dev_native;
 static void dxvk_destroy(void_com_object *base)
 {
     dxvk_object *object=(dxvk_object*)base,**at=&dxvk_objects[dxvk_object_bucket(object->kind,object->native)];
+    if(object->kind==2u&&object->com.guest==dxvk_last_dev_guest){dxvk_last_dev_guest=0;dxvk_last_dev_native=NULL;}
     while(*at&&*at!=object)at=&(*at)->next;
     if(*at)*at=object->next;
     free(object);
@@ -163,6 +166,16 @@ static uint32_t dxvk_wrap_native(unsigned kind,void *native)
     return guest;
 }
 static uint32_t dxvk_guest_call_locked(uint32_t,unsigned,unsigned,const uint32_t *,int *);
+static inline int dxvk_is_hot_device_slot(unsigned slot)
+{
+    switch(slot){
+        case 57u: case 65u: case 69u: case 82u: case 87u:
+        case 92u: case 94u: case 100u: case 104u: case 107u: case 109u:
+            return 1;
+        default:
+            return 0;
+    }
+}
 static uint32_t dxvk_guest_call(uint32_t guest,unsigned kind,unsigned slot,const uint32_t *args)
 {
     if(!dxvk_lock_enter()){
@@ -170,6 +183,20 @@ static uint32_t dxvk_guest_call(uint32_t guest,unsigned kind,unsigned slot,const
         static int said;
         if(void_host_gate_owned()&&!__atomic_exchange_n(&said,1,__ATOMIC_RELAXED))
             void_log("[dxvk] Direct3D call kind %u slot %u waited with the host lock held",kind,slot);
+    }
+    if(__builtin_expect(kind==2u&&dxvk_is_hot_device_slot(slot),1)){
+        void *native;
+        if(__builtin_expect(guest==dxvk_last_dev_guest&&dxvk_last_dev_native!=NULL,1)){
+            native=dxvk_last_dev_native;
+        } else {
+            dxvk_object *object=void_com_host(guest);
+            if(object->kind!=2u||object->com.cls!=&dxvk_classes[2u])void_lift_trap(g_cur_func,"DXVK vtable/interface mismatch");
+            dxvk_last_dev_guest=guest;
+            dxvk_last_dev_native=native=object->native;
+        }
+        uint32_t result=void_dxvk_native_call(2u,native,slot,args);
+        dxvk_lock_leave();
+        return result;
     }
     /* IDirect3D9 (device creation), Present, Reset and the device's Release run whole under the host lock: they
      * are rare and reach the frame hooks, the guest heap and postfx. Other Releases (shaders, every draw) take it
