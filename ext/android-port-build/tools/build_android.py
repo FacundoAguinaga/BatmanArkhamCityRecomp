@@ -250,6 +250,8 @@ def apply_protocol_defaults(parser, args):
     defaults = [("call_protocol", DEFAULT_CALL_PROTOCOL), ("x87_locals", DEFAULT_X87_LOCALS)]
     if args.warm_functions is not None and args.no_warm_functions:
         parser.error("--warm-functions and --no-warm-functions exclude each other")
+    if args.symbol_ordering_file is not None and args.no_symbol_ordering:
+        parser.error("--symbol-ordering-file and --no-symbol-ordering exclude each other")
     for name, default in defaults:
         if getattr(args, name) is not None and getattr(args, "no_" + name):
             parser.error(f"--{name.replace('_', '-')} and --no-{name.replace('_', '-')} exclude each other")
@@ -258,10 +260,18 @@ def apply_protocol_defaults(parser, args):
         for name, default in defaults:
             if getattr(args, name) is None and not getattr(args, "no_" + name):
                 setattr(args, name, default)
+        default_warm = ROOT / "config/warm_functions.txt"
+        if args.warm_functions is None and not args.no_warm_functions and default_warm.is_file():
+            args.warm_functions = default_warm
+    default_order = ROOT / "config/hot_symbols.txt"
+    if plain and args.symbol_ordering_file is None and not args.no_symbol_ordering and default_order.is_file():
+        args.symbol_ordering_file = default_order
     for name, _ in defaults:
         path = getattr(args, name)
         if path is not None and not path.is_file() and not make_protocol_input(path):
             parser.error(f"--{name.replace('_', '-')}: missing file {path}")
+    if args.symbol_ordering_file is not None and not args.symbol_ordering_file.is_file():
+        parser.error(f"--symbol-ordering-file: missing file {args.symbol_ordering_file}")
 
 
 def make_protocol_input(path):
@@ -336,6 +346,13 @@ def main():
     parser.add_argument("--no-x87-locals", action="store_true", help="ext/x86-recomp-lifter/tools/x87_slots.py's result only")
     parser.add_argument("--no-threaded", action="store_true",
                         help="One machine lock for all lifted code (no RECOMP_THREADED): guest threads take turns")
+    parser.add_argument("--symbol-ordering-file", type=Path, metavar="LIST",
+                        help="Pack hot functions contiguously in .text via -ffunction-sections and "
+                             "-Wl,--symbol-ordering-file (defaults to config/hot_symbols.txt when present)")
+    parser.add_argument("--no-symbol-ordering", action="store_true",
+                        help="Disable default config/hot_symbols.txt linker ordering")
+    parser.add_argument("--hot-o3", action="store_true",
+                        help="Compile host files and warm-function translation units at -O3 instead of -O2")
     args = parser.parse_args()
     apply_protocol_defaults(parser, args)
     if args.protocol_check and not args.call_protocol:
@@ -369,6 +386,7 @@ def main():
     common = ["--target=aarch64-linux-android29", "-march=armv8.2-a", "-O2", "-fno-strict-aliasing", "-fwrapv",
               "-fvisibility=hidden", "-fPIC", "-ffp-contract=off", "-fno-math-errno", "-g0",
               "-DRECOMP_X87_WINDOW", "-DRECOMP_PLAIN_STACK", *([] if args.no_threaded else ["-DRECOMP_THREADED"]),
+              *(["-ffunction-sections"] if args.symbol_ordering_file else []),
               "-Iext/android-win32-d3d9-host/runtime", "-Iext/android-win32-d3d9-host/host", "-Iandroid/game",
               "-I" + str(generated), "-Iext/android-win32-d3d9-host/reference/mojoshader"]
     if args.diagnostics:
@@ -493,6 +511,10 @@ def main():
             if count:
                 source = coverage.write_copy(text, "generated", module, source.name)
         flags = generated_flags
+        if args.hot_o3 and protocol and protocol.warm and source != generated / "dispatch.c":
+            body_text = source.read_text(encoding="utf-8", errors="ignore")
+            if any(f"void {fn}(" in body_text for fn in protocol.warm):
+                flags = [("-O3" if f == "-O2" else f) for f in flags]
         if source != generated / "dispatch.c" and source.stat().st_size > (1 << 20):
             text, count, stubs = optnone_giants(source.read_text(encoding="utf-8"),
                                                 OPTNONE_LINES.get(module, OPTNONE_DEFAULT))
@@ -533,6 +555,8 @@ def main():
     host_copies = set()
     for source in host_sources:
         flags = common + app_flags + ["-std=gnu11", "-Wall", "-Wno-unused-function", "-Wno-unused-variable"]
+        if args.hot_o3:
+            flags = [("-O3" if f == "-O2" else f) for f in flags]
         if source.name == "openal.c":
             flags.append("-I" + str(NATIVE / "build/src/openal-soft/include"))
         if source.name == "hlsl_vkd3d.c":
@@ -614,9 +638,13 @@ def main():
                 print(f"compiled {index}/{len(tasks)} ({cached} cached)", flush=True)
     if any(sha(path) != digest for path, digest in pinned.items()):
         raise ValueError("Generated module report, dispatch or PE image changed during compilation")
+    order_file = args.symbol_ordering_file.resolve() if args.symbol_ordering_file else None
+    if order_file is not None:
+        pinned[order_file] = sha(order_file)
     response = out.parent / "link.rsp"
     response.write_text("\n".join('"' + p.as_posix() + '"' for p in sorted(objects)))
     subprocess.run([str(clang), "--target=aarch64-linux-android29", "-Wl,-z,max-page-size=16384",
+                    *([f"-Wl,--symbol-ordering-file={order_file}"] if order_file else []),
                     *["-Wl,--wrap=" + name for name in WRAPS],
                     *(["-shared", "-Wl,-z,defs"] if args.shared else []),
                     "@" + str(response), "-o", str(out), "-lm", "-ldl", "-llog", "-landroid",
@@ -626,6 +654,8 @@ def main():
                     "-lEGL", "-lGLESv3", "-laaudio", "-lz"], cwd=ROOT, check=True)
     receipt = {"output": str(out), "sha256": sha(out), "compiler": compiler,
                "target": "aarch64-linux-android29", "cflags": common, "generated_cflags": generated_flags,
+               "symbol_ordering_file": (str(order_file) if order_file else None),
+               "symbol_ordering_sha256": (sha(order_file) if order_file else None),
                "call_protocol": ({"summary": str(args.call_protocol.resolve()), "summary_sha256": sha(args.call_protocol.resolve()),
                                   "transform_sha256": sha(port.LIFTER / "tools/protocol_transform.py"),
                                   "rewritten_sources": protocol_counts[0], "full_bodies": sorted(protocol.full),
