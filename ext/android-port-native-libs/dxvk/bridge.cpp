@@ -21,6 +21,15 @@
 #include <vector>
 #include "turnip.inc"
 
+struct VoidDxvkTextureHit {
+  uint32_t vkFormat;
+  uint32_t vkFormatSrgb;
+  uint32_t width;
+  uint32_t height;
+  uint32_t size;
+  const uint8_t *data;
+};
+extern "C" int void_dxvk_texture_lookup(uint32_t, uint32_t, uint32_t, const uint8_t *, uint32_t, VoidDxvkTextureHit *);
 extern "C" {
 void *void_dxvk_guest_memory(uint32_t,uint32_t,int);
 uint32_t void_dxvk_guest_alloc(uint32_t);
@@ -488,9 +497,15 @@ extern "C" uint32_t void_dxvk_native_create9(uint32_t sdk) {
       set_loader(loader);void_dxvk_host_log("Using verified Turnip Vulkan1.3 custom driver; system driver retained");
     }
     using Callbacks=void(*)(int(*)(uint32_t*,uint32_t*,uint32_t*),void(*)(const void*,uint64_t,int32_t),void(*)());
+    using TextureLookup=int(*)(uint32_t,uint32_t,uint32_t,const uint8_t*,uint32_t,VoidDxvkTextureHit*);
+    using Callbacks3=void(*)(int(*)(uint32_t*,uint32_t*,uint32_t*),void(*)(const void*,uint64_t,int32_t),void(*)(),TextureLookup);
+    auto callbacks3=reinterpret_cast<Callbacks3>(dlsym(library,"void_dxvk_set_callbacks_v3"));
     auto callbacks=reinterpret_cast<Callbacks>(dlsym(library,"void_dxvk_set_callbacks_v2"));
-    if(!callbacks){void_dxvk_host_log(dlerror());return 0;}
-    callbacks([](uint32_t*w,uint32_t*h,uint32_t*r){*w=display_width.load();*h=display_height.load();*r=60u;return 1;},presented,[]{(void)void_native_worker_affinity_apply();});
+    if(!callbacks&&!callbacks3){void_dxvk_host_log(dlerror());return 0;}
+    auto display_callback=[](uint32_t*w,uint32_t*h,uint32_t*r){*w=display_width.load();*h=display_height.load();*r=60u;return 1;};
+    auto worker_callback=[]{(void)void_native_worker_affinity_apply();};
+    if(callbacks3)callbacks3(display_callback,presented,worker_callback,&void_dxvk_texture_lookup);
+    else callbacks(display_callback,presented,worker_callback);
     using Create=IDirect3D9*(*)(UINT);auto create=reinterpret_cast<Create>(dlsym(library,"Direct3DCreate9"));if(!create){void_dxvk_host_log(dlerror());return 0;}
     return wrap(create(sdk));
   }catch(const std::exception &e){void_dxvk_host_log(e.what());return 0;}

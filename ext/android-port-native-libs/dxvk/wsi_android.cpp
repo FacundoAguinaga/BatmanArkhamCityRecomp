@@ -29,6 +29,28 @@ extern "C" __attribute__((visibility("default"))) void void_dxvk_set_callbacks_v
   voidPresentNotify.store(present, std::memory_order_release);
   voidWorkerEntry.store(worker, std::memory_order_release);
 }
+
+/* Optional sidecar texture lookup (v3): host callback that maps an uploaded
+ * DXT level to a pre-transcoded native block payload. Layout must match the
+ * host and bridge definitions exactly. */
+struct VoidDxvkTextureHit {
+  uint32_t vkFormat;
+  uint32_t vkFormatSrgb;
+  uint32_t width;
+  uint32_t height;
+  uint32_t size;
+  const uint8_t* data;
+};
+using VoidTextureLookup = int (*)(uint32_t, uint32_t, uint32_t, const uint8_t*, uint32_t, VoidDxvkTextureHit*);
+static std::atomic<VoidTextureLookup> voidTextureLookup;
+extern "C" __attribute__((visibility("default"))) void void_dxvk_set_callbacks_v3(VoidDisplayQuery display, VoidPresentNotify present, VoidWorkerEntry worker, VoidTextureLookup lookup) {
+  void_dxvk_set_callbacks_v2(display, present, worker);
+  voidTextureLookup.store(lookup, std::memory_order_release);
+}
+extern "C" int void_dxvk_native_texture_lookup(uint32_t d3dFormat, uint32_t width, uint32_t height, const uint8_t* dxt, uint32_t bytes, VoidDxvkTextureHit* out) {
+  auto lookup = voidTextureLookup.load(std::memory_order_acquire);
+  return lookup ? lookup(d3dFormat, width, height, dxt, bytes, out) : 0;
+}
 extern "C" void void_dxvk_native_present_notify(const void* presenter, uint64_t frameId, int32_t result) {
   if (auto notify = voidPresentNotify.load(std::memory_order_acquire)) notify(presenter, frameId, result);
 }

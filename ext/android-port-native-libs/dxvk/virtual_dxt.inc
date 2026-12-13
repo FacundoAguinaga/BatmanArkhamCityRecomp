@@ -101,4 +101,23 @@ namespace dxvk {
     }
   }
 
+  // Sidecar lookup provided by the host through the WSI callbacks (v3).
+  // Layout must match the host and bridge definitions exactly.
+  struct VoidDxvkTextureHit {
+    uint32_t vkFormat;
+    uint32_t vkFormatSrgb;
+    uint32_t width;
+    uint32_t height;
+    uint32_t size;
+    const uint8_t* data;
+  };
+
+  extern "C" int void_dxvk_native_texture_lookup(
+          uint32_t      d3dFormat,
+          uint32_t      width,
+          uint32_t      height,
+    const uint8_t*      dxtData,
+          uint32_t      dxtBytes,
+          VoidDxvkTextureHit* out);
+
 }
