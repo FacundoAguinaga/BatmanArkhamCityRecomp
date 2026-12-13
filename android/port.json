@@ -495,6 +495,75 @@
       ]
     },
     {
+      "key": "touch_controls",
+      "page": "controls",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "On-screen controls",
+        "ru": "Экранное управление",
+        "de": "Bildschirmsteuerung",
+        "pl": "Sterowanie ekranowe"
+      },
+      "hint": {
+        "en": "When to show the on-screen gamepad. Auto hides it while a physical controller is in use. Menus take touches either way.",
+        "ru": "Когда показывать экранный геймпад. «Авто» скрывает его, пока используется физический геймпад. Меню принимают касания в любом случае.",
+        "de": "Wann das Bildschirm-Gamepad angezeigt wird. „Automatisch“ blendet es aus, solange ein echter Controller benutzt wird. Menüs nehmen Berührungen in jedem Fall an.",
+        "pl": "Kiedy pokazywać ekranowy gamepad. „Automatycznie” ukrywa go, gdy używany jest fizyczny kontroler. Menu przyjmują dotyk w każdym przypadku."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto (hide while a controller is in use)",
+            "ru": "Авто (скрывать при использовании геймпада)",
+            "de": "Automatisch (ausblenden, solange ein Controller benutzt wird)",
+            "pl": "Automatycznie (ukryj, gdy używany jest kontroler)"
+          }
+        },
+        {
+          "value": "visible",
+          "title": {
+            "en": "Always visible",
+            "ru": "Всегда показывать",
+            "de": "Immer sichtbar",
+            "pl": "Zawsze widoczne"
+          }
+        },
+        {
+          "value": "hidden",
+          "title": {
+            "en": "Always hidden",
+            "ru": "Всегда скрывать",
+            "de": "Immer ausgeblendet",
+            "pl": "Zawsze ukryte"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_controls_alpha",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 10,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "On-screen controls opacity",
+        "ru": "Прозрачность экранного управления",
+        "de": "Deckkraft der Bildschirmsteuerung",
+        "pl": "Krycie sterowania ekranowego"
+      },
+      "hint": {
+        "en": "Opacity of the on-screen controls; 100% is fully visible.",
+        "ru": "Непрозрачность экранного управления; 100% — полностью видно.",
+        "de": "Deckkraft der Bildschirmsteuerung; 100 % ist voll sichtbar.",
+        "pl": "Krycie sterowania ekranowego; 100% to pełna widoczność."
+      }
+    },
+    {
       "key": "camera_sensitivity",
       "page": "controls",
       "type": "range",

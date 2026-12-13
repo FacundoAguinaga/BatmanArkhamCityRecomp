@@ -419,10 +419,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         touchOnly = "always".equals(getIntent().getStringExtra("touchControls"));
         if (!touchOnly) controls.announceGamepad();
         root.addView(controls);
-        /* The on-screen pad shows only without a controller; for tests the intent extra "touchControls" set to
-           "always" shows it with one too (am start ... --es touchControls always). */
+        /* The on-screen pad (port.json: touch_controls, touch_controls_alpha) shows only without a controller in
+           "auto"; for tests the intent extra "touchControls" set to "always" shows it with one too and wins over
+           the option (am start ... --es touchControls always). */
         String touchOption = getIntent().getStringExtra("touchControls");
-        touchPad = new TouchPad(this, touchOption != null ? touchOption : "auto");
+        if (touchOption == null) touchOption = android.system.Os.getenv("PORT_OPTION_TOUCH_CONTROLS");
+        int touchAlpha = 100;
+        try {
+            String alphaOption = android.system.Os.getenv("PORT_OPTION_TOUCH_CONTROLS_ALPHA");
+            if (alphaOption != null) touchAlpha = Integer.parseInt(alphaOption);
+        } catch (NumberFormatException ignored) { }
+        touchPad = new TouchPad(this, touchOption != null ? touchOption : "auto", touchAlpha);
         root.addView(touchPad, new FrameLayout.LayoutParams(-1, -1));
         controls.setPadUse(touchPad::padUsed);
         GameControls.logInputDevices();

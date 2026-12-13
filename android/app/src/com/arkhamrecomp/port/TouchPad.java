@@ -18,7 +18,9 @@ import android.view.View;
  *  GameActivity.nativeTouchPadState, from the game's objects), where a finger moves the mouse cursor and its
  *  release clicks there instead. A button between LS and RS (a double chevron) hides the pad by hand (it no longer
  *  follows gameplay/cutscene state: that missed some scenes). Hidden, touches pass on to GameControls.
- *  For tests, mode "always" shows it with a controller too (GameActivity's "touchControls" intent extra).
+ *  The launcher's touch_controls option picks the mode: "auto" (the above), "visible" (shown with a controller
+ *  too; tests pass "always" through GameActivity's "touchControls" intent extra) or "hidden" (never shown; the
+ *  menus still take touches). touch_controls_alpha sets its opacity.
  *
  *  Left side: a floating move stick where the thumb lands. Right side: dragging turns the camera (the
  *  right stick, from the finger's speed; in a minigame that wants the stick held, a floating stick too); the face buttons, triggers, bumpers, d-pad, Start/Back and the
@@ -26,7 +28,7 @@ import android.view.View;
  *  between two face buttons presses both where it lands, one in a d-pad corner its two directions. A double tap on RT
  *  (crouch, unless LT aims) keeps it held until the next tap. */
 final class TouchPad extends View {
-    static final int MODE_AUTO = 0, MODE_ALWAYS = 1;
+    static final int MODE_AUTO = 0, MODE_ALWAYS = 1, MODE_HIDDEN = 2;
 
     private static final int DPAD_UP = 0x1, DPAD_DOWN = 0x2, DPAD_LEFT = 0x4, DPAD_RIGHT = 0x8, START = 0x10, BACK = 0x20,
         LTHUMB = 0x40, RTHUMB = 0x80, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
@@ -121,9 +123,11 @@ final class TouchPad extends View {
         @Override public void doFrame(long time) { frameQueued = false; stepLook(); }
     };
 
-    TouchPad(Context context, String option) {
+    TouchPad(Context context, String option, int alphaPercent) {
         super(context);
-        mode = "always".equals(option) ? MODE_ALWAYS : MODE_AUTO;
+        mode = "always".equals(option) || "visible".equals(option) ? MODE_ALWAYS
+            : "hidden".equals(option) ? MODE_HIDDEN : MODE_AUTO;
+        setAlpha(Math.max(10, Math.min(100, alphaPercent)) / 100f);
         for (int i = 0; i < touches.length; ++i) touches[i] = new Touch();
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setTextAlign(Paint.Align.CENTER);
@@ -163,7 +167,7 @@ final class TouchPad extends View {
             invalidate();
         }
         /* No pad in the menus (touch clicks their items there) nor while a controller is in use. */
-        show((mode == MODE_ALWAYS || !padInUse) && !inMenu);
+        show(mode != MODE_HIDDEN && (mode == MODE_ALWAYS || !padInUse) && !inMenu);
     }
 
     private void show(boolean visible) {
@@ -486,6 +490,9 @@ final class TouchPad extends View {
         sentActive = active; sentButtons = mask; sentLX = lx; sentLY = ly; sentRX = rx; sentRY = ry;
         GameActivity.nativeTouchPad(active, mask & 0xFFFF, (mask & LT) != 0 ? 255 : 0, (mask & RT) != 0 ? 255 : 0, lx, ly, rx, ry);
     }
+
+    /** The view's alpha (the opacity option) then applies to each shape drawn, with no full-screen layer. */
+    @Override public boolean hasOverlappingRendering() { return false; }
 
     @Override protected void onDraw(Canvas canvas) {
         if (!shown) return;
