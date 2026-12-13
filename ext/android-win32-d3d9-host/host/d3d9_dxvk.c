@@ -1,5 +1,6 @@
 /* x86 COM/guest memory boundary for native ARM64 DXVK. */
 #include "com.h"
+#include "d3d9_internal.h"
 #include <errno.h>
 #include <time.h>
 #include "query_wait.inc"          /* android-port-native-libs: dxvk/ */
@@ -74,6 +75,46 @@ void *void_dxvk_guest_memory(uint32_t va,uint32_t bytes,int write)
 }
 uint32_t void_dxvk_guest_alloc(uint32_t bytes){int t=void_host_gate_enter();uint32_t va=void_galloc(bytes);void_host_gate_leave(t);return va;}
 void void_dxvk_guest_free(uint32_t va){int t=void_host_gate_enter();void_gfree(va);void_host_gate_leave(t);}
+
+/* Sidecar texture lookup for the Vulkan backend: maps a DXT level the guest
+ * just uploaded to its pre-transcoded native block payload in the pack.
+ * Pure mmap reads after the one-time init (no host lock), so this is safe
+ * to call with the backend device lock held. The returned data stays valid
+ * for the process lifetime (the pack is never unmapped); the caller copies
+ * it synchronously. Block formats are Vulkan enum values (ASTC UNORM/SRGB
+ * pairs), image format always UNORM with sRGB as the second view format. */
+typedef struct VoidDxvkTextureHit {
+    uint32_t vkFormat;
+    uint32_t vkFormatSrgb;
+    uint32_t width;
+    uint32_t height;
+    uint32_t size;
+    const uint8_t *data;
+} VoidDxvkTextureHit;
+int void_dxvk_texture_lookup(uint32_t d3dFormat, uint32_t width, uint32_t height,
+        const uint8_t *dxt, uint32_t bytes, VoidDxvkTextureHit *out)
+{
+    if (!out || !dxt || !bytes || !width || !height) return 0;
+    memset(out, 0, sizeof(*out));
+    texture_cache_hit hit;
+    uint64_t key = void_texture_key(d3dFormat, width, height, dxt, bytes);
+    if (!void_texture_cache_find_any(key, &hit)) return 0;
+    if (hit.width != width || hit.height != height) return 0;
+    uint32_t vk = 0, vks = 0;
+    switch (hit.native->fourcc) {
+    case FOURCC('H', '5', 'A', '4'): vk = 157; vks = 158; break;
+    case FOURCC('H', '5', 'A', '5'): vk = 161; vks = 162; break;
+    case FOURCC('H', '5', 'A', '6'): vk = 165; vks = 166; break;
+    default: return 0;
+    }
+    out->vkFormat = vk;
+    out->vkFormatSrgb = vks;
+    out->width = hit.width;
+    out->height = hit.height;
+    out->size = hit.size;
+    out->data = hit.data;
+    return 1;
+}
 void void_dxvk_host_log(const char *text){void_log("[dxvk] %s",text);}
 void *void_dxvk_unwrap_guest(uint32_t guest)
 {

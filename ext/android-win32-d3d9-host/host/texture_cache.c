@@ -24,6 +24,7 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <pthread.h>
 #if defined(__ARM_FEATURE_CRC32)
 #include <arm_acle.h>
 #endif
@@ -43,6 +44,7 @@ static size_t pack_size;
 static uint32_t pack_count;
 static uint64_t pack_entries_off;
 static int pack_tried;
+static pthread_once_t pack_once = PTHREAD_ONCE_INIT;
 
 #if !defined(__ARM_FEATURE_CRC32)
 /* --- CRC-32 (IEEE) + CRC-32C (Castagnoli), table-driven fallback. */
@@ -114,7 +116,7 @@ static const uint8_t *map_file(const char *path, size_t *size)
     return base;
 }
 
-static void cache_try_init(void)
+static void cache_try_init_body(void)
 {
     if (pack_tried) return;
     pack_tried = 1;
@@ -157,10 +159,21 @@ static void cache_try_init(void)
     pack_entries_off = entries_off;
 }
 
+static void cache_try_init(void)
+{
+    pthread_once(&pack_once, cache_try_init_body);
+}
+
+/* One-time pack init for callers that will use the pack from several threads. */
+void void_texture_cache_warmup(void)
+{
+    cache_try_init();
+}
+
 /* A pack hit: native format, level dims and payload of one DXT level
  * (texture_cache_hit is declared in d3d9_internal.h). */
 
-int void_texture_cache_find(uint64_t key, texture_cache_hit *hit)
+static int texture_cache_find_impl(uint64_t key, texture_cache_hit *hit, int require_gl)
 {
     cache_try_init();
     if (!pack_base) return 0;
@@ -189,7 +202,7 @@ int void_texture_cache_find(uint64_t key, texture_cache_hit *hit)
     memcpy(&height, e + 30, 2);
     (void)raw_bytes;
     const d3d_native_format *native = d3d_native_find(gl_fourcc);
-    if (!native || !d3d_native_supported(native)) return 0;
+    if (!native || (require_gl && !d3d_native_supported(native))) return 0;
     if (payload_off + data_bytes > pack_size ||
         data_bytes != d3d_native_size(native, width, height)) return 0;
     hit->native = native;
@@ -198,4 +211,16 @@ int void_texture_cache_find(uint64_t key, texture_cache_hit *hit)
     hit->width = width;
     hit->height = height;
     return 1;
+}
+
+int void_texture_cache_find(uint64_t key, texture_cache_hit *hit)
+{
+    return texture_cache_find_impl(key, hit, 1);
+}
+
+/* Same lookup without the GLES capability gate, for the Vulkan backend:
+ * the caller validates the returned block format against its device. */
+int void_texture_cache_find_any(uint64_t key, texture_cache_hit *hit)
+{
+    return texture_cache_find_impl(key, hit, 0);
 }

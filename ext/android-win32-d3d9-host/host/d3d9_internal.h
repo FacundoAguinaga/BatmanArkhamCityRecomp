@@ -117,6 +117,8 @@ typedef struct {
     uint32_t size, width, height;
 } texture_cache_hit;
 int void_texture_cache_find(uint64_t key, texture_cache_hit *hit);
+int void_texture_cache_find_any(uint64_t key, texture_cache_hit *hit);
+void void_texture_cache_warmup(void);
 /* Guest pitch of one row (or block row) of `width` texels. */
 uint32_t d3d_format_pitch(const d3d_format *f, uint32_t width);
 uint32_t d3d_format_rows(const d3d_format *f, uint32_t height);
