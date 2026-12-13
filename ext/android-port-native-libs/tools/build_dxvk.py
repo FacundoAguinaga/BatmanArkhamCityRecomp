@@ -456,6 +456,134 @@ def main():
                 "    return SetStateTexture(stateSampler, pTexture);",
                 "    if (featureTrace().enabled && !pTexture) featureTrace().nullTexture++;\n\n"
                 "    return SetStateTexture(stateSampler, pTexture);")
+        # --- Virtualized DXT textures for BC-less drivers ---
+        # The guest still sees and fills BC staging; the VkImage is RGBA8
+        # (or a native compressed block format) and upload converts.
+        write(WORK / "src/d3d9/d3d9_virtual_dxt.inc", (ROOT / "dxvk/virtual_dxt.inc").read_bytes())
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "#include <atomic>\n",
+                "#include <atomic>\n#include \"d3d9_virtual_dxt.inc\"\n")
+        replace(WORK / "src/d3d9/d3d9_common_texture.h",
+                "    const D3D9_VK_FORMAT_MAPPING& GetFormatMapping() const {\n      return m_mapping;\n    }\n",
+                "    const D3D9_VK_FORMAT_MAPPING& GetFormatMapping() const {\n      return m_mapping;\n    }\n\n"
+                "    bool IsVirtualDxt() const { return m_virtualFormat != VK_FORMAT_UNDEFINED; }\n\n"
+                "    VkFormat GetVirtualFormat() const { return m_virtualFormat; }\n")
+        replace(WORK / "src/d3d9/d3d9_common_texture.h",
+                "    D3D9_VK_FORMAT_MAPPING        m_mapping;\n",
+                "    D3D9_VK_FORMAT_MAPPING        m_mapping;\n"
+                "    VkFormat                      m_virtualFormat = VK_FORMAT_UNDEFINED;\n"
+                "    VkFormat                      m_virtualSrgbFormat = VK_FORMAT_UNDEFINED;\n"
+                "    VkFormat                      m_virtualFormats[2] = { VK_FORMAT_UNDEFINED, VK_FORMAT_UNDEFINED };\n")
+        replace(WORK / "src/d3d9/d3d9_common_texture.cpp",
+                "#include \"d3d9_common_texture.h\"\n",
+                "#include \"d3d9_common_texture.h\"\n\n#include \"../util/util_env.h\"\n")
+        replace(WORK / "src/d3d9/d3d9_common_texture.cpp",
+                "    m_supportsFetch4 = DetermineFetch4Compatibility();\n",
+                "    m_supportsFetch4 = DetermineFetch4Compatibility();\n\n"
+                "    // BC-less driver: store DXT textures uncompressed instead.\n"
+                "    if ((m_desc.Format == D3D9Format::DXT1 || m_desc.Format == D3D9Format::DXT2\n"
+                "      || m_desc.Format == D3D9Format::DXT3 || m_desc.Format == D3D9Format::DXT4\n"
+                "      || m_desc.Format == D3D9Format::DXT5)\n"
+                "        && (ResourceType == D3DRTYPE_TEXTURE || ResourceType == D3DRTYPE_CUBETEXTURE)\n"
+                "        && !(m_desc.Usage & (D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_DYNAMIC))\n"
+                "        && m_desc.Pool != D3DPOOL_SYSTEMMEM && m_desc.Pool != D3DPOOL_SCRATCH) {\n"
+                "      static const bool virtualDxtEnabled = env::getEnvVar(\"VOID_DXVK_VIRTUAL_DXT\") != \"0\";\n"
+                "      const auto bcFeatures = pDevice->GetDXVKDevice()->getFormatFeatures(m_mapping.FormatColor);\n"
+                "      if (virtualDxtEnabled && !(bcFeatures.optimal & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT)) {\n"
+                "        m_virtualFormat = VK_FORMAT_R8G8B8A8_UNORM;\n"
+                "        m_virtualSrgbFormat = VK_FORMAT_R8G8B8A8_SRGB;\n"
+                "        m_virtualFormats[0] = m_virtualFormat;\n"
+                "        m_virtualFormats[1] = m_virtualSrgbFormat;\n"
+                "      }\n"
+                "    }\n")
+        replace(WORK / "src/d3d9/d3d9_common_texture.cpp",
+                "    imageInfo.format          = m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED\n"
+                "                              ? m_mapping.ConversionFormatInfo.FormatColor\n"
+                "                              : m_mapping.FormatColor;\n",
+                "    imageInfo.format          = m_virtualFormat != VK_FORMAT_UNDEFINED\n"
+                "                              ? m_virtualFormat\n"
+                "                              : (m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED\n"
+                "                              ? m_mapping.ConversionFormatInfo.FormatColor\n"
+                "                              : m_mapping.FormatColor);\n")
+        replace(WORK / "src/d3d9/d3d9_common_texture.cpp",
+                "      imageInfo.viewFormats     = m_mapping.Formats;\n",
+                "      imageInfo.viewFormats     = m_virtualFormat != VK_FORMAT_UNDEFINED ? m_virtualFormats : m_mapping.Formats;\n")
+        replace(WORK / "src/d3d9/d3d9_common_texture.cpp",
+                "    viewInfo.format    = m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED\n"
+                "                       ? PickSRGB(m_mapping.ConversionFormatInfo.FormatColor, m_mapping.ConversionFormatInfo.FormatSrgb, Srgb)\n"
+                "                       : PickSRGB(m_mapping.FormatColor, m_mapping.FormatSrgb, Srgb);\n",
+                "    viewInfo.format    = m_virtualFormat != VK_FORMAT_UNDEFINED\n"
+                "                       ? PickSRGB(m_virtualFormat, m_virtualSrgbFormat, Srgb)\n"
+                "                       : (m_mapping.ConversionFormatInfo.FormatColor != VK_FORMAT_UNDEFINED\n"
+                "                       ? PickSRGB(m_mapping.ConversionFormatInfo.FormatColor, m_mapping.ConversionFormatInfo.FormatSrgb, Srgb)\n"
+                "                       : PickSRGB(m_mapping.FormatColor, m_mapping.FormatSrgb, Srgb));\n")
+        replace(WORK / "src/d3d9/d3d9_adapter.cpp",
+                "    // Let's actually ask Vulkan now that we got some quirks out the way!\n",
+                "    // Virtualized DXT on BC-less drivers is stored uncompressed (or as\n"
+                "    // native blocks), so plain DXT textures are reportable there.\n"
+                "    if ((CheckFormat == D3D9Format::DXT1 || CheckFormat == D3D9Format::DXT2\n"
+                "      || CheckFormat == D3D9Format::DXT3 || CheckFormat == D3D9Format::DXT4\n"
+                "      || CheckFormat == D3D9Format::DXT5)\n"
+                "        && (RType == D3DRTYPE_TEXTURE || RType == D3DRTYPE_CUBETEXTURE)\n"
+                "        && !(Usage & (D3DUSAGE_RENDERTARGET | D3DUSAGE_DEPTHSTENCIL | D3DUSAGE_AUTOGENMIPMAP | D3DUSAGE_DYNAMIC))) {\n"
+                "      const auto bcFeatures = m_adapter->getFormatFeatures(mapping.FormatColor);\n"
+                "      if (!(bcFeatures.optimal & VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT))\n"
+                "        return D3D_OK;\n"
+                "    }\n\n"
+                "    // Let's actually ask Vulkan now that we got some quirks out the way!\n")
+        # Format-info rows for ASTC blocks (used by the sidecar upload path).
+        replace(WORK / "src/dxvk/dxvk_format.h",
+                "constexpr size_t DxvkFormatCount = 155;",
+                "constexpr size_t DxvkFormatCount = 183;")
+        astc_entries = []
+        for bw, bh in [(4,4),(5,4),(5,5),(6,5),(6,6),(8,5),(8,6),(8,8),(10,5),(10,6),(10,8),(10,10),(12,10),(12,12)]:
+            for srgb in (False, True):
+                flags = "DxvkFormatFlags(\n        DxvkFormatFlag::BlockCompressed,\n        DxvkFormatFlag::ColorSpaceSrgb)" if srgb else "DxvkFormatFlag::BlockCompressed"
+                astc_entries.append("    { 16, RGBA, VK_IMAGE_ASPECT_COLOR_BIT,\n      " + flags + ",\n      VkExtent3D { " + str(bw) + ", " + str(bh) + ", 1 } },")
+        astc_tail = "\n".join(astc_entries) + "\n"
+        replace(WORK / "src/dxvk/dxvk_format.cpp",
+                "    // VK_FORMAT_A8_UNORM_KHR\n    { 1, A, VK_IMAGE_ASPECT_COLOR_BIT },\n  }};",
+                "    // VK_FORMAT_A8_UNORM_KHR\n    { 1, A, VK_IMAGE_ASPECT_COLOR_BIT },\n\n    // VK_FORMAT_ASTC_4x4_UNORM_BLOCK .. VK_FORMAT_ASTC_12x12_SRGB_BLOCK\n" + astc_tail + "  }};")
+        replace(WORK / "src/dxvk/dxvk_format.cpp",
+                "const std::array<std::pair<VkFormat, VkFormat>, 5> g_formatGroups = {{",
+                "const std::array<std::pair<VkFormat, VkFormat>, 6> g_formatGroups = {{")
+        replace(WORK / "src/dxvk/dxvk_format.cpp",
+                "    { VK_FORMAT_A1B5G5R5_UNORM_PACK16_KHR,  VK_FORMAT_A8_UNORM_KHR              },\n  }};",
+                "    { VK_FORMAT_A1B5G5R5_UNORM_PACK16_KHR,  VK_FORMAT_A8_UNORM_KHR              },\n"
+                "    { VK_FORMAT_ASTC_4x4_UNORM_BLOCK,     VK_FORMAT_ASTC_12x12_SRGB_BLOCK     },\n  }};")
+        # Upload conversion for virtualized textures.
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "      std::atomic<uint64_t> createRT = {0};\n",
+                "      std::atomic<uint64_t> createRT = {0};\n"
+                "      std::atomic<uint64_t> virtualRgba = {0};\n"
+                "      std::atomic<uint64_t> virtualAstc = {0};\n")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "if (likely(convertFormat.FormatType == D3D9ConversionFormat_None)) {",
+                "if (pDestTexture->IsVirtualDxt()) {\n"
+                "      const void* mapPtr = MapTexture(pSrcTexture, SrcSubresource);\n"
+                "      VkExtent3D srcBlockCountAll = util::computeBlockCount(srcTexLevelExtent, formatInfo->blockSize);\n"
+                "      VkDeviceSize srcPitch = align(srcBlockCountAll.width * formatInfo->elementSize, 4);\n"
+                "      VkDeviceSize stagingSize = VkDeviceSize(SrcExtent.width) * SrcExtent.height * SrcExtent.depth * 4;\n"
+                "      D3D9BufferSlice slice = AllocStagingBuffer(stagingSize);\n"
+                "      std::memset(slice.mapPtr, 0, stagingSize);\n"
+                "      { int dxtKind = pDestTexture->Desc()->Format == D3D9Format::DXT1 ? 1 : (pDestTexture->Desc()->Format == D3D9Format::DXT3 || pDestTexture->Desc()->Format == D3D9Format::DXT2) ? 3 : 5;\n"
+                "        decodeVirtualDxtRegion(dxtKind, reinterpret_cast<const uint8_t*>(mapPtr), uint32_t(srcPitch), SrcOffset.x, SrcOffset.y, SrcExtent.width, SrcExtent.height, reinterpret_cast<uint8_t*>(slice.mapPtr)); }\n"
+                "      if (featureTrace().enabled) featureTrace().virtualRgba++;\n"
+                "      EmitCs([\n"
+                "        cSrcSlice       = slice.slice,\n"
+                "        cDstImage       = image,\n"
+                "        cDstLayers      = dstLayers,\n"
+                "        cDstLevelExtent = SrcExtent,\n"
+                "        cOffset         = DestOffset\n"
+                "      ] (DxvkContext* ctx) {\n"
+                "        ctx->copyBufferToImage(\n"
+                "          cDstImage,  cDstLayers,\n"
+                "          cOffset, cDstLevelExtent,\n"
+                "          cSrcSlice.buffer(), cSrcSlice.offset(),\n"
+                "          1, 1);\n"
+                "      });\n"
+                "      TrackTextureMappingBufferSequenceNumber(pSrcTexture, SrcSubresource);\n"
+                "    } else if (likely(convertFormat.FormatType == D3D9ConversionFormat_None)) {")
         # Occlusion query pools: PowerVR's proprietary driver loses sample counts in a 16384-entry pool
         # and starts a new render (store and reload of every attachment) whenever a query uses another
         # pool than the query before it. 4096-entry pools there, and handles come from one pool until it
