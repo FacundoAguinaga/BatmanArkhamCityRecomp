@@ -1403,6 +1403,8 @@ void void_native_worker_affinity_end(void)
  * on their own thread, with no scope stack and no parent-affinity change. */
 int void_native_worker_affinity_apply(void)
 {
+    extern void void_adpf_register_worker(void);
+    void_adpf_register_worker();
     int saved_errno = errno, result = 0;
     pthread_once(&big_cores_once, big_cores_init);
     if (t_self && t_self->depth > 0)

@@ -165,10 +165,10 @@ static uint32_t dxvk_guest_call_locked(uint32_t guest,unsigned kind,unsigned slo
     if(object->kind!=kind||object->com.cls!=&dxvk_classes[kind])void_lift_trap(g_cur_func,"DXVK vtable/interface mismatch");
     /* Verified guest_methods.inc: Device9 kind 2/Present 17; SwapChain9 kind 17/Present 3. */
     if((kind==2u&&slot==17u)||(kind==17u&&slot==3u)) {
-        extern void void_adpf_work_end(void);
+        extern void void_adpf_dxvk_present(void);
         extern void void_postfx_present(uint32_t);
         void_postfx_present(kind==2u?guest:0);
-        void_adpf_work_end();
+        void_adpf_dxvk_present();
     }
     if(slot==1){void_dxvk_native_addref(object->native);return void_com_addref(&object->com);}
     if(slot==2){
