@@ -1017,8 +1017,8 @@ cpu_family = 'aarch64'
 cpu = 'armv8-a'
 endian = 'little'
 [built-in options]
-c_args = ['-fPIC', '{prefix_map}']
-cpp_args = ['-fPIC', '{prefix_map}']
+c_args = ['-march=armv8.2-a', '-fPIC', '{prefix_map}']
+cpp_args = ['-march=armv8.2-a', '-fPIC', '{prefix_map}']
 """)
         # The host tools are used in place; no project or system installation is changed.
         host_tools = args.host_tools.resolve()

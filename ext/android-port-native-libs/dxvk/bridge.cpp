@@ -512,8 +512,28 @@ extern "C" uint32_t void_dxvk_native_create9(uint32_t sdk) {
 }
 extern "C" uint32_t void_dxvk_native_call(unsigned kind,void *native,unsigned slot,const uint32_t *args) {
   native_calls.fetch_add(1,std::memory_order_relaxed);
-  if(Kind(kind)==Kind::IDirect3DDevice9&&((slot>=81&&slot<=84)||slot==115||slot==116))draw_calls.fetch_add(1,std::memory_order_relaxed);
   try {
+    // Hot IDirect3DDevice9 state/draw slots: bypass the 328-slot name/dispatch
+    // switches, tuple marshaling, and strstr() element lookups (~40k-60k calls/frame).
+    if(__builtin_expect(Kind(kind)==Kind::IDirect3DDevice9,1)) {
+      auto *dev=static_cast<IDirect3DDevice9*>(native);
+      switch(slot) {
+        case 57: return dev->SetRenderState(D3DRENDERSTATETYPE(args[0]),args[1]);
+        case 65: return dev->SetTexture(args[0],object<IDirect3DBaseTexture9>(args[1]));
+        case 69: return dev->SetSamplerState(args[0],D3DSAMPLERSTATETYPE(args[1]),args[2]);
+        case 82: draw_calls.fetch_add(1,std::memory_order_relaxed);
+                 return dev->DrawIndexedPrimitive(D3DPRIMITIVETYPE(args[0]),INT(args[1]),args[2],args[3],args[4],args[5]);
+        case 87: return dev->SetVertexDeclaration(object<IDirect3DVertexDeclaration9>(args[0]));
+        case 92: return dev->SetVertexShader(object<IDirect3DVertexShader9>(args[0]));
+        case 94: return dev->SetVertexShaderConstantF(args[0],memory<const float>(args[1],size_t(args[2])*4),args[2]);
+        case 100: return dev->SetStreamSource(args[0],object<IDirect3DVertexBuffer9>(args[1]),args[2],args[3]);
+        case 104: return dev->SetIndices(object<IDirect3DIndexBuffer9>(args[0]));
+        case 107: return dev->SetPixelShader(object<IDirect3DPixelShader9>(args[0]));
+        case 109: return dev->SetPixelShaderConstantF(args[0],memory<const float>(args[1],size_t(args[2])*4),args[2]);
+        default: break;
+      }
+      if((slot>=81&&slot<=84)||slot==115||slot==116)draw_calls.fetch_add(1,std::memory_order_relaxed);
+    }
     // A pending occlusion query can be polled thousands of times. Its known
     // interface and slot need no method-name search or general marshaling.
     if(Kind(kind)==Kind::IDirect3DQuery9&&slot==7) {
