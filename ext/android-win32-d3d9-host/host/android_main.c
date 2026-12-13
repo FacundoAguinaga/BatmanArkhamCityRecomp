@@ -402,11 +402,13 @@ JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeStart)(JNIEnv *env, jclass t
     const char *mode = (*env)->GetStringUTFChars(env, renderer, NULL);
     if (!mode) return ENOMEM;
     int turnip = !strcmp(mode, "dxvk-turnip");
-    int valid = !strcmp(mode, "gles") || !strcmp(mode, "dxvk") || turnip;
+    int mali = !strcmp(mode, "dxvk-mali");
+    int glesMode = !strcmp(mode, "gles");
+    int valid = !strcmp(mode, "gles") || !strcmp(mode, "dxvk") || turnip || mali;
     int mode_error = 0;
     if (valid && !game_started &&
-        (setenv("VOID_RENDERER", turnip ? "dxvk" : mode, 1) ||
-         setenv("VOID_VULKAN_DRIVER", turnip ? "turnip" : "system", 1) ||
+        (setenv("VOID_RENDERER", (turnip || mali) ? "dxvk" : mode, 1) ||
+         setenv("VOID_VULKAN_DRIVER", turnip ? "turnip" : mali ? "mali" : "system", 1) ||
          setenv("VOID_DXVK_TURNIP", turnip ? "1" : "0", 1))) mode_error = errno;
     (*env)->ReleaseStringUTFChars(env, renderer, mode);
     if (!valid) return EINVAL;
@@ -478,6 +480,15 @@ JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeStart)(JNIEnv *env, jclass t
             if (setenv(line, eq + 1, 1) == 0) void_log("[env] %s=%s", line, eq + 1);
         }
         if (f) fclose(f);
+    }
+    /* env.txt is player diagnosis input; the chosen renderer's identity wins over it. */
+    if (valid) {
+        setenv("VOID_RENDERER", glesMode ? "gles" : "dxvk", 1);
+        setenv("VOID_VULKAN_DRIVER", turnip ? "turnip" : mali ? "mali" : "system", 1);
+        setenv("VOID_DXVK_TURNIP", turnip ? "1" : "0", 1);
+        if (!turnip) unsetenv("PORT_TURNIP_DRIVER");
+        unsetenv("PORT_PANVK_DRIVER");
+        unsetenv("DXVK_NO_PRESENT_WAIT");
     }
     if (turnip) {
         char debug_file[1100];
