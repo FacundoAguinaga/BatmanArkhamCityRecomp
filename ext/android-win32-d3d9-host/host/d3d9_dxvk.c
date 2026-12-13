@@ -98,7 +98,12 @@ int void_dxvk_texture_lookup(uint32_t d3dFormat, uint32_t width, uint32_t height
     memset(out, 0, sizeof(*out));
     texture_cache_hit hit;
     uint64_t key = void_texture_key(d3dFormat, width, height, dxt, bytes);
-    if (!void_texture_cache_find_any(key, &hit)) return 0;
+    static uint32_t astc_hits, astc_misses;
+    if (!void_texture_cache_find_any(key, &hit)) {
+        if (++astc_misses % 10000u == 0) void_log("[astc-sidecar] hits=%u misses=%u", astc_hits, astc_misses);
+        return 0;
+    }
+    if (++astc_hits % 5000u == 0) void_log("[astc-sidecar] hits=%u misses=%u", astc_hits, astc_misses);
     if (hit.width != width || hit.height != height) return 0;
     uint32_t vk = 0, vks = 0;
     switch (hit.native->fourcc) {
