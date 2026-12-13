@@ -309,8 +309,29 @@ uint32_t draw_up(Context &c,bool indexed) {
   size_t isize=c.a[5]==D3DFMT_INDEX16?2:c.a[5]==D3DFMT_INDEX32?4:0;if(!isize)return D3DERR_INVALIDCALL;
   return d->DrawIndexedPrimitiveUP(D3DPRIMITIVETYPE(c.a[0]),c.a[1],c.a[2],c.a[3],memory<const uint8_t>(c.a[4],vertex_count(c.a[0],c.a[3])*isize),D3DFORMAT(c.a[5]),memory<const uint8_t>(c.a[6],(size_t(c.a[1])+c.a[2])*c.a[7]),c.a[7]);
 }
-struct Mapping{uint32_t guest;uint8_t *native;uint32_t row_pitch,slice_pitch,row_bytes,rows,slices;bool readonly;};
+struct Mapping{uint32_t guest,alloc_size;uint8_t *native;uint32_t row_pitch,slice_pitch,row_bytes,rows,slices;bool readonly;};
 std::map<std::pair<void*,uint32_t>,Mapping> mappings;
+struct GuestScratch{uint32_t addr,size;};
+std::array<GuestScratch,4> guest_scratch{};
+uint32_t scratch_alloc(uint32_t length,uint32_t *out_size) {
+  int best=-1;
+  for(int i=0;i<int(guest_scratch.size());++i){
+    if(guest_scratch[i].addr&&guest_scratch[i].size>=length&&guest_scratch[i].size<=length*4u+65536u){
+      if(best<0||guest_scratch[i].size<guest_scratch[best].size)best=i;
+    }
+  }
+  if(best>=0){auto s=guest_scratch[best];guest_scratch[best]={0,0};*out_size=s.size;return s.addr;}
+  uint32_t guest=void_dxvk_guest_alloc(length);
+  *out_size=guest?length:0;
+  return guest;
+}
+void scratch_free(uint32_t guest,uint32_t size) {
+  if(!guest)return;
+  if(size<=(4u<<20)){
+    for(auto &s:guest_scratch){if(!s.addr){s={guest,size};return;}}
+  }
+  void_dxvk_guest_free(guest);
+}
 uint32_t rows_for(D3DFORMAT f,uint32_t h){return (f==D3DFMT_DXT1||f==D3DFMT_DXT2||f==D3DFMT_DXT3||f==D3DFMT_DXT4||f==D3DFMT_DXT5)?(h+3)/4:h;}
 uint32_t row_bytes(D3DFORMAT f,uint32_t w){switch(f){
   case D3DFMT_DXT1:return ((w+3)/4)*8;
@@ -326,25 +347,32 @@ uint32_t row_bytes(D3DFORMAT f,uint32_t w){switch(f){
 }}
 Mapping map_memory(void *native,uint32_t pitch,uint32_t slice,uint32_t bytes,uint32_t rows,uint32_t slices,uint32_t flags) {
   if(!native||!bytes||!rows||!slices||pitch<bytes||slice<uint64_t(pitch)*(rows-1)+bytes)throw std::runtime_error("invalid native lock geometry");
-  uint32_t length=narrow_size(uint64_t(slice)*(slices-1)+uint64_t(pitch)*(rows-1)+bytes),guest=void_dxvk_guest_alloc(length);if(!guest)throw std::bad_alloc();
-  Mapping m{guest,static_cast<uint8_t*>(native),pitch,slice,bytes,rows,slices,(flags&D3DLOCK_READONLY)!=0};
+  uint32_t length=narrow_size(uint64_t(slice)*(slices-1)+uint64_t(pitch)*(rows-1)+bytes),alloc_size=0;
+  uint32_t guest=scratch_alloc(length,&alloc_size);if(!guest)throw std::bad_alloc();
+  Mapping m{guest,alloc_size,static_cast<uint8_t*>(native),pitch,slice,bytes,rows,slices,(flags&D3DLOCK_READONLY)!=0};
   try {
     auto *destination=memory<uint8_t>(guest,length,true);
-    for(uint32_t z=0;z<slices;++z)for(uint32_t y=0;y<rows;++y)memcpy(destination+size_t(z)*slice+size_t(y)*pitch,m.native+size_t(z)*slice+size_t(y)*pitch,bytes);
-  }catch(...){void_dxvk_guest_free(guest);throw;}
+    if(!(flags&(D3DLOCK_DISCARD|D3DLOCK_NOOVERWRITE))) {
+      if(pitch==bytes&&slice==uint64_t(pitch)*rows)memcpy(destination,m.native,length);
+      else for(uint32_t z=0;z<slices;++z)for(uint32_t y=0;y<rows;++y)memcpy(destination+size_t(z)*slice+size_t(y)*pitch,m.native+size_t(z)*slice+size_t(y)*pitch,bytes);
+    }
+  }catch(...){scratch_free(guest,alloc_size);throw;}
   return m;
 }
 void retain_mapping(const std::pair<void*,uint32_t> &key,const Mapping &m) {
   try {if(!mappings.emplace(key,m).second)throw std::runtime_error("duplicate native lock");}
-  catch(...){void_dxvk_guest_free(m.guest);throw;}
+  catch(...){scratch_free(m.guest,m.alloc_size);throw;}
 }
 void flush_mapping(const Mapping &m) {
-  if(m.readonly)return;auto *source=memory<const uint8_t>(m.guest,size_t(m.slice_pitch)*(m.slices-1)+size_t(m.row_pitch)*(m.rows-1)+m.row_bytes);
-  for(uint32_t z=0;z<m.slices;++z)for(uint32_t y=0;y<m.rows;++y)memcpy(m.native+size_t(z)*m.slice_pitch+size_t(y)*m.row_pitch,source+size_t(z)*m.slice_pitch+size_t(y)*m.row_pitch,m.row_bytes);
+  if(m.readonly)return;
+  uint32_t length=narrow_size(uint64_t(m.slice_pitch)*(m.slices-1)+uint64_t(m.row_pitch)*(m.rows-1)+m.row_bytes);
+  auto *source=memory<const uint8_t>(m.guest,length);
+  if(m.row_pitch==m.row_bytes&&m.slice_pitch==uint64_t(m.row_pitch)*m.rows)memcpy(m.native,source,length);
+  else for(uint32_t z=0;z<m.slices;++z)for(uint32_t y=0;y<m.rows;++y)memcpy(m.native+size_t(z)*m.slice_pitch+size_t(y)*m.row_pitch,source+size_t(z)*m.slice_pitch+size_t(y)*m.row_pitch,m.row_bytes);
 }
 uint32_t buffer_lock(Context &c,bool unlock) {
   auto key=std::make_pair(c.self,0u);bool vertex=c.kind==Kind::IDirect3DVertexBuffer9;
-  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=vertex?static_cast<IDirect3DVertexBuffer9*>(c.self)->Unlock():static_cast<IDirect3DIndexBuffer9*>(c.self)->Unlock();if(SUCCEEDED(hr)){void_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
+  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=vertex?static_cast<IDirect3DVertexBuffer9*>(c.self)->Unlock():static_cast<IDirect3DIndexBuffer9*>(c.self)->Unlock();if(SUCCEEDED(hr)){scratch_free(it->second.guest,it->second.alloc_size);mappings.erase(it);}return hr;}
   if(mappings.count(key))return D3DERR_INVALIDCALL;auto *out=memory<uint32_t>(c.a[2],1,true);if(!out)return D3DERR_INVALIDCALL;*out=0;
   uint32_t total=0;if(vertex){D3DVERTEXBUFFER_DESC d;HRESULT hr=static_cast<IDirect3DVertexBuffer9*>(c.self)->GetDesc(&d);if(FAILED(hr))return hr;total=d.Size;}else{D3DINDEXBUFFER_DESC d;HRESULT hr=static_cast<IDirect3DIndexBuffer9*>(c.self)->GetDesc(&d);if(FAILED(hr))return hr;total=d.Size;}
   uint32_t offset=c.a[0],length=c.a[1]?c.a[1]:total-offset;if(offset>total||length>total-offset||!length)return D3DERR_INVALIDCALL;
@@ -357,7 +385,7 @@ uint32_t buffer_lock(Context &c,bool unlock) {
 uint32_t texture_lock(Context &c,bool unlock) {
   bool texture=c.kind==Kind::IDirect3DTexture9,cube=c.kind==Kind::IDirect3DCubeTexture9;
   uint32_t face=cube?c.a[0]:0,level=(texture?c.a[0]:cube?c.a[1]:0),sub=(face<<16)|level;auto key=std::make_pair(c.self,sub);
-  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=texture?static_cast<IDirect3DTexture9*>(c.self)->UnlockRect(level):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->UnlockRect(D3DCUBEMAP_FACES(face),level):static_cast<IDirect3DSurface9*>(c.self)->UnlockRect();if(SUCCEEDED(hr)){void_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
+  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=texture?static_cast<IDirect3DTexture9*>(c.self)->UnlockRect(level):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->UnlockRect(D3DCUBEMAP_FACES(face),level):static_cast<IDirect3DSurface9*>(c.self)->UnlockRect();if(SUCCEEDED(hr)){scratch_free(it->second.guest,it->second.alloc_size);mappings.erase(it);}return hr;}
   if(mappings.count(key))return D3DERR_INVALIDCALL;uint32_t shift=texture?1:cube?2:0;auto *out=memory<uint32_t>(c.a[shift],2,true);if(!out)return D3DERR_INVALIDCALL;
   auto *rect=memory<const RECT>(c.a[shift+1]);uint32_t flags=c.a[shift+2];D3DSURFACE_DESC desc{};
   HRESULT hr=texture?static_cast<IDirect3DTexture9*>(c.self)->GetLevelDesc(level,&desc):cube?static_cast<IDirect3DCubeTexture9*>(c.self)->GetLevelDesc(level,&desc):static_cast<IDirect3DSurface9*>(c.self)->GetDesc(&desc);if(FAILED(hr))return hr;
@@ -370,7 +398,7 @@ uint32_t texture_lock(Context &c,bool unlock) {
 }
 uint32_t volume_lock(Context &c,bool unlock) {
   bool texture=c.kind==Kind::IDirect3DVolumeTexture9;uint32_t level=texture?c.a[0]:0;auto key=std::make_pair(c.self,level);
-  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->UnlockBox(level):static_cast<IDirect3DVolume9*>(c.self)->UnlockBox();if(SUCCEEDED(hr)){void_dxvk_guest_free(it->second.guest);mappings.erase(it);}return hr;}
+  if(unlock){auto it=mappings.find(key);if(it==mappings.end())return D3DERR_INVALIDCALL;flush_mapping(it->second);HRESULT hr=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->UnlockBox(level):static_cast<IDirect3DVolume9*>(c.self)->UnlockBox();if(SUCCEEDED(hr)){scratch_free(it->second.guest,it->second.alloc_size);mappings.erase(it);}return hr;}
   if(mappings.count(key))return D3DERR_INVALIDCALL;unsigned shift=texture?1:0;auto *out=memory<uint32_t>(c.a[shift],3,true);if(!out)return D3DERR_INVALIDCALL;auto *box=memory<const D3DBOX>(c.a[shift+1]);uint32_t flags=c.a[shift+2];D3DVOLUME_DESC desc{};
   HRESULT hr=texture?static_cast<IDirect3DVolumeTexture9*>(c.self)->GetLevelDesc(level,&desc):static_cast<IDirect3DVolume9*>(c.self)->GetDesc(&desc);if(FAILED(hr))return hr;
   uint32_t w=desc.Width,h=desc.Height,z=desc.Depth;if(box){if(box->Right<=box->Left||box->Bottom<=box->Top||box->Back<=box->Front||box->Right>w||box->Bottom>h||box->Back>z)return D3DERR_INVALIDCALL;w=box->Right-box->Left;h=box->Bottom-box->Top;z=box->Back-box->Front;}
