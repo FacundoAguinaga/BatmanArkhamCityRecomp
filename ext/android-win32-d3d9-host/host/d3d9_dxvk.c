@@ -135,12 +135,53 @@ void *void_dxvk_unwrap_guest(uint32_t guest)
     void_lift_trap(g_cur_func,"DXVK object has another COM owner");
     return NULL;
 }
+#define DXVK_BOUND_UNKNOWN UINT32_MAX
 static uint32_t dxvk_last_dev_guest;
 static void *dxvk_last_dev_native;
+static int dxvk_recording_sb;
+static uint8_t dxvk_rs_valid[256];
+static uint32_t dxvk_rs_val[256];
+static uint8_t dxvk_ss_valid[20][16];
+static uint32_t dxvk_ss_val[20][16];
+static uint32_t dxvk_bound_tex[20];
+static uint32_t dxvk_bound_stream[16];
+static uint32_t dxvk_bound_stream_off[16];
+static uint32_t dxvk_bound_stream_stride[16];
+static uint32_t dxvk_bound_indices, dxvk_bound_decl, dxvk_bound_vs, dxvk_bound_ps;
+
+static inline int dxvk_sampler_slot(uint32_t sampler)
+{
+    if(sampler<16u)return (int)sampler;
+    if(sampler>=256u&&sampler<=260u)return 16+(int)(sampler-257u<4u?sampler-257u:0u);
+    return -1;
+}
+static void dxvk_state_cache_reset(void)
+{
+    memset(dxvk_rs_valid,0,sizeof dxvk_rs_valid);
+    memset(dxvk_ss_valid,0,sizeof dxvk_ss_valid);
+    for(unsigned i=0;i<20u;++i)dxvk_bound_tex[i]=DXVK_BOUND_UNKNOWN;
+    for(unsigned i=0;i<16u;++i)dxvk_bound_stream[i]=DXVK_BOUND_UNKNOWN;
+    dxvk_bound_indices=dxvk_bound_decl=dxvk_bound_vs=dxvk_bound_ps=DXVK_BOUND_UNKNOWN;
+}
 static void dxvk_destroy(void_com_object *base)
 {
     dxvk_object *object=(dxvk_object*)base,**at=&dxvk_objects[dxvk_object_bucket(object->kind,object->native)];
-    if(object->kind==2u&&object->com.guest==dxvk_last_dev_guest){dxvk_last_dev_guest=0;dxvk_last_dev_native=NULL;}
+    uint32_t g=object->com.guest;
+    if(object->kind==2u&&g==dxvk_last_dev_guest){
+        dxvk_last_dev_guest=0;dxvk_last_dev_native=NULL;dxvk_recording_sb=0;dxvk_state_cache_reset();
+    } else if(object->kind>=4u&&object->kind<=7u){
+        for(unsigned i=0;i<20u;++i)if(dxvk_bound_tex[i]==g)dxvk_bound_tex[i]=DXVK_BOUND_UNKNOWN;
+    } else if(object->kind==10u){
+        for(unsigned i=0;i<16u;++i)if(dxvk_bound_stream[i]==g)dxvk_bound_stream[i]=DXVK_BOUND_UNKNOWN;
+    } else if(object->kind==11u&&dxvk_bound_indices==g){
+        dxvk_bound_indices=DXVK_BOUND_UNKNOWN;
+    } else if(object->kind==12u&&dxvk_bound_decl==g){
+        dxvk_bound_decl=DXVK_BOUND_UNKNOWN;
+    } else if(object->kind==13u&&dxvk_bound_vs==g){
+        dxvk_bound_vs=DXVK_BOUND_UNKNOWN;
+    } else if(object->kind==14u&&dxvk_bound_ps==g){
+        dxvk_bound_ps=DXVK_BOUND_UNKNOWN;
+    }
     while(*at&&*at!=object)at=&(*at)->next;
     if(*at)*at=object->next;
     free(object);
@@ -193,6 +234,67 @@ static uint32_t dxvk_guest_call(uint32_t guest,unsigned kind,unsigned slot,const
             if(object->kind!=2u||object->com.cls!=&dxvk_classes[2u])void_lift_trap(g_cur_func,"DXVK vtable/interface mismatch");
             dxvk_last_dev_guest=guest;
             dxvk_last_dev_native=native=object->native;
+            dxvk_recording_sb=0;
+            dxvk_state_cache_reset();
+        }
+        /* Guest-side redundant state/bind filter: avoids void_dxvk_native_call,
+         * void_com_host L3 misses, and DXVK state validation on unchanged binds. */
+        if(__builtin_expect(!dxvk_recording_sb,1)){
+            switch(slot){
+                case 57u:{
+                    uint32_t st=args[0],val=args[1];
+                    if(st<256u&&st!=154u&&st!=181u&&dxvk_rs_valid[st]&&dxvk_rs_val[st]==val){dxvk_lock_leave();return 0u;}
+                    uint32_t r=void_dxvk_native_call(2u,native,57u,args);
+                    if(r==0u&&st<256u&&st!=154u&&st!=181u){dxvk_rs_valid[st]=1;dxvk_rs_val[st]=val;}
+                    dxvk_lock_leave();return r;
+                }
+                case 65u:{
+                    int s=dxvk_sampler_slot(args[0]);
+                    if(s>=0&&dxvk_bound_tex[s]==args[1]){dxvk_lock_leave();return 0u;}
+                    uint32_t r=void_dxvk_native_call(2u,native,65u,args);
+                    if(r==0u&&s>=0)dxvk_bound_tex[s]=args[1];
+                    dxvk_lock_leave();return r;
+                }
+                case 69u:{
+                    int s=dxvk_sampler_slot(args[0]);uint32_t ty=args[1],val=args[2];
+                    if(s>=0&&ty<16u&&dxvk_ss_valid[s][ty]&&dxvk_ss_val[s][ty]==val){dxvk_lock_leave();return 0u;}
+                    uint32_t r=void_dxvk_native_call(2u,native,69u,args);
+                    if(r==0u&&s>=0&&ty<16u){dxvk_ss_valid[s][ty]=1;dxvk_ss_val[s][ty]=val;}
+                    dxvk_lock_leave();return r;
+                }
+                case 87u:{
+                    if(dxvk_bound_decl==args[0]){dxvk_lock_leave();return 0u;}
+                    uint32_t r=void_dxvk_native_call(2u,native,87u,args);
+                    if(r==0u)dxvk_bound_decl=args[0];
+                    dxvk_lock_leave();return r;
+                }
+                case 92u:{
+                    if(dxvk_bound_vs==args[0]){dxvk_lock_leave();return 0u;}
+                    uint32_t r=void_dxvk_native_call(2u,native,92u,args);
+                    if(r==0u)dxvk_bound_vs=args[0];
+                    dxvk_lock_leave();return r;
+                }
+                case 100u:{
+                    uint32_t st=args[0];
+                    if(st<16u&&dxvk_bound_stream[st]==args[1]&&dxvk_bound_stream_off[st]==args[2]&&dxvk_bound_stream_stride[st]==args[3]){dxvk_lock_leave();return 0u;}
+                    uint32_t r=void_dxvk_native_call(2u,native,100u,args);
+                    if(r==0u&&st<16u){dxvk_bound_stream[st]=args[1];dxvk_bound_stream_off[st]=args[2];dxvk_bound_stream_stride[st]=args[3];}
+                    dxvk_lock_leave();return r;
+                }
+                case 104u:{
+                    if(dxvk_bound_indices==args[0]){dxvk_lock_leave();return 0u;}
+                    uint32_t r=void_dxvk_native_call(2u,native,104u,args);
+                    if(r==0u)dxvk_bound_indices=args[0];
+                    dxvk_lock_leave();return r;
+                }
+                case 107u:{
+                    if(dxvk_bound_ps==args[0]){dxvk_lock_leave();return 0u;}
+                    uint32_t r=void_dxvk_native_call(2u,native,107u,args);
+                    if(r==0u)dxvk_bound_ps=args[0];
+                    dxvk_lock_leave();return r;
+                }
+                default:break;
+            }
         }
         uint32_t result=void_dxvk_native_call(2u,native,slot,args);
         dxvk_lock_leave();
@@ -251,7 +353,11 @@ static uint32_t dxvk_guest_call_locked(uint32_t guest,unsigned kind,unsigned slo
     }
     extern int void_postfx_draw(uint32_t,unsigned,const uint32_t*,uint32_t*);
     extern void void_postfx_reset(uint32_t);
-    if(kind==2u&&slot==16u)void_postfx_reset(guest);
+    if(kind==2u&&slot==16u){void_postfx_reset(guest);dxvk_recording_sb=0;dxvk_state_cache_reset();}
+    if(kind==2u&&slot==60u){dxvk_recording_sb=1;dxvk_state_cache_reset();}
+    if(kind==2u&&slot==61u)dxvk_recording_sb=0;
+    if(kind==2u&&slot==89u)dxvk_bound_decl=DXVK_BOUND_UNKNOWN;
+    if(kind==15u&&slot==5u)dxvk_state_cache_reset();
     uint32_t result;
     /* DrawPrimitiveUP 83 / DrawIndexedPrimitiveUP 84: postfx allocates guest memory. */
     if(kind==2u&&(slot==83u||slot==84u)&&!void_host_gate_owned())*gate=void_host_gate_enter();
