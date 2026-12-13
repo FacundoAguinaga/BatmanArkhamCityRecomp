@@ -56,6 +56,7 @@ def run(args, **kwargs):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--jobs", type=int, default=6)
+    parser.add_argument("--mali-compat", action="store_true", help="record a mali-compat build; feature gating is per-device at runtime")
     parser.add_argument("--host-tools", type=Path, default=ROOT / "build/host-tools",
                         help="a folder with python/ (mesonbuild) and glslang/bin (tools/fetch_sources.py makes it)")
     args = parser.parse_args()
@@ -92,6 +93,369 @@ def main():
                 "#if defined(DXVK_WSI_ANDROID)\n"
                 "    enabled.core.features.textureCompressionBC = supported.core.features.textureCompressionBC;\n"
                 "#else\n    enabled.core.features.textureCompressionBC = VK_TRUE;\n#endif")
+        # --- Optional-feature compatibility for drivers without robustness2 ---
+        # Every feature below is masked to what the physical device reports, so
+        # capable drivers (Adreno/Turnip/PanVK) keep the native path unchanged.
+        # Drivers missing them emulate: dummy unbound resources, no clip/cull
+        # distance, solid fill, and the single D3D9 viewport.
+        mali_compat = args.mali_compat or os.environ.get("DXVK_MALI_COMPAT") == "1"
+        if mali_compat:
+            print("DXVK: mali-compat requested (feature gating remains per-device at runtime)")
+        replace(WORK / "src/dxvk/dxvk_extensions.h",
+                "DxvkExt extRobustness2                    = { VK_EXT_ROBUSTNESS_2_EXTENSION_NAME,                       DxvkExtMode::Required };",
+                "DxvkExt extRobustness2                    = { VK_EXT_ROBUSTNESS_2_EXTENSION_NAME,                       DxvkExtMode::Optional };")
+        replace(WORK / "src/dxvk/dxvk_adapter.cpp",
+                "    // Require robustBufferAccess2 since we use the robustness alignment\n"
+                "    // info in a number of places, and require null descriptor support\n"
+                "    // since we no longer have a fallback for those in the backend\n"
+                "    enabledFeatures.extRobustness2.robustBufferAccess2 = VK_TRUE;\n"
+                "    enabledFeatures.extRobustness2.robustImageAccess2 = m_deviceFeatures.extRobustness2.robustImageAccess2;\n"
+                "    enabledFeatures.extRobustness2.nullDescriptor = VK_TRUE;",
+                "    // Robustness2 alignment info is used opportunistically; enable only\n"
+                "    // what the driver reports. Without nullDescriptor the context binds\n"
+                "    // dummy unbound resources instead (dxvk_context.cpp overlay).\n"
+                "    enabledFeatures.extRobustness2.robustBufferAccess2 = m_deviceFeatures.extRobustness2.robustBufferAccess2;\n"
+                "    enabledFeatures.extRobustness2.robustImageAccess2 = m_deviceFeatures.extRobustness2.robustImageAccess2;\n"
+                "    enabledFeatures.extRobustness2.nullDescriptor = m_deviceFeatures.extRobustness2.nullDescriptor;")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    enabled.core.features.fillModeNonSolid = VK_TRUE;",
+                "    enabled.core.features.fillModeNonSolid = supported.core.features.fillModeNonSolid;")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    enabled.core.features.shaderClipDistance = VK_TRUE;",
+                "    enabled.core.features.shaderClipDistance = supported.core.features.shaderClipDistance;")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    enabled.core.features.shaderCullDistance = VK_TRUE;",
+                "    enabled.core.features.shaderCullDistance = supported.core.features.shaderCullDistance;\n"
+                "    enabled.core.features.textureCompressionASTC_LDR = supported.core.features.textureCompressionASTC_LDR;")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    enabled.core.features.multiViewport = VK_TRUE;",
+                "    enabled.core.features.multiViewport = supported.core.features.multiViewport;")
+        # Clip distance: gate emission in programmable shaders (dxso) ...
+        replace(WORK / "src/dxso/dxso_options.h",
+                "    bool robustness2Supported;\n",
+                "    bool robustness2Supported;\n\n    /// Whether the device reports shaderClipDistance\n    bool clipDistanceSupported;\n")
+        replace(WORK / "src/dxso/dxso_options.cpp",
+                "    robustness2Supported = devFeatures.extRobustness2.robustBufferAccess2;\n",
+                "    robustness2Supported = devFeatures.extRobustness2.robustBufferAccess2;\n\n    clipDistanceSupported = devFeatures.core.features.shaderClipDistance;\n")
+        replace(WORK / "src/dxso/dxso_compiler.cpp",
+                "  void DxsoCompiler::emitVsInit() {\n    m_module.enableCapability(spv::CapabilityClipDistance);\n",
+                "  void DxsoCompiler::emitVsInit() {\n    if (m_moduleInfo.options.clipDistanceSupported)\n      m_module.enableCapability(spv::CapabilityClipDistance);\n")
+        replace(WORK / "src/dxso/dxso_compiler.cpp",
+                "  void DxsoCompiler::emitVsClipping() {\n    uint32_t clipPlaneCountId",
+                "  void DxsoCompiler::emitVsClipping() {\n    if (!m_moduleInfo.options.clipDistanceSupported)\n      return;\n\n    uint32_t clipPlaneCountId")
+        # ... and in fixed-function shaders.
+        replace(WORK / "src/d3d9/d3d9_fixed_function.cpp",
+                "    D3D9FixedFunctionOptions m_options;\n",
+                "    D3D9FixedFunctionOptions m_options;\n\n    bool m_clipDistanceSupported = true;\n")
+        replace_all(WORK / "src/d3d9/d3d9_fixed_function.cpp",
+                "  : m_module(spvVersion(1, 3)), m_options(Options) {",
+                "  : m_module(spvVersion(1, 3)), m_options(Options), m_clipDistanceSupported(Device->features().core.features.shaderClipDistance) {",
+                2)
+        replace(WORK / "src/d3d9/d3d9_fixed_function.cpp",
+                "    // VS Caps\n    m_module.enableCapability(spv::CapabilityClipDistance);\n",
+                "    // VS Caps\n    if (m_clipDistanceSupported)\n      m_module.enableCapability(spv::CapabilityClipDistance);\n")
+        replace(WORK / "src/d3d9/d3d9_fixed_function.cpp",
+                "    if (m_vsKey.Data.Contents.VertexClipping)\n      emitVsClipping(vtx);",
+                "    if (m_vsKey.Data.Contents.VertexClipping && m_clipDistanceSupported)\n      emitVsClipping(vtx);")
+        # Non-solid fill modes become solid fill without the feature.
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    state.polygonMode     = DecodeFillMode(D3DFILLMODE(rs[D3DRS_FILLMODE]));\n",
+                "    state.polygonMode     = DecodeFillMode(D3DFILLMODE(rs[D3DRS_FILLMODE]));\n"
+                "    if (!m_dxvkDevice->features().core.features.fillModeNonSolid)\n"
+                "      state.polygonMode = VK_POLYGON_MODE_FILL;\n")
+        # Dummy unbound resources for drivers without nullDescriptor.
+        replace(WORK / "src/dxvk/dxvk_unbound.h",
+                "    VkSampler samplerHandle();\n    \n  private:",
+                "    VkSampler samplerHandle();\n\n"
+                "    VkBufferView bufferViewHandle();\n\n"
+                "    VkImageView imageViewHandle(VkImageViewType type, bool sampled);\n\n"
+                "    VkDescriptorBufferInfo bufferDescriptor();\n    \n  private:")
+        replace(WORK / "src/dxvk/dxvk_unbound.h",
+                "    Rc<DxvkSampler>         m_sampler;\n    Rc<DxvkBuffer>          m_buffer;\n    \n    Rc<DxvkSampler> createSampler();",
+                "    Rc<DxvkSampler>         m_sampler;\n    Rc<DxvkBuffer>          m_buffer;\n"
+                "    Rc<DxvkBufferView>      m_bufferView;\n"
+                "    Rc<DxvkImage>           m_image1D;\n"
+                "    Rc<DxvkImage>           m_image2D;\n"
+                "    Rc<DxvkImage>           m_image3D;\n"
+                "    Rc<DxvkImageView>       m_viewsSampled[7] = {};\n"
+                "    Rc<DxvkImageView>       m_viewsStorage[7] = {};\n"
+                "    bool                    m_viewsCreated = false;\n    \n    Rc<DxvkSampler> createSampler();")
+        replace(WORK / "src/dxvk/dxvk_unbound.h",
+                "    Rc<DxvkBuffer> createBuffer();\n    \n  };",
+                "    Rc<DxvkBuffer> createBuffer();\n"
+                "    Rc<DxvkBufferView> createBufferView();\n"
+                "    Rc<DxvkImage> createDummyImage(VkImageType type, uint32_t layers);\n"
+                "    Rc<DxvkImageView> createDummyView(const Rc<DxvkImage>& image, VkFormat format, VkImageViewType type, uint32_t layers);\n"
+                "    void ensureDummyViews();\n    \n  };")
+        replace(WORK / "src/dxvk/dxvk_unbound.cpp",
+                "  Rc<DxvkSampler> DxvkUnboundResources::createSampler() {",
+                "  VkBufferView DxvkUnboundResources::bufferViewHandle() {\n"
+                "    if (m_bufferView.ptr() == nullptr)\n      m_bufferView = createBufferView();\n"
+                "    return m_bufferView->handle();\n  }\n\n\n"
+                "  VkDescriptorBufferInfo DxvkUnboundResources::bufferDescriptor() {\n"
+                "    VkDescriptorBufferInfo result;\n"
+                "    result.buffer = bufferHandle();\n"
+                "    result.offset = 0;\n"
+                "    result.range  = MaxUniformBufferSize;\n"
+                "    return result;\n  }\n\n\n"
+                "  VkImageView DxvkUnboundResources::imageViewHandle(VkImageViewType type, bool sampled) {\n"
+                "    std::lock_guard lock(m_mutex);\n"
+                "    ensureDummyViews();\n"
+                "    const Rc<DxvkImageView>* views = sampled ? m_viewsSampled : m_viewsStorage;\n"
+                "    uint32_t index = 2;\n"
+                "    switch (type) {\n"
+                "      case VK_IMAGE_VIEW_TYPE_1D:         index = 0; break;\n"
+                "      case VK_IMAGE_VIEW_TYPE_1D_ARRAY:   index = 1; break;\n"
+                "      case VK_IMAGE_VIEW_TYPE_2D:         index = 2; break;\n"
+                "      case VK_IMAGE_VIEW_TYPE_2D_ARRAY:   index = 3; break;\n"
+                "      case VK_IMAGE_VIEW_TYPE_CUBE:       index = 4; break;\n"
+                "      case VK_IMAGE_VIEW_TYPE_CUBE_ARRAY: index = 5; break;\n"
+                "      case VK_IMAGE_VIEW_TYPE_3D:         index = 6; break;\n"
+                "      default:                            index = 2; break;\n"
+                "    }\n"
+                "    return views[index].ptr() ? views[index]->handle() : VK_NULL_HANDLE;\n  }\n\n\n"
+                "  Rc<DxvkBufferView> DxvkUnboundResources::createBufferView() {\n"
+                "    if (m_buffer.ptr() == nullptr)\n      (void)bufferHandle();\n"
+                "    DxvkBufferViewCreateInfo info;\n"
+                "    info.format      = VK_FORMAT_R32_UINT;\n"
+                "    info.rangeOffset = 0;\n"
+                "    info.rangeLength = MaxUniformBufferSize;\n"
+                "    info.usage       = VK_BUFFER_USAGE_UNIFORM_TEXEL_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_TEXEL_BUFFER_BIT;\n"
+                "    return m_device->createBufferView(m_buffer, info);\n  }\n\n\n"
+                "  Rc<DxvkImage> DxvkUnboundResources::createDummyImage(VkImageType type, uint32_t layers) {\n"
+                "    DxvkImageCreateInfo info;\n"
+                "    info.type        = type;\n"
+                "    info.format      = VK_FORMAT_R32_UINT;\n"
+                "    info.flags       = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT;\n"
+                "    info.sampleCount = VK_SAMPLE_COUNT_1_BIT;\n"
+                "    info.extent      = { 1, 1, 1 };\n"
+                "    info.numLayers   = layers;\n"
+                "    info.mipLevels   = 1;\n"
+                "    info.usage       = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;\n"
+                "    info.stages      = VK_PIPELINE_STAGE_TRANSFER_BIT | m_device->getShaderPipelineStages();\n"
+                "    info.access      = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT;\n"
+                "    info.layout      = VK_IMAGE_LAYOUT_GENERAL;\n"
+                "    info.tiling      = VK_IMAGE_TILING_OPTIMAL;\n"
+                "    if (type == VK_IMAGE_TYPE_2D)\n"
+                "      info.flags |= VK_IMAGE_CREATE_CUBE_COMPATIBLE_BIT;\n"
+                "    return m_device->createImage(info, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);\n  }\n\n\n"
+                "  Rc<DxvkImageView> DxvkUnboundResources::createDummyView(const Rc<DxvkImage>& image, VkFormat format, VkImageViewType type, uint32_t layers) {\n"
+                "    DxvkImageViewCreateInfo info;\n"
+                "    info.type      = type;\n"
+                "    info.format    = format;\n"
+                "    info.usage     = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_STORAGE_BIT;\n"
+                "    info.aspect    = VK_IMAGE_ASPECT_COLOR_BIT;\n"
+                "    info.minLevel  = 0;\n"
+                "    info.numLevels = 1;\n"
+                "    info.minLayer  = 0;\n"
+                "    info.numLayers = layers;\n"
+                "    info.swizzle   = { VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO };\n"
+                "    return m_device->createImageView(image, info);\n  }\n\n\n"
+                "  void DxvkUnboundResources::ensureDummyViews() {\n"
+                "    if (m_viewsCreated)\n      return;\n"
+                "    m_image1D = createDummyImage(VK_IMAGE_TYPE_1D, 1);\n"
+                "    m_image2D = createDummyImage(VK_IMAGE_TYPE_2D, 6);\n"
+                "    m_image3D = createDummyImage(VK_IMAGE_TYPE_3D, 1);\n"
+                "    const Rc<DxvkImage> images[3] = { m_image1D, m_image2D, m_image3D };\n"
+                "    const VkImageViewType types[7] = { VK_IMAGE_VIEW_TYPE_1D, VK_IMAGE_VIEW_TYPE_1D_ARRAY, VK_IMAGE_VIEW_TYPE_2D, VK_IMAGE_VIEW_TYPE_2D_ARRAY, VK_IMAGE_VIEW_TYPE_CUBE, VK_IMAGE_VIEW_TYPE_CUBE_ARRAY, VK_IMAGE_VIEW_TYPE_3D };\n"
+                "    const uint32_t layers[7] = { 1, 1, 1, 1, 6, 6, 1 };\n"
+                "    const uint32_t imageOf[7] = { 0, 0, 1, 1, 1, 1, 2 };\n"
+                "    for (uint32_t i = 0; i < 7; i++) {\n"
+                "      m_viewsSampled[i] = createDummyView(images[imageOf[i]], VK_FORMAT_R32_SFLOAT, types[i], layers[i]);\n"
+                "      m_viewsStorage[i] = createDummyView(images[imageOf[i]], VK_FORMAT_R32_UINT, types[i], layers[i]);\n"
+                "    }\n"
+                "    m_viewsCreated = true;\n  }\n\n\n"
+                "  Rc<DxvkSampler> DxvkUnboundResources::createSampler() {")
+        # Context: bind dummies where nullDescriptor is unavailable.
+        replace(WORK / "src/dxvk/dxvk_context.cpp",
+                "            } else {\n"
+                "              descriptorInfo.image.sampler = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageView = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE: {",
+                "            } else if (!m_device->features().extRobustness2.nullDescriptor) {\n"
+                "              descriptorInfo.image.sampler = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageView = m_common->dummyResources().imageViewHandle(binding.viewType, true);\n"
+                "              descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_GENERAL;\n"
+                "            } else {\n"
+                "              descriptorInfo.image.sampler = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageView = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_STORAGE_IMAGE: {")
+        replace(WORK / "src/dxvk/dxvk_context.cpp",
+                "            } else {\n"
+                "              descriptorInfo.image.sampler = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageView = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER: {",
+                "            } else if (!m_device->features().extRobustness2.nullDescriptor) {\n"
+                "              descriptorInfo.image.sampler = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageView = m_common->dummyResources().imageViewHandle(binding.viewType, false);\n"
+                "              descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_GENERAL;\n"
+                "            } else {\n"
+                "              descriptorInfo.image.sampler = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageView = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER: {")
+        replace(WORK / "src/dxvk/dxvk_context.cpp",
+                "            } else {\n"
+                "              descriptorInfo.image.sampler = m_common->dummyResources().samplerHandle();\n"
+                "              descriptorInfo.image.imageView = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.image.imageLayout = VK_IMAGE_LAYOUT_UNDEFINED;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER: {",
+                "            } else {\n"
+                "              descriptorInfo.image.sampler = m_common->dummyResources().samplerHandle();\n"
+                "              descriptorInfo.image.imageView = m_device->features().extRobustness2.nullDescriptor ? VK_NULL_HANDLE : m_common->dummyResources().imageViewHandle(binding.viewType, true);\n"
+                "              descriptorInfo.image.imageLayout = m_device->features().extRobustness2.nullDescriptor ? VK_IMAGE_LAYOUT_UNDEFINED : VK_IMAGE_LAYOUT_GENERAL;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_UNIFORM_TEXEL_BUFFER: {")
+        replace(WORK / "src/dxvk/dxvk_context.cpp",
+                "            } else {\n"
+                "              descriptorInfo.texelBuffer = VK_NULL_HANDLE;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER: {",
+                "            } else {\n"
+                "              descriptorInfo.texelBuffer = m_device->features().extRobustness2.nullDescriptor ? VK_NULL_HANDLE : m_common->dummyResources().bufferViewHandle();\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_STORAGE_TEXEL_BUFFER: {")
+        replace(WORK / "src/dxvk/dxvk_context.cpp",
+                "            } else {\n"
+                "              descriptorInfo.texelBuffer = VK_NULL_HANDLE;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: {",
+                "            } else {\n"
+                "              descriptorInfo.texelBuffer = m_device->features().extRobustness2.nullDescriptor ? VK_NULL_HANDLE : m_common->dummyResources().bufferViewHandle();\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER: {")
+        replace(WORK / "src/dxvk/dxvk_context.cpp",
+                "            } else {\n"
+                "              descriptorInfo.buffer.buffer = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.buffer.offset = 0;\n"
+                "              descriptorInfo.buffer.range = VK_WHOLE_SIZE;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER: {",
+                "            } else if (!m_device->features().extRobustness2.nullDescriptor) {\n"
+                "              descriptorInfo.buffer = m_common->dummyResources().bufferDescriptor();\n"
+                "            } else {\n"
+                "              descriptorInfo.buffer.buffer = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.buffer.offset = 0;\n"
+                "              descriptorInfo.buffer.range = VK_WHOLE_SIZE;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          case VK_DESCRIPTOR_TYPE_STORAGE_BUFFER: {")
+        replace(WORK / "src/dxvk/dxvk_context.cpp",
+                "            } else {\n"
+                "              descriptorInfo.buffer.buffer = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.buffer.offset = 0;\n"
+                "              descriptorInfo.buffer.range = VK_WHOLE_SIZE;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          default:",
+                "            } else if (!m_device->features().extRobustness2.nullDescriptor) {\n"
+                "              descriptorInfo.buffer = m_common->dummyResources().bufferDescriptor();\n"
+                "            } else {\n"
+                "              descriptorInfo.buffer.buffer = VK_NULL_HANDLE;\n"
+                "              descriptorInfo.buffer.offset = 0;\n"
+                "              descriptorInfo.buffer.range = VK_WHOLE_SIZE;\n"
+                "            }\n"
+                "          } break;\n\n"
+                "          default:")
+        # Feature-use trace (VOID_FEATURE_TRACE=1): counts what the game asks for.
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "#include \"d3d9_device.h\"\n",
+                "#include \"d3d9_device.h\"\n\n#include \"../util/util_env.h\"\n#include <atomic>\n")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "namespace dxvk {\n\n  D3D9DeviceEx::D3D9DeviceEx(",
+                "namespace dxvk {\n\n"
+                "  namespace {\n"
+                "    struct FeatureTrace {\n"
+                "      std::atomic<uint64_t> fillNonSolid = {0};\n"
+                "      std::atomic<uint64_t> clipEnable = {0};\n"
+                "      std::atomic<uint64_t> clipPlaneSet = {0};\n"
+                "      std::atomic<uint64_t> fvf = {0};\n"
+                "      std::atomic<uint64_t> nullTexture = {0};\n"
+                "      std::atomic<uint64_t> createDxt1 = {0};\n"
+                "      std::atomic<uint64_t> createDxt3 = {0};\n"
+                "      std::atomic<uint64_t> createDxt5 = {0};\n"
+                "      std::atomic<uint64_t> createOther = {0};\n"
+                "      std::atomic<uint64_t> createDynamic = {0};\n"
+                "      std::atomic<uint64_t> createRT = {0};\n"
+                "      bool enabled = false;\n"
+                "      FeatureTrace() { enabled = env::getEnvVar(\"VOID_FEATURE_TRACE\") == \"1\"; }\n"
+                "    };\n"
+                "    FeatureTrace& featureTrace() { static FeatureTrace trace; return trace; }\n"
+                "    void traceCreateTexture(D3DFORMAT format, DWORD usage) {\n"
+                "      auto& t = featureTrace();\n"
+                "      if (!t.enabled) return;\n"
+                "      switch (format) {\n"
+                "        case D3DFMT_DXT1: case D3DFMT_DXT2: t.createDxt1++; break;\n"
+                "        case D3DFMT_DXT3: t.createDxt3++; break;\n"
+                "        case D3DFMT_DXT4: case D3DFMT_DXT5: t.createDxt5++; break;\n"
+                "        default: t.createOther++; break;\n"
+                "      }\n"
+                "      if (usage & D3DUSAGE_DYNAMIC) t.createDynamic++;\n"
+                "      if (usage & D3DUSAGE_RENDERTARGET) t.createRT++;\n"
+                "    }\n"
+                "    void traceSummary() {\n"
+                "      auto& t = featureTrace();\n"
+                "      if (!t.enabled) return;\n"
+                "      Logger::info(str::format(\"VOID_FEATURE_TRACE fillNonSolid=\", t.fillNonSolid.load(), \" clipEnable=\", t.clipEnable.load(), \" clipPlaneSet=\", t.clipPlaneSet.load(), \" fvf=\", t.fvf.load(), \" nullTexture=\", t.nullTexture.load(), \" createDxt1=\", t.createDxt1.load(), \" createDxt3=\", t.createDxt3.load(), \" createDxt5=\", t.createDxt5.load(), \" createOther=\", t.createOther.load(), \" createDynamic=\", t.createDynamic.load(), \" createRT=\", t.createRT.load()));\n"
+                "    }\n"
+                "  }\n\n"
+                "  D3D9DeviceEx::D3D9DeviceEx(")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    if (this_thread::isInModuleDetachment())\n      return;\n",
+                "    if (this_thread::isInModuleDetachment())\n      return;\n\n    traceSummary();\n")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    desc.IsLockable         = Pool != D3DPOOL_DEFAULT\n"
+                "                            || (Usage & D3DUSAGE_DYNAMIC)\n"
+                "                            || IsVendorFormat(EnumerateFormat(Format));\n\n"
+                "    if (FAILED(D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_TEXTURE, &desc)))",
+                "    desc.IsLockable         = Pool != D3DPOOL_DEFAULT\n"
+                "                            || (Usage & D3DUSAGE_DYNAMIC)\n"
+                "                            || IsVendorFormat(EnumerateFormat(Format));\n\n"
+                "    traceCreateTexture(Format, Usage);\n\n"
+                "    if (FAILED(D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_TEXTURE, &desc)))")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    if (FAILED(D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_CUBETEXTURE, &desc)))",
+                "    traceCreateTexture(Format, Usage);\n\n"
+                "    if (FAILED(D3D9CommonTexture::NormalizeTextureProperties(this, D3DRTYPE_CUBETEXTURE, &desc)))")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    auto& states = m_state.renderStates;\n    DWORD old = states[State];\n",
+                "    auto& states = m_state.renderStates;\n    DWORD old = states[State];\n\n"
+                "    if (featureTrace().enabled) {\n"
+                "      if (State == D3DRS_FILLMODE && Value != D3DFILL_SOLID) featureTrace().fillNonSolid++;\n"
+                "      if (State == D3DRS_CLIPPLANEENABLE && Value != 0) featureTrace().clipEnable++;\n"
+                "    }\n")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    if (unlikely(ShouldRecord()))\n      return m_recorder->SetClipPlane(Index, pPlane);\n",
+                "    if (featureTrace().enabled) featureTrace().clipPlaneSet++;\n\n"
+                "    if (unlikely(ShouldRecord()))\n      return m_recorder->SetClipPlane(Index, pPlane);\n")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    if (FVF == 0)\n      return D3D_OK;\n\n    D3D9VertexDecl* decl = nullptr;",
+                "    if (FVF == 0)\n      return D3D_OK;\n\n"
+                "    if (featureTrace().enabled) featureTrace().fvf++;\n\n"
+                "    D3D9VertexDecl* decl = nullptr;")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "    return SetStateTexture(stateSampler, pTexture);",
+                "    if (featureTrace().enabled && !pTexture) featureTrace().nullTexture++;\n\n"
+                "    return SetStateTexture(stateSampler, pTexture);")
         # Occlusion query pools: PowerVR's proprietary driver loses sample counts in a 16384-entry pool
         # and starts a new render (store and reload of every attachment) whenever a query uses another
         # pool than the query before it. 4096-entry pools there, and handles come from one pool until it
@@ -293,7 +657,7 @@ cpp_args = ['-fPIC', '{prefix_map}']
     outputs = [p for p in [OUT / "libdxvk_d3d9.so", OUT / "libport_dxvk.a", OUT / "libc++_shared.so"] if p.exists()]
     receipt = {"upstream": "https://github.com/doitsujin/dxvk", "revision": REVISION, "target": "aarch64-linux-android29", "ndk": "27.2.12479018",
                "build_tool_sha256": sha(Path(__file__)), "compiler_sha256": sha(LLVM / "clang++.exe"), "wsi_sha256": sha(ROOT / "dxvk/wsi_android.cpp"),
-               "worker_entry_callback_abi": 2,
+               "worker_entry_callback_abi": 2, "mali_compat": mali_compat,
                "outputs": [{"path": str(p.relative_to(ROOT)), "bytes": p.stat().st_size, "sha256": sha(p)} for p in outputs], "game_rendered": False}
     write(OUT / "build-receipt.json", json.dumps(receipt, indent=2) + "\n")
 
