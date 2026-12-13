@@ -414,6 +414,10 @@ JNIEXPORT jint JNICALL PORT_JNI(GameActivity, nativeStart)(JNIEnv *env, jclass t
     if (!valid) return EINVAL;
     if (mode_error) return mode_error;
     if (game_started) return 0;
+    if (mali) {
+        const char *qw = getenv("VOID_DXVK_QUERY_WAIT_US");
+        if (!qw || !strcmp(qw, "0")) setenv("VOID_DXVK_QUERY_WAIT_US", "50", 1);
+    }
     if (setenv("VOID_EXECUTION_MODE", execution_mode ? "exact" : "optimal", 1)) return errno;
     /* Keep the serialized guest on the strongest-core policy to avoid
      * migration/lower-capacity placement; native workers retain Android's mask. */
