@@ -21,7 +21,7 @@ def check(root, folder):
         "private LinearLayout notice(", "private String textureState(", "private TextView recoveryButton(",
         "private void rescanTextures(", "private LinearLayout group(", "private void refresh(int... sections)",
         "private Boolean dxtSupport(", "private void note(int section,", "private void note(String text,", "private boolean needsGpu(",
-        "private String effectiveRenderer(", "private boolean launchWhenReady(", "@Override public void onUserInteraction(",
+        "private String effectiveRenderer(", "private boolean sidecarPresent(", "private boolean launchWhenReady(", "@Override public void onUserInteraction(",
         "private void updateOffer("))
     program = r'''
 import java.util.*;
@@ -87,16 +87,19 @@ class State {static final String CHOICES="choices";static int writes;static fina
 class Pickers {static final int FOLDER=1,ZIP=2;}
 class Spec {
     static class Mode {String kind="gles";boolean vulkanKind(){return !kind.equals("gles");}}
-    static class Distribution {List<String> renderers=new ArrayList<>(Arrays.asList("selected"));}
+    static class Part {}
+    static class Distribution {List<String> renderers=new ArrayList<>(Arrays.asList("selected"));List<Part> parts=new ArrayList<>();}
     final String defaultMode="selected";boolean updates=true;File storageRoot(){return new File(".");}
     final Mode selected=new Mode();Mode mode(String id){return id==null?null:selected;}
 }
 class Renderers {
     static class Status {} static int evaluations;
-    static List<Status> evaluate(Object c,Spec s,Spec.Distribution d,Gpu gpu,boolean converted){++evaluations;return new ArrayList<>();}
+    static List<Status> evaluate(Object c,Spec s,Spec.Distribution d,Gpu gpu,boolean converted,boolean sidecar){++evaluations;return new ArrayList<>();}
+    static boolean sidecarPresent(File f){return false;}
     static String explicitChoice(Object c,Spec s,Spec.Distribution d,Object hooks){return null;}
     static String effective(String fallback,List<Status> statuses,String chosen,boolean explicit){return chosen;}
 }
+class Install {static File folder(Object c,Spec s,Spec.Distribution d,Spec.Part p){return new File(".");}}
 class Activity {public void onUserInteraction(){}}
 class Probe {static Map<String,String> result;static Map<String,String> report(Object c){return result;}}
 class Work {

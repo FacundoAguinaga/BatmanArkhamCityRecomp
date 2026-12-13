@@ -52,6 +52,12 @@ final class Gpu {
         return new File("/dev/kgsl-3d0").exists();
     }
 
+    /** ARM Mali by the GPU name, vendor, or the kbase kernel driver. */
+    boolean mali() {
+        if (renderer.contains("Mali") || renderer.contains("Immortalis") || vendor.contains("ARM")) return true;
+        return new File("/dev/mali0").exists();
+    }
+
     static String version(int v) { return v == 0 ? "—" : (v >>> 22) + "." + ((v >>> 12) & 0x3FF); }
 
     private void probeGles() {

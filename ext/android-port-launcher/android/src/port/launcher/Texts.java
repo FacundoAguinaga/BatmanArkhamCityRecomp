@@ -40,9 +40,10 @@ final class Texts {
         TURNIP_COPYING = 159, TURNIP_HINT = 160, E_TURNIP = 161, TEX_SCANNING = 162, TEX_RESCAN = 163, TEX_ESTIMATE = 164,
         TEX_DXT_YES = 165, TEX_DXT_NO = 166, TEX_DXT_UNKNOWN = 167,
         TEX_ORIGINALS = 168, TEX_STATUS = 169, TEX_CHECK_FAILED = 170, COPY_DIAGNOSTICS = 171, DIAGNOSTICS_COPIED = 172, E_CLIPBOARD = 173, RETRY_CHECK = 174, OTHER_ARCHIVE = 175, RECOMMENDED = 176,
-        PAGE_GAME = 177, PAGE_DISPLAY = 178, PAGE_CONTROLS = 179, PAGE_DIAGNOSTICS = 180, PAGE_ABOUT = 181;
+        PAGE_GAME = 177, PAGE_DISPLAY = 178, PAGE_CONTROLS = 179, PAGE_DIAGNOSTICS = 180, PAGE_ABOUT = 181,
+        R_MALI = 182, R_SIDECAR = 183, R_MALI_EXPERIMENTAL = 184;
     /** The last id: the table has one row per id (the selfcheck verifies it). */
-    static final int LAST = PAGE_ABOUT;
+    static final int LAST = R_MALI_EXPERIMENTAL;
 
     private static final String[][] TEXTS = {
         {"Play", "Играть", "Spielen", "Graj"},
@@ -348,6 +349,12 @@ final class Texts {
         {"Controls", "Управление", "Steuerung", "Sterowanie"},
         {"Diagnostics", "Диагностика", "Diagnose", "Diagnostyka"},
         {"About", "О программе", "Über", "O programie"},
+        {"Needs an ARM Mali GPU (this device has %s).", "Нужен GPU ARM Mali (на этом устройстве %s).",
+         "Benötigt eine ARM-Mali-GPU (dieses Gerät hat %s).", "Wymaga GPU ARM Mali (to urządzenie ma %s)."},
+        {"Needs the ASTC texture pack (PortTextures/textures.aktx) in the game folder.", "Нужен пакет текстур ASTC (PortTextures/textures.aktx) в папке игры.",
+         "Benötigt das ASTC-Texturenpaket (PortTextures/textures.aktx) im Spieleordner.", "Wymaga pakietu tekstur ASTC (PortTextures/textures.aktx) w folderze gry."},
+        {"Experimental: not verified on this device yet; choose it only by hand.", "Экспериментально: ещё не проверено на этом устройстве; выбирайте только вручную.",
+         "Experimentell: auf diesem Gerät noch nicht verifiziert; nur von Hand wählen.", "Eksperymentalne: jeszcze niezweryfikowane na tym urządzeniu; wybieraj tylko ręcznie."},
     };
 
     private static int column = -1;

@@ -3,6 +3,7 @@ package port.launcher;
 import android.content.Context;
 import android.os.Build;
 import java.io.File;
+import java.io.FileInputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -41,7 +42,7 @@ final class Renderers {
         return names;
     }
 
-    static List<Status> evaluate(Context context, Spec spec, Spec.Distribution d, Gpu gpu, boolean convertedTextures) {
+    static List<Status> evaluate(Context context, Spec spec, Spec.Distribution d, Gpu gpu, boolean convertedTextures, boolean sidecarPresent) {
         Set<String> present = libraries(context);
         Map<String, String> report = Probe.needed(spec) ? Probe.report(context) : null;
         boolean probing = report == null && Probe.running(context);
@@ -49,12 +50,12 @@ final class Renderers {
         List<Status> result = new ArrayList<>();
         for (String id : d.renderers) {
             Spec.Mode mode = spec.mode(id);
-            if (mode != null) result.add(evaluate(context, mode, gpu, present, convertedTextures, carried, report, probing));
+            if (mode != null) result.add(evaluate(context, mode, gpu, present, convertedTextures, sidecarPresent, carried, report, probing));
         }
         return result;
     }
 
-    private static Status evaluate(Context context, Spec.Mode mode, Gpu gpu, Set<String> present, boolean converted,
+    private static Status evaluate(Context context, Spec.Mode mode, Gpu gpu, Set<String> present, boolean converted, boolean sidecarPresent,
                                    boolean carried, Map<String, String> report, boolean probing) {
         if (Build.VERSION.SDK_INT < mode.minSdk)
             return new Status(mode, false, false, Texts.fmt(context, Texts.R_ANDROID, version(mode.minSdk), Build.VERSION.SDK_INT));
@@ -63,6 +64,12 @@ final class Renderers {
         if (!missing.isEmpty()) return new Status(mode, false, false, Texts.fmt(context, Texts.R_LIBRARIES, String.join(", ", missing)));
         if ("gles".equals(mode.kind)) return new Status(mode, true, true, null);
         if (converted) return new Status(mode, false, false, Texts.t(context, Texts.R_CONVERTED));
+        boolean mali = "mali".equals(mode.kind);
+        if (mali && !sidecarPresent) return new Status(mode, false, false, Texts.t(context, Texts.R_SIDECAR));
+        if (mali && !gpu.mali()) {
+            String here = gpu.renderer.isEmpty() ? "?" : gpu.renderer;
+            return new Status(mode, false, false, Texts.fmt(context, Texts.R_MALI, here));
+        }
         boolean turnip = "turnip".equals(mode.kind);
         if (turnip) {
             if (!gpu.qualcomm() || (mode.adrenoMin > 0 && (gpu.adreno < mode.adrenoMin || gpu.adreno > mode.adrenoMax))) {
@@ -80,19 +87,43 @@ final class Renderers {
         return judge(context, mode, report);
     }
 
+    /** The native-block texture pack of a game folder (PortTextures/textures.aktx):
+     *  present, at least a header long, with the pack magic, version 1 and the ASTC family.
+     *  A corrupt pack still passes here and degrades to the CPU decode in the host. */
+    static boolean sidecarPresent(File gameFolder) {
+        if (gameFolder == null) return false;
+        File pack = new File(new File(gameFolder, "PortTextures"), "textures.aktx");
+        if (!pack.isFile() || pack.length() < 32) return false;
+        try (FileInputStream in = new FileInputStream(pack)) {
+            byte[] head = new byte[16];
+            if (in.read(head) < 16) return false;
+            int magic = (head[0] & 0xFF) | ((head[1] & 0xFF) << 8) | ((head[2] & 0xFF) << 16) | ((head[3] & 0xFF) << 24);
+            int version = (head[4] & 0xFF) | ((head[5] & 0xFF) << 8) | ((head[6] & 0xFF) << 16) | ((head[7] & 0xFF) << 24);
+            int family = (head[8] & 0xFF) | ((head[9] & 0xFF) << 8) | ((head[10] & 0xFF) << 16) | ((head[11] & 0xFF) << 24);
+            return magic == 0x58544B41 && version == 1 && family == 2;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     /** A Vulkan mode by the driver check's report (Probe). */
     static Status judge(Context context, Spec.Mode mode, Map<String, String> report) {
         String driver = "turnip".equals(mode.kind) ? "turnip" : "stock";
         String status = report.getOrDefault(driver + ".status", "");
         switch (status) {
-        case "ok": return new Status(mode, true, true, null);
+        case "ok": return "mali".equals(mode.kind)
+            ? new Status(mode, true, false, Texts.t(context, Texts.R_MALI_EXPERIMENTAL))
+            : new Status(mode, true, true, null);
         case "crash": return new Status(mode, false, false, Texts.t(context, Texts.R_CRASH));
         case "error": return new Status(mode, false, false, Texts.fmt(context, Texts.R_ERROR, report.getOrDefault(driver + ".error", "?")));
         case "missing": {
             Set<String> tokens = new LinkedHashSet<>();
             for (String token : report.getOrDefault(driver + ".missing", "").split(",")) if (!token.trim().isEmpty()) tokens.add(token.trim());
             if (!mode.needsBC) tokens.remove("bcTextures");
-            if (tokens.isEmpty()) return new Status(mode, true, true, null);
+            tokens.removeAll(mode.tolerates);
+            if (tokens.isEmpty()) return "mali".equals(mode.kind)
+                ? new Status(mode, true, false, Texts.t(context, Texts.R_MALI_EXPERIMENTAL))
+                : new Status(mode, true, true, null);
             return new Status(mode, false, false, reasons(context, tokens, report.getOrDefault(driver + ".api", "?")));
         }
         case "skipped":

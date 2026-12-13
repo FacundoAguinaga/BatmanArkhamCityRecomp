@@ -263,6 +263,33 @@ public final class LauncherSelfcheck {
         java.util.Map<String, String> fine = Probe.parse("stock.status=ok\nstock.vendor=13b5\n");
         check(Renderers.judge(null, dxvk, fine).verified, "a passing check makes DXVK verified");
 
+        /* The Mali stock mode: emulated gaps pass, hard gaps fail, never verified. */
+        Spec.Mode maliMode = mode("dxvk-mali", "mali");
+        maliMode.needsBC = false;
+        maliMode.tolerates.addAll(java.util.Arrays.asList("robustness2", "robustBufferAccess2", "nullDescriptor", "fillModeNonSolid", "shaderClipDistance", "shaderCullDistance", "multiViewport"));
+        java.util.Map<String, String> maliStock = Probe.parse("stock.status=missing\nstock.device=Mali-G615\nstock.vendor=13b5\nstock.api=1.3.247\nstock.missing=bcTextures,robustness2,robustBufferAccess2,nullDescriptor,fillModeNonSolid,shaderClipDistance,shaderCullDistance,multiViewport\n");
+        s = Renderers.judge(null, maliMode, maliStock);
+        check(s.available && !s.verified, "Mali stock with emulated gaps: available but experimental: " + s.reason);
+        java.util.Map<String, String> maliHard = Probe.parse("stock.status=missing\nstock.vendor=13b5\nstock.api=1.3.247\nstock.missing=swapchain\n");
+        check(!Renderers.judge(null, maliMode, maliHard).available, "a hard requirement missing: the Mali mode is unavailable");
+        check(Renderers.judge(null, maliMode, fine).available && !Renderers.judge(null, maliMode, fine).verified, "even a passing check keeps the Mali mode unverified");
+        check(!Probe.driverStage("mali"), "no new probe stage invented for the Mali mode");
+        try {
+            File game = Files.createTempDirectory("sidecar").toFile();
+            check(!Renderers.sidecarPresent(game), "no pack in the game folder: no sidecar");
+            File textures = new File(game, "PortTextures");
+            textures.mkdirs();
+            File pack = new File(textures, "textures.aktx");
+            Files.write(pack.toPath(), new byte[32]);
+            check(!Renderers.sidecarPresent(game), "a short/foreign file is not a sidecar pack");
+            byte[] head = new byte[32];
+            head[0] = 'A'; head[1] = 'K'; head[2] = 'T'; head[3] = 'X'; head[4] = 1; head[8] = 2;
+            Files.write(pack.toPath(), head);
+            check(Renderers.sidecarPresent(game), "an AKTX v1 ASTC pack in PortTextures is a sidecar");
+        } catch (Exception e) {
+            check(false, "sidecar helper test threw: " + e);
+        }
+
         /* A service the system would not start loaded no driver: not final, checked again in the foreground. */
         check(!Probe.settled(Probe.parse("stock.status=error\nstock.error=Not allowed to start service Intent { cmp=org.example/port.launcher.Probe }: app is in background uid 10123\nturnip.status=skipped\n")),
             "a refused start of the check is not kept as its result");

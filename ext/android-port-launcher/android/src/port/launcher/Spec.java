@@ -49,10 +49,11 @@ final class Spec {
         int adrenoMin, adrenoMax;     /* Turnip: the Adreno models its driver supports */
         String driver = "";           /* Turnip: the driver library adrenotools loads */
         boolean needsBC = true;       /* a Vulkan mode needs BC1-3 (DXT) sampling: the game's textures */
+        List<String> tolerates = new ArrayList<>(); /* probe tokens this build/emulation covers anyway */
         List<String> libraries = new ArrayList<>();
         Object description;
 
-        boolean vulkanKind() { return "vulkan".equals(kind) || "turnip".equals(kind); }
+        boolean vulkanKind() { return "vulkan".equals(kind) || "turnip".equals(kind) || "mali".equals(kind); }
     }
 
     /** A license text the APK carries (an asset file), with the name the player reads. */
@@ -161,6 +162,7 @@ final class Spec {
                 if (adreno != null) { mode.adrenoMin = adreno.getInt(0); mode.adrenoMax = adreno.getInt(1); }
                 mode.driver = m.optString("driver", "");
                 mode.needsBC = m.optBoolean("needsBC", true);
+                strings(m.optJSONArray("tolerates"), mode.tolerates);
                 strings(m.optJSONArray("libraries"), mode.libraries);
                 modes.add(mode);
             }

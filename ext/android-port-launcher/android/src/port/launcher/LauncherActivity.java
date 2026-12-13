@@ -214,7 +214,7 @@ public final class LauncherActivity extends Activity {
         if (d.renderers.isEmpty()) return null;
         if (!needsGpu(d)) return d.renderers.get(0);
         if (gpu == null) return null;
-        List<Renderers.Status> statuses = Renderers.evaluate(this, spec, d, gpu, convertedTextures());
+        List<Renderers.Status> statuses = Renderers.evaluate(this, spec, d, gpu, convertedTextures(), sidecarPresent(d));
         String explicit = Renderers.explicitChoice(this, spec, d, hooks);
         return Renderers.effective(spec.defaultMode, statuses, explicit != null ? explicit : spec.defaultMode, explicit != null);
     }
@@ -1331,6 +1331,14 @@ public final class LauncherActivity extends Activity {
 
     /* --------------------------------------------------------- renderer */
 
+    /** The native-block texture pack in any installed part folder of the selected distribution. */
+    private boolean sidecarPresent(Spec.Distribution d) {
+        if (d == null) return false;
+        for (Spec.Part p : d.parts)
+            if (Renderers.sidecarPresent(Install.folder(this, spec, d, p))) return true;
+        return false;
+    }
+
     private boolean convertedTextures() {
         return textureScan != null && textureScan.converted != 0 && textureSourceKey().equals(textureSource);
     }
@@ -1339,7 +1347,7 @@ public final class LauncherActivity extends Activity {
         renderer.removeAllViews();
         if (selected.renderers.size() < 2 || gpu == null) return;
         LinearLayout card = section(renderer, Texts.RENDERER);
-        List<Renderers.Status> statuses = Renderers.evaluate(this, spec, selected, gpu, convertedTextures());
+        List<Renderers.Status> statuses = Renderers.evaluate(this, spec, selected, gpu, convertedTextures(), sidecarPresent(selected));
         String explicit = Renderers.explicitChoice(this, spec, selected, hooks);
         String chosen = explicit != null ? explicit : spec.defaultMode;
         for (Renderers.Status s : statuses) {

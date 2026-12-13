@@ -37,7 +37,8 @@ TEMPLATE_PACKAGE = "port.launcher"
 PROBE_SOURCE = ROOT / "native/vulkan_probe.c"
 PROBE_LIBRARY = "libportprobe.so"
 LANGUAGES = ("en", "ru", "de", "pl")
-KINDS = ("gles", "vulkan", "turnip")
+KINDS = ("gles", "vulkan", "turnip", "mali")
+KNOWN_TOKENS = {"vulkan13", "androidSurface", "swapchain", "robustness2", "robustBufferAccess2", "nullDescriptor", "robustBufferAccess", "geometryShader", "imageCubeArray", "depthClamp", "depthBiasClamp", "fillModeNonSolid", "sampleRateShading", "shaderClipDistance", "shaderCullDistance", "occlusionQueryPrecise", "multiViewport", "independentBlend", "fullDrawIndexUint32", "samplerMirrorClampToEdge", "vulkanMemoryModel", "hostQueryReset", "timelineSemaphore", "shaderDemoteToHelperInvocation", "synchronization2", "dynamicRendering", "maintenance4", "bcTextures", "notTurnip"}
 OPTION_TYPES = ("bool", "choice", "range", "text")
 OPTION_PAGES = ("game", "display", "controls", "diagnostics")
 ANDROID = "http://schemas.android.com/apk/res/android"
@@ -105,6 +106,9 @@ def validate(spec):
                  f"renderer {mode.get('id')}: a turnip mode names its driver library (\"driver\": \"lib….so\")")
         if "needsBC" in mode:
             need(isinstance(mode["needsBC"], bool), f"renderer {mode.get('id')}: needsBC must be true or false")
+        if "tolerates" in mode:
+            need(isinstance(mode["tolerates"], list) and all(t in KNOWN_TOKENS for t in mode["tolerates"]),
+                 f"renderer {mode.get('id')}: tolerates must list known driver-check tokens")
     if modes:
         need(renderers.get("default", modes[0]) in modes, "renderers.default must be one of the modes")
     distributions = spec.get("distributions") or []
@@ -249,7 +253,7 @@ def expand_manifest(text, spec, package):
     process = (app.get("processes") or {}).get("launcher", ":launcher")
     where = f' android:process="{process}"' if process else ""
     probe = (app.get("processes") or {}).get("probe", ":probe")
-    vulkan = any(m.get("kind") in ("vulkan", "turnip") for m in (spec.get("renderers") or {}).get("modes", []))
+    vulkan = any(m.get("kind") in ("vulkan", "turnip", "mali") for m in (spec.get("renderers") or {}).get("modes", []))
     changes = "orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode|density"
     body = [
         "    <!-- The launcher base (tools/launcher.py): the home-screen entry. -->",
@@ -359,7 +363,7 @@ def prepare(spec_path, manifest_path, out):
         raise SpecError(f"{manifest_path}: the manifest is not well-formed XML: {failure}") from failure
     manifest.write_text(expanded, encoding="utf-8", newline="\n")
     build = write_assets(spec, manifest_text, out / "assets", spec_path.parent)
-    vulkan = any(m.get("kind") in ("vulkan", "turnip") for m in (spec.get("renderers") or {}).get("modes", []))
+    vulkan = any(m.get("kind") in ("vulkan", "turnip", "mali") for m in (spec.get("renderers") or {}).get("modes", []))
     return {"package": package, "sources": [str(p) for p in sources], "manifest": str(manifest),
             "assets": str(out / "assets"), "build": build, "probe": vulkan}
 
