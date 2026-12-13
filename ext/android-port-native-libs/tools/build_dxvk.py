@@ -796,6 +796,17 @@ def main():
                 "      if (uploadedLevels > 0)\n"
                 "        viewInfo.numLevels = std::min(viewInfo.numLevels, uploadedLevels);\n"
                 "    }\n")
+        # Make the feature trace visible in logcat on Android.
+        replace(WORK / "meson.build",
+                "link_args += ['-landroid', '-ldl', '-Wl,-z,max-page-size=16384']",
+                "link_args += ['-landroid', '-llog', '-ldl', '-Wl,-z,max-page-size=16384']")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "#include \"d3d9_virtual_dxt.inc\"\n",
+                "#include \"d3d9_virtual_dxt.inc\"\n#include <android/log.h>\n")
+        replace(WORK / "src/d3d9/d3d9_device.cpp",
+                "      Logger::info(str::format(\"VOID_FEATURE_TRACE fillNonSolid=\", t.fillNonSolid.load(),",
+                "      __android_log_print(ANDROID_LOG_INFO, \"ArkhamTrace\", \"VOID_FEATURE_TRACE fillNonSolid=%llu clipEnable=%llu clipPlaneSet=%llu fvf=%llu nullTexture=%llu createDxt1=%llu createDxt3=%llu createDxt5=%llu createOther=%llu createDynamic=%llu createRT=%llu virtualRgba=%llu virtualAstc=%llu astcDropped=%llu\", (unsigned long long)t.fillNonSolid.load(), (unsigned long long)t.clipEnable.load(), (unsigned long long)t.clipPlaneSet.load(), (unsigned long long)t.fvf.load(), (unsigned long long)t.nullTexture.load(), (unsigned long long)t.createDxt1.load(), (unsigned long long)t.createDxt3.load(), (unsigned long long)t.createDxt5.load(), (unsigned long long)t.createOther.load(), (unsigned long long)t.createDynamic.load(), (unsigned long long)t.createRT.load(), (unsigned long long)t.virtualRgba.load(), (unsigned long long)t.virtualAstc.load(), (unsigned long long)t.astcDropped.load());\n"
+                "      Logger::info(str::format(\"VOID_FEATURE_TRACE fillNonSolid=\", t.fillNonSolid.load(),")
         # Occlusion query pools: PowerVR's proprietary driver loses sample counts in a 16384-entry pool
         # and starts a new render (store and reload of every attachment) whenever a query uses another
         # pool than the query before it. 4096-entry pools there, and handles come from one pool until it
