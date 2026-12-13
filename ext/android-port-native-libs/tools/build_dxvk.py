@@ -376,6 +376,25 @@ def main():
                 "            }\n"
                 "          } break;\n\n"
                 "          default:")
+        replace(WORK / "src/dxvk/dxvk_context.cpp",
+                "      } else {\n"
+                "        buffers[i] = VK_NULL_HANDLE;\n"
+                "        offsets[i] = 0;\n"
+                "        lengths[i] = 0;\n"
+                "        strides[i] = 0;\n"
+                "      }",
+                "      } else if (!m_device->features().extRobustness2.nullDescriptor) {\n"
+                "        auto dummy = m_common->dummyResources().bufferDescriptor();\n"
+                "        buffers[i] = dummy.buffer;\n"
+                "        offsets[i] = dummy.offset;\n"
+                "        lengths[i] = dummy.range;\n"
+                "        strides[i] = 0;\n"
+                "      } else {\n"
+                "        buffers[i] = VK_NULL_HANDLE;\n"
+                "        offsets[i] = 0;\n"
+                "        lengths[i] = 0;\n"
+                "        strides[i] = 0;\n"
+                "      }")
         # Feature-use trace (VOID_FEATURE_TRACE=1): counts what the game asks for.
         replace(WORK / "src/d3d9/d3d9_device.cpp",
                 "#include \"d3d9_device.h\"\n",
