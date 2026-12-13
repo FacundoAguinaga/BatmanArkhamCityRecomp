@@ -780,6 +780,22 @@ def main():
                 "      }\n"
                 "      TrackTextureMappingBufferSequenceNumber(pSrcTexture, SrcSubresource);\n"
                 "    } else if (likely(convertFormat.FormatType == D3D9ConversionFormat_None)) {")
+        # ASTC images only carry levels at/above the sidecar cutoff; clamp
+        # sample views to that prefix so tail levels are never sampled.
+        replace(WORK / "src/d3d9/d3d9_common_texture.cpp",
+                "    viewInfo.numLevels = m_desc.MipLevels - Lod;\n",
+                "    viewInfo.numLevels = m_desc.MipLevels - Lod;\n"
+                "    if (IsVirtualAstc()) {\n"
+                "      uint32_t uploadedLevels = 0;\n"
+                "      while (Lod + uploadedLevels < m_desc.MipLevels) {\n"
+                "        VkExtent3D ext = util::computeMipLevelExtent(GetExtent(), Lod + uploadedLevels);\n"
+                "        if (ext.width < 8 || ext.height < 8)\n"
+                "          break;\n"
+                "        uploadedLevels++;\n"
+                "      }\n"
+                "      if (uploadedLevels > 0)\n"
+                "        viewInfo.numLevels = std::min(viewInfo.numLevels, uploadedLevels);\n"
+                "    }\n")
         # Occlusion query pools: PowerVR's proprietary driver loses sample counts in a 16384-entry pool
         # and starts a new render (store and reload of every attachment) whenever a query uses another
         # pool than the query before it. 4096-entry pools there, and handles come from one pool until it
