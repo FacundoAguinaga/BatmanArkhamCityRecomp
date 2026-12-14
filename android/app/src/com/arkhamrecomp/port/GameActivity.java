@@ -91,7 +91,12 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private boolean touchOnly;
     private PortPreferences portPreferences;
     private final ExecutorService settingsIO = Executors.newSingleThreadExecutor();
+    /* One save at a time waits in settingsIO: PortPreferences.save() writes every value held in
+       memory, so a save already queued includes later changes and another one would repeat it. */
+    private final java.util.concurrent.atomic.AtomicBoolean settingsSaveQueued = new java.util.concurrent.atomic.AtomicBoolean();
+    private final java.util.ArrayList<Runnable> settingsSaveDone = new java.util.ArrayList<>();
     private boolean settingsRefreshPending;
+    private int settingsTicks;
     private boolean surfaceReady, started;
     private String renderer;
     private int powerTicks;
@@ -165,16 +170,37 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     }
 
     void savePortSettings(Runnable complete) {
+        if (complete != null) synchronized (settingsSaveDone) { settingsSaveDone.add(complete); }
+        if (!settingsSaveQueued.compareAndSet(false, true)) return;
         settingsIO.execute(() -> {
+            /* Cleared before saving: a change made while this save runs queues the next one. */
+            settingsSaveQueued.set(false);
+            Runnable[] done;
+            synchronized (settingsSaveDone) {
+                done = settingsSaveDone.toArray(new Runnable[0]);
+                settingsSaveDone.clear();
+            }
             try {
                 portPreferences.save();
-                handler.post(() -> { if (complete != null && !isFinishing()) complete.run(); });
+                if (done.length > 0) handler.post(() -> { if (!isFinishing()) for (Runnable run : done) run.run(); });
             } catch (IOException error) {
                 handler.post(() -> Toast.makeText(this, say("Could not save the settings: ", "Не удалось сохранить настройки: ",
                     "Die Einstellungen konnten nicht gespeichert werden: ", "Nie udało się zapisać ustawień: ") + error.getMessage(),
                     Toast.LENGTH_LONG).show());
             }
         });
+    }
+
+    /** Writes a save still waiting in settingsIO now, so backgrounding or killing the app loses nothing.
+     *  PortPreferences is synchronized: a save running on settingsIO finishes first, and a save with
+     *  nothing left to write does nothing. The queued task still runs and calls its completions. */
+    private void flushPortSettings() {
+        if (portPreferences == null) return;
+        try {
+            portPreferences.save();
+        } catch (IOException error) {
+            android.util.Log.w("Arkham", "settings: " + error);
+        }
     }
 
     void openPortSettings() {
@@ -270,7 +296,9 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
     private final Runnable progress = new Runnable() {
         @Override public void run() {
             if (!started) return;
-            refreshPortSettings();
+            /* The ticks are 500 ms apart; settings changed outside this process (the game's own UI
+               writes the ini) are read once a second. */
+            if ((settingsTicks++ & 1) == 0) refreshPortSettings();
             if (powerTicks++ % 60 == 0) updatePowerSnapshot();
             int result = nativeStatus();
             if (result == Integer.MAX_VALUE) {
@@ -596,11 +624,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         if (controls != null) { controls.release(); controls.releaseGamepad(true); }
         if (fpsOverlay != null) fpsOverlay.stop();
         if (nativeLoaded) nativePause(true);
+        flushPortSettings();
         super.onPause();
+    }
+    @Override protected void onStop() {
+        flushPortSettings();
+        super.onStop();
     }
     @Override protected void onDestroy() {
         handler.removeCallbacks(progress);
         if (fpsOverlay != null) fpsOverlay.stop();
+        flushPortSettings();
         settingsIO.shutdown();
         super.onDestroy();
     }
