@@ -31,6 +31,11 @@ final class ArkhamConfig {
      *  height. displayWidth/displayHeight are the render size passed to the host (VOID_RENDER_*), whose mode list
      *  holds the same shaped sizes, computed the same way. */
     static Map<String, String> settings(String resolution, String graphics, String shape, int displayWidth, int displayHeight) {
+        return settings(resolution, graphics, shape, displayWidth, displayHeight, Collections.<String, String>emptyMap());
+    }
+
+    static Map<String, String> settings(String resolution, String graphics, String shape, int displayWidth, int displayHeight,
+                                        Map<String, String> overrides) {
         LinkedHashMap<String, String> values = new LinkedHashMap<>();
         int[] size = resolution(resolution, shape, displayWidth, displayHeight);
         if (size != null) {
@@ -41,6 +46,7 @@ final class ArkhamConfig {
             values.put("Fullscreen", "True");   /* False crashes at startup */
         }
         values.putAll(graphics(graphics));
+        values.putAll(overrides);
         return values;
     }
 
@@ -124,6 +130,40 @@ final class ArkhamConfig {
         return v;
     }
 
+    /** Per-key graphics overrides on top of the preset (the launcher's gfx_* options): "auto" or null
+     *  keeps the preset's (or the game's) value; anything else replaces just that key in [SystemSettings]. */
+    static Map<String, String> graphicsOverrides(String detail, String shadows, String shadowResolution,
+                                                 String reflections, String ambientOcclusion, String effects, String anisotropy) {
+        LinkedHashMap<String, String> v = new LinkedHashMap<>();
+        if (detail != null && detail.matches("[0-2]")) v.put("DetailMode", detail);
+        String shadowsOnOff = onOff(shadows);
+        if (shadowsOnOff != null) {
+            v.put("DynamicShadows", shadowsOnOff);
+            v.put("LightEnvironmentShadows", shadowsOnOff);
+        }
+        if (shadowResolution != null && shadowResolution.matches("[0-9]+")) v.put("MaxShadowResolution", shadowResolution);
+        String reflectionsOnOff = onOff(reflections);
+        if (reflectionsOnOff != null) v.put("Reflections", reflectionsOnOff);
+        String aoOnOff = onOff(ambientOcclusion);
+        if (aoOnOff != null) v.put("AmbientOcclusion", aoOnOff);
+        String effectsOnOff = onOff(effects);
+        if (effectsOnOff != null) {
+            v.put("MotionBlur", effectsOnOff);
+            v.put("DepthOfField", effectsOnOff);
+            v.put("bAllowLightShafts", effectsOnOff);
+            v.put("LensFlares", effectsOnOff);
+            v.put("Distortion", effectsOnOff);
+        }
+        if (anisotropy != null && anisotropy.matches("[0-9]+")) v.put("MaxAnisotropy", anisotropy);
+        return v;
+    }
+
+    private static String onOff(String value) {
+        if ("on".equals(value)) return "True";
+        if ("off".equals(value)) return "False";
+        return null;
+    }
+
     /** The localization folders of BmGame/Localization the launcher offers (port.json "game_language"). */
     static final String[] LANGUAGES = {"INT", "FRA", "DEU", "ITA", "ESN", "ESM", "POR", "POL", "RUS", "JPN", "KOR"};
 
@@ -164,8 +204,15 @@ final class ArkhamConfig {
 
     static int apply(File userdata, String resolution, String graphics, String language, int fps,
                      String shape, int displayWidth, int displayHeight, String poolSize) throws IOException {
+        return apply(userdata, resolution, graphics, language, fps, shape, displayWidth, displayHeight, poolSize,
+            Collections.<String, String>emptyMap());
+    }
+
+    static int apply(File userdata, String resolution, String graphics, String language, int fps,
+                     String shape, int displayWidth, int displayHeight, String poolSize,
+                     Map<String, String> graphicsOverrides) throws IOException {
         Map<String, Map<String, String>> sections = new LinkedHashMap<>();
-        Map<String, String> video = settings(resolution, graphics, shape, displayWidth, displayHeight);
+        Map<String, String> video = settings(resolution, graphics, shape, displayWidth, displayHeight, graphicsOverrides);
         if (!video.isEmpty()) sections.put("SystemSettings", video);
         Map<String, String> streaming = streaming(poolSize);
         if (!video.isEmpty() && !streaming.isEmpty()) sections.put("TextureStreaming", streaming);
@@ -289,6 +336,40 @@ final class ArkhamConfig {
                 float base = "aTurn".equals(m.group(2)) || m.group(3).contains("aRawRHJoyUp") ? 1.0f : 0.8f;
                 line = line.substring(0, m.start()) + m.group(1) + String.format(java.util.Locale.ROOT, "%.2f", base * scale)
                     + m.group(3) + line.substring(m.end());
+            }
+            out.append(line);
+        }
+        return out.toString();
+    }
+
+    /** bEnableMouseSmoothing in [Engine.PlayerInput] of BmInput.ini (touch_mouse_smoothing): the game's own
+     *  averaging of mouse counts per tick, on top of the touch camera's raw deltas. Off (the option's default)
+     *  makes the direct camera answer in the tick its counts arrive instead of smeared over several. The file
+     *  exists after the first start. True when it changed. */
+    static boolean mouseSmoothing(File userdata, boolean enabled) throws IOException {
+        File file = new File(userdata, CONFIG + "/BmInput.ini");
+        if (!file.isFile()) return false;
+        byte[] original = Files.readAllBytes(file.toPath());
+        boolean utf16 = original.length >= 2 && (original[0] & 255) == 0xFF && (original[1] & 255) == 0xFE;
+        String text = GameSettings.decode(original);
+        String result = mouseSmoothing(text, enabled);
+        if (result.equals(text)) return false;
+        write(file, original, result, utf16);
+        return true;
+    }
+
+    private static final java.util.regex.Pattern MOUSE_SMOOTHING = java.util.regex.Pattern.compile(
+        "(bEnableMouseSmoothing=)(?:true|false)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    static String mouseSmoothing(String text, boolean enabled) {
+        StringBuilder out = new StringBuilder();
+        boolean active = false;
+        for (String line : text.split("(?<=\\n)")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) active = trimmed.equalsIgnoreCase("[Engine.PlayerInput]");
+            java.util.regex.Matcher m = active ? MOUSE_SMOOTHING.matcher(line) : null;
+            if (m != null && m.find()) {
+                line = line.substring(0, m.start()) + m.group(1) + (enabled ? "true" : "false") + line.substring(m.end());
             }
             out.append(line);
         }

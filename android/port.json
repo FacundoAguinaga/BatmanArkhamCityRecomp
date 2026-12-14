@@ -201,7 +201,7 @@
         }
       },
       {
-        "id": "gles", 
+        "id": "gles",
         "kind": "gles",
         "title": "OpenGL ES",
         "description": {
@@ -419,6 +419,47 @@
       ]
     },
     {
+      "key": "texture_pool",
+      "page": "display",
+      "type": "choice",
+      "default": "game",
+      "title": {
+        "en": "Texture streaming pool",
+        "ru": "Пул потоковых текстур",
+        "de": "Textur-Streaming-Pool",
+        "pl": "Pula strumieniowanych tekstur"
+      },
+      "hint": {
+        "en": "How much memory the texture streamer may use. A smaller pool evicts unseen textures sooner and can smooth out loading hitches; \"As set in the game\" keeps the default 1024 MB.",
+        "ru": "Сколько памяти может использовать потоковая подгрузка текстур. Меньший пул быстрее выгружает невидимое и может сгладить подгрузки; «Как в игре» оставляет 1024 МБ по умолчанию.",
+        "de": "Wie viel Speicher das Textur-Streaming nutzen darf. Ein kleinerer Pool verdrängt Unsichtbares früher und kann Nachladeruckler glätten; „Wie im Spiel“ behält die standardmäßigen 1024 MB.",
+        "pl": "Ile pamięci może używać strumieniowanie tekstur. Mniejszy pul szybciej usuwa niewidoczne i może wygładzić doczytywanie; „Jak w grze” zostawia domyślne 1024 MB."
+      },
+      "choices": [
+        {
+          "value": "game",
+          "title": {
+            "en": "As set in the game",
+            "ru": "Как в игре",
+            "de": "Wie im Spiel",
+            "pl": "Jak w grze"
+          }
+        },
+        {
+          "value": "512",
+          "title": "512 MB"
+        },
+        {
+          "value": "768",
+          "title": "768 MB"
+        },
+        {
+          "value": "1536",
+          "title": "1536 MB"
+        }
+      ]
+    },
+    {
       "key": "fps_limit",
       "page": "display",
       "type": "choice",
@@ -460,6 +501,332 @@
             "de": "Höchste Bildwiederholrate des Bildschirms",
             "pl": "Najwyższa częstotliwość ekranu"
           }
+        }
+      ]
+    },
+    {
+      "key": "gfx_detail",
+      "page": "display",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Detail level (override)",
+        "ru": "Уровень детализации (переопределение)",
+        "de": "Detailstufe (Override)",
+        "pl": "Poziom szczegółów (nadpisanie)"
+      },
+      "hint": {
+        "en": "Overrides only the preset's detail level. Automatic follows Graphics quality above (or the game itself).",
+        "ru": "Переопределяет только уровень детализации пресета. «Автоматически» следует пресету «Качество графики» выше (или самой игре).",
+        "de": "Überschreibt nur die Detailstufe des Presets. Automatisch folgt der Grafikqualität oben (oder dem Spiel).",
+        "pl": "Nadpisuje tylko poziom szczegółów presetu. Automatycznie podąża za jakością grafiki powyżej (lub samą grą)."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Automatic (follow the preset)",
+            "ru": "Автоматически (как в пресете)",
+            "de": "Automatisch (wie im Preset)",
+            "pl": "Automatycznie (jak w presecie)"
+          }
+        },
+        {
+          "value": "0",
+          "title": {
+            "en": "Low",
+            "ru": "Низкое",
+            "de": "Niedrig",
+            "pl": "Niska"
+          }
+        },
+        {
+          "value": "1",
+          "title": {
+            "en": "Medium",
+            "ru": "Среднее",
+            "de": "Mittel",
+            "pl": "Średnia"
+          }
+        },
+        {
+          "value": "2",
+          "title": {
+            "en": "High",
+            "ru": "Высокое",
+            "de": "Hoch",
+            "pl": "Wysoka"
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_shadows",
+      "page": "display",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Shadows (override)",
+        "ru": "Тени (переопределение)",
+        "de": "Schatten (Override)",
+        "pl": "Cienie (nadpisanie)"
+      },
+      "hint": {
+        "en": "Dynamic and light-environment shadows. Automatic follows the preset.",
+        "ru": "Динамические тени и тени окружения. «Автоматически» следует пресету.",
+        "de": "Dynamische Schatten und Umgebungslicht-Schatten. Automatisch folgt dem Preset.",
+        "pl": "Cienie dynamiczne i otoczenia. Automatycznie podąża za presetem."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Automatic (follow the preset)",
+            "ru": "Автоматически (как в пресете)",
+            "de": "Automatisch (wie im Preset)",
+            "pl": "Automatycznie (jak w presecie)"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "An",
+            "pl": "Wł."
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył."
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_shadow_resolution",
+      "page": "display",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Shadow resolution (override)",
+        "ru": "Разрешение теней (переопределение)",
+        "de": "Schattenauflösung (Override)",
+        "pl": "Rozdzielczość cieni (nadpisanie)"
+      },
+      "hint": {
+        "en": "How sharp shadow maps are. Higher is sharper but costs performance, independently of the Shadows switch.",
+        "ru": "Резкость карт теней. Выше — резче, но дороже по производительности, независимо от переключателя теней.",
+        "de": "Schärfe der Schattenkarten. Höher ist schärfer, kostet aber Leistung, unabhängig vom Schattenschalter.",
+        "pl": "Ostrość map cieni. Wyższa jest ostrzejsza, ale kosztowniejsza, niezależnie od przełącznika cieni."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Automatic (follow the preset)",
+            "ru": "Автоматически (как в пресете)",
+            "de": "Automatisch (wie im Preset)",
+            "pl": "Automatycznie (jak w presecie)"
+          }
+        },
+        {
+          "value": "256",
+          "title": "256"
+        },
+        {
+          "value": "512",
+          "title": "512"
+        },
+        {
+          "value": "1024",
+          "title": "1024"
+        }
+      ]
+    },
+    {
+      "key": "gfx_reflections",
+      "page": "display",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Reflections (override)",
+        "ru": "Отражения (переопределение)",
+        "de": "Spiegelungen (Override)",
+        "pl": "Odbicia (nadpisanie)"
+      },
+      "hint": {
+        "en": "Reflective surfaces. Automatic follows the preset.",
+        "ru": "Отражающие поверхности. «Автоматически» следует пресету.",
+        "de": "Reflektierende Oberflächen. Automatisch folgt dem Preset.",
+        "pl": "Powierzchnie odbijające. Automatycznie podąża za presetem."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Automatic (follow the preset)",
+            "ru": "Автоматически (как в пресете)",
+            "de": "Automatisch (wie im Preset)",
+            "pl": "Automatycznie (jak w presecie)"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "An",
+            "pl": "Wł."
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył."
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_ambient_occlusion",
+      "page": "display",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Ambient occlusion (override)",
+        "ru": "Затемнение окружения (переопределение)",
+        "de": "Umgebungsverdeckung (Override)",
+        "pl": "Okluzja otoczenia (nadpisanie)"
+      },
+      "hint": {
+        "en": "Contact shading where surfaces meet. Automatic follows the preset.",
+        "ru": "Контактное затенение в местах стыка поверхностей. «Автоматически» следует пресету.",
+        "de": "Kontaktschatten an Oberflächenkanten. Automatisch folgt dem Preset.",
+        "pl": "Cieniowanie kontaktowe na styku powierzchni. Automatycznie podąża za presetem."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Automatic (follow the preset)",
+            "ru": "Автоматически (как в пресете)",
+            "de": "Automatisch (wie im Preset)",
+            "pl": "Automatycznie (jak w presecie)"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "An",
+            "pl": "Wł."
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył."
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_effects",
+      "page": "display",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Effects (override)",
+        "ru": "Эффекты (переопределение)",
+        "de": "Effekte (Override)",
+        "pl": "Efekty (nadpisanie)"
+      },
+      "hint": {
+        "en": "Motion blur, depth of field, light shafts, lens flares and distortion together. Automatic follows the preset.",
+        "ru": "Размытие движения, глубина резкости, лучи света, блики объектива и искажения вместе. «Автоматически» следует пресету.",
+        "de": "Bewegungsunschärfe, Tiefenschärfe, Lichtstrahlen, Lens Flares und Verzerrung gemeinsam. Automatisch folgt dem Preset.",
+        "pl": "Rozmycie ruchu, głębia ostrości, smugi światła, refleksy obiektywu i zniekształcenia razem. Automatycznie podąża za presetem."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Automatic (follow the preset)",
+            "ru": "Автоматически (как в пресете)",
+            "de": "Automatisch (wie im Preset)",
+            "pl": "Automatycznie (jak w presecie)"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "An",
+            "pl": "Wł."
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył."
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_anisotropy",
+      "page": "display",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Anisotropic filtering (override)",
+        "ru": "Анизотропная фильтрация (переопределение)",
+        "de": "Anisotropische Filterung (Override)",
+        "pl": "Filtrowanie anizotropowe (nadpisanie)"
+      },
+      "hint": {
+        "en": "Texture sharpness at grazing angles. Automatic follows the preset.",
+        "ru": "Резкость текстур под острым углом. «Автоматически» следует пресету.",
+        "de": "Texturschärfe in flachen Winkeln. Automatisch folgt dem Preset.",
+        "pl": "Ostrość tekstur pod kątem. Automatycznie podąża za presetem."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Automatic (follow the preset)",
+            "ru": "Автоматически (как в пресете)",
+            "de": "Automatisch (wie im Preset)",
+            "pl": "Automatycznie (jak w presecie)"
+          }
+        },
+        {
+          "value": "2",
+          "title": "2"
+        },
+        {
+          "value": "4",
+          "title": "4"
+        },
+        {
+          "value": "8",
+          "title": "8"
         }
       ]
     },
@@ -518,45 +885,637 @@
       }
     },
     {
-      "key": "texture_pool",
+      "key": "fps_counter",
       "page": "display",
       "type": "choice",
-      "default": "game",
+      "default": "0",
       "title": {
-        "en": "Texture streaming pool",
-        "ru": "Пул потоковых текстур",
-        "de": "Textur-Streaming-Pool",
-        "pl": "Pula strumieniowanych tekstur"
-      },
-      "hint": {
-        "en": "How much memory the texture streamer may use. A smaller pool evicts unseen textures sooner and can smooth out loading hitches; \"As set in the game\" keeps the default 1024 MB.",
-        "ru": "Сколько памяти может использовать потоковая подгрузка текстур. Меньший пул быстрее выгружает невидимое и может сгладить подгрузки; «Как в игре» оставляет 1024 МБ по умолчанию.",
-        "de": "Wie viel Speicher das Textur-Streaming nutzen darf. Ein kleinerer Pool verdrängt Unsichtbares früher und kann Nachladeruckler glätten; „Wie im Spiel“ behält die standardmäßigen 1024 MB.",
-        "pl": "Ile pamięci może używać strumieniowanie tekstur. Mniejszy pul szybciej usuwa niewidoczne i może wygładzić doczytywanie; „Jak w grze” zostawia domyślne 1024 MB."
+        "en": "FPS counter in the top left corner of the game (every renderer)",
+        "ru": "Счётчик FPS в левом верхнем углу игры (в любом режиме рендера)",
+        "de": "FPS-Anzeige oben links im Spiel (mit jedem Renderer)",
+        "pl": "Licznik FPS w lewym górnym rogu gry (w każdym trybie renderowania)"
       },
       "choices": [
         {
-          "value": "game",
+          "value": "0",
           "title": {
-            "en": "As set in the game",
-            "ru": "Как в игре",
-            "de": "Wie im Spiel",
-            "pl": "Jak w grze"
+            "en": "Off",
+            "ru": "Выключен",
+            "de": "Aus",
+            "pl": "Wyłączony"
           }
         },
         {
-          "value": "512",
-          "title": "512 MB"
+          "value": "1",
+          "title": {
+            "en": "Frame rate and frame times",
+            "ru": "Частота и время кадров",
+            "de": "Bildrate und Bildzeiten",
+            "pl": "Liczba i czasy klatek"
+          }
         },
         {
-          "value": "768",
-          "title": "768 MB"
-        },
-        {
-          "value": "1536",
-          "title": "1536 MB"
+          "value": "2",
+          "title": {
+            "en": "Frame rate, frame times and the system: CPU and its clocks, the game's load, GPU and driver, memory, thermal state, battery, screen",
+            "ru": "Частота и время кадров, а также система: процессор и его частоты, нагрузка игры, видеоускоритель и драйвер, память, тепловое состояние, батарея, экран",
+            "de": "Bildrate, Bildzeiten und das System: CPU und Takte, Last des Spiels, GPU und Treiber, Speicher, thermischer Zustand, Akku, Bildschirm",
+            "pl": "Liczba i czasy klatek oraz system: procesor i jego taktowanie, obciążenie gry, GPU i sterownik, pamięć, stan termiczny, bateria, ekran"
+          }
         }
       ]
+    },
+    {
+      "key": "touch_controls",
+      "page": "controls",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "On-screen controls",
+        "ru": "Экранное управление",
+        "de": "Bildschirmsteuerung",
+        "pl": "Sterowanie ekranowe"
+      },
+      "hint": {
+        "en": "When to show the on-screen gamepad. Auto hides it while a physical controller is in use. Menus take touches either way.",
+        "ru": "Когда показывать экранный геймпад. «Авто» скрывает его, пока используется физический геймпад. Меню принимают касания в любом случае.",
+        "de": "Wann das Bildschirm-Gamepad angezeigt wird. „Automatisch“ blendet es aus, solange ein echter Controller benutzt wird. Menüs nehmen Berührungen in jedem Fall an.",
+        "pl": "Kiedy pokazywać ekranowy gamepad. „Automatycznie” ukrywa go, gdy używany jest fizyczny kontroler. Menu przyjmują dotyk w każdym przypadku."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto (hide while a controller is in use)",
+            "ru": "Авто (скрывать при использовании геймпада)",
+            "de": "Automatisch (ausblenden, solange ein Controller benutzt wird)",
+            "pl": "Automatycznie (ukryj, gdy używany jest kontroler)"
+          }
+        },
+        {
+          "value": "visible",
+          "title": {
+            "en": "Always visible",
+            "ru": "Всегда показывать",
+            "de": "Immer sichtbar",
+            "pl": "Zawsze widoczne"
+          }
+        },
+        {
+          "value": "hidden",
+          "title": {
+            "en": "Always hidden",
+            "ru": "Всегда скрывать",
+            "de": "Immer ausgeblendet",
+            "pl": "Zawsze ukryte"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_camera_mode",
+      "page": "controls",
+      "type": "choice",
+      "default": "stick",
+      "title": {
+        "en": "Touch camera style",
+        "ru": "Режим сенсорной камеры",
+        "de": "Touch-Kameramodus",
+        "pl": "Tryb kamery dotykowej"
+      },
+      "hint": {
+        "en": "Analog right stick (default) emulates a gamepad right stick and keeps turning while you walk. Direct 1:1 turns the camera proportionally to your finger distance like a mobile shooter, but the game ignores the mouse camera while the left stick is engaged.",
+        "ru": "Аналоговый правый стик (по умолчанию) эмулирует правый стик геймпада и продолжает вращать камеру при ходьбе. Прямой 1:1 поворачивает камеру пропорционально движению пальца, как в мобильных шутерах, но игра игнорирует сенсорную мышь при нажатом левом стике.",
+        "de": "Analog-Stick rechts (Standard) emuliert den rechten Stick eines Controllers und dreht auch beim Laufen weiter. Direkt 1:1 dreht die Kamera proportional zur Fingerbewegung wie in Mobile-Shootern, aber das Spiel ignoriert die Maus-Kamera, solange der linke Stick gedrückt ist.",
+        "pl": "Analogowy prawy drążek (domyślnie) emuluje prawy drążek pada i obraca kamerę także podczas chodzenia. Bezpośredni 1:1 obraca kamerę proporcjonalnie do ruchu palca jak w strzelankach mobilnych, ale gra ignoruje kamerę myszy przy wciśniętym lewym drążku."
+      },
+      "choices": [
+        {
+          "value": "stick",
+          "title": {
+            "en": "Analog right stick",
+            "ru": "Аналоговый правый стик",
+            "de": "Analoger rechter Stick",
+            "pl": "Analogowy prawy drążek"
+          }
+        },
+        {
+          "value": "direct",
+          "title": {
+            "en": "Direct 1:1 (mobile shooter)",
+            "ru": "Прямой 1:1 (как в шутерах)",
+            "de": "Direkt 1:1 (Mobile-Shooter)",
+            "pl": "Bezpośredni 1:1 (jak w strzelankach)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_look_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 175,
+      "min": 25,
+      "max": 400,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Touch camera sensitivity",
+        "ru": "Чувствительность сенсорной камеры",
+        "de": "Kameraempfindlichkeit (Touch)",
+        "pl": "Czułość kamery dotykowej"
+      },
+      "hint": {
+        "en": "How far a drag turns the camera in the direct touch camera mode. It does not change with the game resolution; 175% is the shipped speed. The stick camera and a physical controller use Camera sensitivity instead.",
+        "ru": "Насколько поворот камеры даёт перетаскивание пальцем в прямом режиме сенсорной камеры. Не зависит от разрешения игры; 150% — заводская скорость. Камера стиком и физический геймпад используют вместо неё параметр «Чувствительность камеры».",
+        "de": "Wie weit ein Wischen die Kamera im direkten Touch-Modus dreht. Hängt nicht von der Spielauflösung ab; 150 % ist die werksseitige Geschwindigkeit. Die Stick-Kamera und ein physischer Controller nutzen stattdessen „Kameraempfindlichkeit“.",
+        "pl": "Jak daleko przesunięcie obraca kamerę w bezpośrednim trybie kamery dotykowej. Nie zależy od rozdzielczości gry; 150% to prędkość fabryczna. Kamera-stick i fizyczny pad używają zamiast tego opcji „Czułość kamery”."
+      }
+    },
+    {
+      "key": "touch_look_vertical",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 25,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Touch camera vertical sensitivity",
+        "ru": "Вертикальная чувствительность камеры (сенсор)",
+        "de": "Vertikale Kameraempfindlichkeit (Touch)",
+        "pl": "Pionowa czułość kamery (dotyk)"
+      },
+      "hint": {
+        "en": "How fast vertical drags turn the camera, relative to the horizontal speed. Lower it if looking up and down feels too fast.",
+        "ru": "Как быстро вертикальные движения поворачивают камеру относительно горизонтальной скорости. Уменьшите, если взгляд вверх и вниз слишком быстрый.",
+        "de": "Wie schnell vertikale Bewegungen die Kamera relativ zur horizontalen Geschwindigkeit drehen. Verringern, wenn Hoch- und Unterschauen zu schnell wirkt.",
+        "pl": "Jak szybko pionowe przesunięcia obracają kamerę względem prędkości poziomej. Zmniejsz, jeśli patrzenie w górę i w dół jest zbyt szybkie."
+      }
+    },
+    {
+      "key": "touch_look_invert_y",
+      "page": "controls",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "Invert touch camera Y",
+        "ru": "Инвертировать вертикаль камеры (сенсор)",
+        "de": "Touch-Kamera Y umkehren",
+        "pl": "Odwróć pion kamery (dotyk)"
+      },
+      "hint": {
+        "en": "Drag up to look down and down to look up. The sequencer's stick is not affected.",
+        "ru": "Ведите вверх, чтобы смотреть вниз, и вниз, чтобы смотреть вверх. На стик секвенсора не влияет.",
+        "de": "Nach oben ziehen, um nach unten zu schauen, und umgekehrt. Der Stick des Sequenzers bleibt unverändert.",
+        "pl": "Przeciągnij w górę, aby patrzeć w dół, i odwrotnie. Nie dotyczy drążka sekwencera."
+      }
+    },
+    {
+      "key": "camera_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 50,
+      "max": 300,
+      "step": 10,
+      "unit": "%",
+      "title": {
+        "en": "Camera sensitivity",
+        "ru": "Чувствительность камеры",
+        "de": "Kameraempfindlichkeit",
+        "pl": "Czułość kamery"
+      },
+      "hint": {
+        "en": "How fast the right stick turns the camera, with a controller or the on-screen controls. 100% is the game's own speed.",
+        "ru": "Как быстро правый стик поворачивает камеру — на геймпаде и на экранном управлении. 100% — скорость самой игры.",
+        "de": "Wie schnell der rechte Stick die Kamera dreht, mit Controller oder Touch-Steuerung. 100 % ist die Geschwindigkeit des Spiels.",
+        "pl": "Jak szybko prawy drążek obraca kamerę, na kontrolerze i przy sterowaniu dotykowym. 100% to prędkość samej gry."
+      }
+    },
+    {
+      "key": "touch_mouse_smoothing",
+      "page": "controls",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "Mouse smoothing for the touch camera",
+        "ru": "Сглаживание мыши сенсорной камеры",
+        "de": "Mausglättung für die Touch-Kamera",
+        "pl": "Wygładzanie myszy kamery dotykowej"
+      },
+      "hint": {
+        "en": "Off (recommended) turns off the game's own averaging of mouse movement for the direct touch camera, so it answers at once instead of trailing behind your thumb. Turn it on only if fine aiming feels jittery.",
+        "ru": "Выключено (рекомендуется): игра не усредняет движения мыши прямой сенсорной камеры, и она откликается сразу, а не с запаздыванием. Включите только если точное прицеливание кажется дёрганым.",
+        "de": "Aus (empfohlen) schaltet die Mittelung der Mausbewegung durch das Spiel für die direkte Touch-Kamera ab, sodass sie sofort statt hinter dem Daumen reagiert. Nur einschalten, wenn feines Zielen ruckelt.",
+        "pl": "Wyłączone (zalecane) wyłącza uśrednianie ruchu myszy przez grę w bezpośredniej kamerze dotykowej, więc reaguje od razu, a nie z opóźnieniem. Włącz tylko, jeśli precyzyjne celowanie wydaje się nierówne."
+      }
+    },
+    {
+      "key": "touch_look_inertia",
+      "page": "controls",
+      "type": "range",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Camera swipe inertia",
+        "ru": "Инерция поворота камеры",
+        "de": "Kamera-Schwungträgheit",
+        "pl": "Bezwładność obrotu kamery"
+      },
+      "hint": {
+        "en": "How smoothly the camera coasts after a quick swipe and release. 0% stops immediately; 50% gives natural mobile momentum.",
+        "ru": "Насколько плавно камера продолжает поворот после быстрого свайпа. 0% — мгновенная остановка, 50% — естественная инерция.",
+        "de": "Wie sanft die Kamera nach einem schnellen Wisch weiterdreht. 0% stoppt sofort; 50% gibt natürlichen Schwung.",
+        "pl": "Jak płynnie kamera obraca się dalej po szybkim przesunięciu. 0% zatrzymuje się od razu; 50% daje naturalny rozpęd."
+      }
+    },
+    {
+      "key": "touch_aim_gyro",
+      "page": "controls",
+      "type": "bool",
+      "default": false,
+      "title": {
+        "en": "Gyroscope while aiming gadgets",
+        "ru": "Гироскоп при прицеливании гаджетами",
+        "de": "Gyroskop beim Gadget-Zielen",
+        "pl": "Żyroskop podczas celowania gadżetem"
+      },
+      "hint": {
+        "en": "Tilt the phone to fine-tune your aim while holding the Gadget button in Contextual layout.",
+        "ru": "Наклоняйте телефон для точной наводки при удержании кнопки гаджета в контекстном режиме.",
+        "de": "Neige das Handy zum Feinzielen, während du die Gadget-Taste im kontextuellen Layout hältst.",
+        "pl": "Przechylaj telefon, aby precyzyjnie celować podczas przytrzymywania przycisku Gadżetu."
+      }
+    },
+    {
+      "key": "touch_gyro_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 25,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Aim gyroscope sensitivity",
+        "ru": "Чувствительность гироскопа",
+        "de": "Gyroskop-Empfindlichkeit",
+        "pl": "Czułość żyroskopu"
+      },
+      "hint": {
+        "en": "How strongly tilting the phone moves the camera while aiming gadgets.",
+        "ru": "Насколько сильно наклон телефона смещает прицел гаджета.",
+        "de": "Wie stark das Neigen des Handys die Kamera beim Zielen bewegt.",
+        "pl": "Jak mocno przechylanie telefonu przesuwa celownik gadżetu."
+      }
+    },
+    {
+      "key": "touch_stick_mode",
+      "page": "controls",
+      "type": "choice",
+      "default": "anchored",
+      "title": {
+        "en": "Move stick behavior",
+        "ru": "Режим стика движения",
+        "de": "Verhalten des Bewegungs-Sticks",
+        "pl": "Zachowanie drążka ruchu"
+      },
+      "hint": {
+        "en": "Semi-fixed anchors the stick where your thumb lands without following past the rim. Floating follows your thumb past the rim. Fixed always stays in the same spot.",
+        "ru": "Полуфиксированный закрепляет стик в месте касания и не тянется за пальцем. Плавающий следует за пальцем за край. Фиксированный всегда на одном месте.",
+        "de": "Halbfixiert verankert den Stick dort, wo dein Daumen landet, ohne ihm über den Rand zu folgen. Schwebend folgt dem Daumen. Fixiert bleibt immer an derselben Stelle.",
+        "pl": "Półstały kotwiczy drążek w miejscu dotknięcia bez podążania za palcem. Pływający podąża za kciukiem. Stały zawsze zostaje w tym samym miejscu."
+      },
+      "choices": [
+        {
+          "value": "anchored",
+          "title": {
+            "en": "Semi-fixed (recommended)",
+            "ru": "Полуфиксированный (рекомендуется)",
+            "de": "Halbfixiert (empfohlen)",
+            "pl": "Półstały (zalecane)"
+          }
+        },
+        {
+          "value": "follow",
+          "title": {
+            "en": "Floating (follows thumb)",
+            "ru": "Плавающий (следует за пальцем)",
+            "de": "Schwebend (folgt dem Daumen)",
+            "pl": "Pływający (podąża za kciukiem)"
+          }
+        },
+        {
+          "value": "fixed",
+          "title": {
+            "en": "Fixed position",
+            "ru": "Фиксированный",
+            "de": "Feste Position",
+            "pl": "Stała pozycja"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_left_handed",
+      "page": "controls",
+      "type": "bool",
+      "default": false,
+      "title": {
+        "en": "Left-handed touch layout",
+        "ru": "Раскладка для левши",
+        "de": "Linkshänder-Touch-Layout",
+        "pl": "Układ dotykowy dla leworęcznych"
+      },
+      "hint": {
+        "en": "Mirrors the Contextual touch layout horizontally (movement on the right, combat and gadgets on the left).",
+        "ru": "Зеркально отражает контекстную раскладку (движение справа, бой и гаджеты слева).",
+        "de": "Spiegelt das kontextuelle Layout horizontal (Bewegung rechts, Kampf und Gadgets links).",
+        "pl": "Odbija układ kontekstowy w poziomie (ruch po prawej, walka i gadżety po lewej)."
+      }
+    },
+    {
+      "key": "touch_layout",
+      "page": "controls",
+      "type": "choice",
+      "default": "contextual",
+      "title": {
+        "en": "On-screen controls",
+        "ru": "Экранное управление",
+        "de": "Bildschirmsteuerung",
+        "pl": "Sterowanie ekranowe"
+      },
+      "hint": {
+        "en": "Contextual is built for two thumbs on phones: combat icons, quickfire/aim gadget button, 8-way gadget wheel, dive-bomb slide and combat dimming. Compact keeps the Xbox layout with D-pad/Back behind +. Complete always shows every button.",
+        "ru": "«Контекстно» рассчитано на два пальца на телефоне: иконки боя, кнопка гаджетов с быстрыми жестами и прицеливанием, колесо на 8 направлений и затухание в бою. «Компактно» скрывает крестовину и Back за +. «Полностью» показывает все кнопки.",
+        "de": "Kontextuell ist für zwei Daumen am Handy gedacht: Kampfsymbole, Gadget-Taste mit Schnellaktionen und Zielen, 8-Wege-Rad und Abdunkeln im Kampf. Kompakt versteckt D-Pad/Back hinter +. Vollständig zeigt alle Tasten.",
+        "pl": "Kontekstowy jest stworzony na dwa kciuki na telefonie: ikony walki, przycisk gadżetów z szybkimi gestami i celowaniem, 8-kierunkowe koło i przyciemnianie w walce. Kompakt chowa D-pad i Back pod +. Pełne pokazuje wszystkie przyciski."
+      },
+      "choices": [
+        {
+          "value": "contextual",
+          "title": {
+            "en": "Contextual (recommended)",
+            "ru": "Контекстно (рекомендуется)",
+            "de": "Kontextuell (empfohlen)",
+            "pl": "Kontekstowy (zalecane)"
+          }
+        },
+        {
+          "value": "compact",
+          "title": {
+            "en": "Compact (classic)",
+            "ru": "Компактно (классика)",
+            "de": "Kompakt (klassisch)",
+            "pl": "Kompakt (klasyczny)"
+          }
+        },
+        {
+          "value": "complete",
+          "title": {
+            "en": "Complete (classic)",
+            "ru": "Полностью (классика)",
+            "de": "Vollständig (klassisch)",
+            "pl": "Pełne (klasyczny)"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_aim_fire",
+      "page": "controls",
+      "type": "choice",
+      "default": "button",
+      "title": {
+        "en": "Gadget aim fire",
+        "ru": "Выстрел при прицеливании",
+        "de": "Gadget-Auslösung beim Zielen",
+        "pl": "Strzał przy celowaniu gadżetem"
+      },
+      "hint": {
+        "en": "In Contextual layout, holding Gadget aims with the right thumb. Separate buttons show RT/RB fire buttons on the left while aiming; Release fires RT when you lift your thumb (drag to X to cancel).",
+        "ru": "В контекстном режиме удержание кнопки гаджета целится правым пальцем. Отдельные кнопки показывают RT/RB слева при прицеливании; «При отпускании» стреляет RT, когда вы убираете палец.",
+        "de": "Im kontextuellen Layout zielt das Halten von Gadget mit dem rechten Daumen. Separate Tasten zeigen links RT/RB; Beim Loslassen feuert RT beim Abheben (auf X ziehen zum Abbrechen).",
+        "pl": "W układzie kontekstowym przytrzymanie Gadżetu celuje prawym kciukiem. Osobne przyciski pokazują RT/RB po lewej; Przy puszczeniu strzela RT po oderwaniu palca."
+      },
+      "choices": [
+        {
+          "value": "button",
+          "title": {
+            "en": "Separate fire buttons (recommended)",
+            "ru": "Отдельные кнопки выстрела (рекомендуется)",
+            "de": "Separate Feuertasten (empfohlen)",
+            "pl": "Osobne przyciski strzału (zalecane)"
+          }
+        },
+        {
+          "value": "release",
+          "title": {
+            "en": "Fire on release",
+            "ru": "Выстрел при отпускании",
+            "de": "Beim Loslassen feuern",
+            "pl": "Strzał przy puszczeniu"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_combat_dim",
+      "page": "controls",
+      "type": "range",
+      "default": 25,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Combat secondary opacity",
+        "ru": "Видимость лишних кнопок в бою",
+        "de": "Deckkraft sekundärer Tasten im Kampf",
+        "pl": "Widoczność pobocznych przycisków w walce"
+      },
+      "hint": {
+        "en": "How visible Grapple, Detective, Map and Pause stay during combat in Contextual layout. 0% hides them; 25% dims them; 100% keeps them full.",
+        "ru": "Насколько видны крюк, режим детектива, карта и пауза в бою. 0% скрывает их, 25% приглушает, 100% оставляет полностью видимыми.",
+        "de": "Wie sichtbar Greifhaken, Detektivmodus, Karte und Pause im Kampf bleiben. 0% blendet sie aus, 25% dunkelt sie ab, 100% lässt sie voll sichtbar.",
+        "pl": "Jak widoczne są hak, tryb detektywa, mapa i pauza podczas walki. 0% ukrywa je, 25% przyciemnia, 100% zostawia w pełni widoczne."
+      }
+    },
+    {
+      "key": "touch_button_spacing",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 85,
+      "max": 125,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Combat button spacing",
+        "ru": "Интервал кнопок боя",
+        "de": "Abstand der Kampftasten",
+        "pl": "Odstęp przycisków walki"
+      },
+      "hint": {
+        "en": "Adjusts how spread out the combat diamond is for your thumb reach.",
+        "ru": "Регулирует расстояние между кнопками боя под размер вашего пальца.",
+        "de": "Passt den Abstand der Kampftasten an die Reichweite deines Daumens an.",
+        "pl": "Dostosowuje rozstaw przycisków walki do zasięgu kciuka."
+      }
+    },
+    {
+      "key": "touch_scale",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 75,
+      "max": 125,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "On-screen control size",
+        "ru": "Размер экранных кнопок",
+        "de": "Größe der Bildschirmsteuerung",
+        "pl": "Rozmiar sterowania ekranowego"
+      },
+      "hint": {
+        "en": "Scales the on-screen pad and sticks. Bigger is easier to hit; smaller leaves more of the scene visible.",
+        "ru": "Масштабирует экранный пульт и стики. Крупнее — проще попасть; мельче — больше видно сцену.",
+        "de": "Skaliert Pad und Sticks auf dem Bildschirm. Größer ist leichter zu treffen; kleiner lässt mehr von der Szene sichtbar.",
+        "pl": "Skaluje ekranowy pad i drążki. Większe łatwiej trafić; mniejsze zostawia więcej widocznej sceny."
+      }
+    },
+    {
+      "key": "touch_opacity",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 30,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "On-screen control opacity",
+        "ru": "Прозрачность экранных кнопок",
+        "de": "Deckkraft der Bildschirmsteuerung",
+        "pl": "Przezroczystość sterowania ekranowego"
+      },
+      "hint": {
+        "en": "How solid the on-screen pad looks over the game. Lower it to see more of the scene.",
+        "ru": "Насколько плотно экранный пульт закрывает игру. Уменьшите, чтобы лучше видеть сцену.",
+        "de": "Wie deckend das Pad über dem Spiel liegt. Verringern, um mehr von der Szene zu sehen.",
+        "pl": "Jak kryjący jest ekranowy pad na tle gry. Zmniejsz, aby widzieć więcej sceny."
+      }
+    },
+    {
+      "key": "touch_controls_alpha",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 10,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "On-screen controls opacity",
+        "ru": "Прозрачность экранного управления",
+        "de": "Deckkraft der Bildschirmsteuerung",
+        "pl": "Krycie sterowania ekranowego"
+      },
+      "hint": {
+        "en": "Opacity of the on-screen controls; 100% is fully visible.",
+        "ru": "Непрозрачность экранного управления; 100% — полностью видно.",
+        "de": "Deckkraft der Bildschirmsteuerung; 100 % ist voll sichtbar.",
+        "pl": "Krycie sterowania ekranowego; 100% to pełna widoczność."
+      }
+    },
+    {
+      "key": "button_bar_scale",
+      "page": "controls",
+      "type": "choice",
+      "default": "120",
+      "title": {
+        "en": "Button bar size",
+        "ru": "Размер панели кнопок",
+        "de": "Größe der Tastenleiste",
+        "pl": "Rozmiar paska przycisków"
+      },
+      "hint": {
+        "en": "Draws the game's button prompts at the bottom of the menus (Back, Select...) larger, easier to tap.",
+        "ru": "Рисует подсказки кнопок внизу меню («Назад», «Выбрать»...) крупнее, чтобы по ним было легче попасть.",
+        "de": "Zeichnet die Tastenhinweise unten in den Menüs (Zurück, Auswählen...) größer, leichter zu tippen.",
+        "pl": "Rysuje podpowiedzi przycisków na dole menu (Wstecz, Wybierz...) większe, łatwiejsze do dotknięcia."
+      },
+      "choices": [
+        {
+          "value": "100",
+          "title": {
+            "en": "100% (original)",
+            "ru": "100% (как в игре)",
+            "de": "100% (Original)",
+            "pl": "100% (oryginalny)"
+          }
+        },
+        {
+          "value": "110",
+          "title": {
+            "en": "110%",
+            "ru": "110%",
+            "de": "110%",
+            "pl": "110%"
+          }
+        },
+        {
+          "value": "120",
+          "title": {
+            "en": "120%",
+            "ru": "120%",
+            "de": "120%",
+            "pl": "120%"
+          }
+        }
+      ]
+    },
+    {
+      "key": "device_rumble",
+      "page": "controls",
+      "type": "bool",
+      "default": "1",
+      "title": {
+        "en": "Rumble through the device",
+        "ru": "Вибрация самого устройства",
+        "de": "Vibration über das Gerät",
+        "pl": "Wibracje urządzenia"
+      },
+      "hint": {
+        "en": "When the controller in use has no rumble motor (the built-in controls of many handhelds), the device itself vibrates instead.",
+        "ru": "Если у используемого геймпада нет вибромотора (встроенное управление многих консолей), вибрирует само устройство.",
+        "de": "Hat der verwendete Controller keinen Vibrationsmotor (die eingebaute Steuerung vieler Handhelds), vibriert stattdessen das Gerät selbst.",
+        "pl": "Gdy używany kontroler nie ma silnika wibracji (wbudowane sterowanie wielu konsol przenośnych), zamiast niego wibruje samo urządzenie."
+      }
+    },
+    {
+      "key": "touch_haptics",
+      "page": "controls",
+      "type": "bool",
+      "default": true,
+      "title": {
+        "en": "Touch haptic feedback",
+        "ru": "Виброотклик экранных кнопок",
+        "de": "Haptisches Feedback",
+        "pl": "Wibracje przycisków ekranowych"
+      },
+      "hint": {
+        "en": "Subtle vibration when tapping buttons, locking aim, or sliding across gadget wheel sectors.",
+        "ru": "Лёгкая вибрация при нажатии кнопок, прицеливании и переключении секторов колеса гаджетов.",
+        "de": "Dezente Vibration beim Tippen, Zielen und Wechseln der Sektoren im Gadget-Rad.",
+        "pl": "Subtelne wibracje przy wciskaniu przycisków, celowaniu i zmianie sektorów koła gadżetów."
+      }
     },
     {
       "key": "execution_mode",
@@ -707,599 +1666,6 @@
         "de": "Zeigt nach einem Absturz den Grund und bietet das Protokoll an. Hält während des ganzen Spiels einen zweiten Android-Prozess (etwa 30 MB Speicher); zum Melden eines Absturzes einschalten.",
         "pl": "Po awarii pokazuje jej przyczynę i proponuje dziennik. Przez całą grę utrzymuje drugi proces Androida (około 30 MB pamięci); włącz, aby zgłosić awarię."
       }
-    },
-    {
-      "key": "fps_counter",
-      "page": "display",
-      "type": "choice",
-      "default": "0",
-      "title": {
-        "en": "FPS counter in the top left corner of the game (every renderer)",
-        "ru": "Счётчик FPS в левом верхнем углу игры (в любом режиме рендера)",
-        "de": "FPS-Anzeige oben links im Spiel (mit jedem Renderer)",
-        "pl": "Licznik FPS w lewym górnym rogu gry (w każdym trybie renderowania)"
-      },
-      "choices": [
-        {
-          "value": "0",
-          "title": {
-            "en": "Off",
-            "ru": "Выключен",
-            "de": "Aus",
-            "pl": "Wyłączony"
-          }
-        },
-        {
-          "value": "1",
-          "title": {
-            "en": "Frame rate and frame times",
-            "ru": "Частота и время кадров",
-            "de": "Bildrate und Bildzeiten",
-            "pl": "Liczba i czasy klatek"
-          }
-        },
-        {
-          "value": "2",
-          "title": {
-            "en": "Frame rate, frame times and the system: CPU and its clocks, the game's load, GPU and driver, memory, thermal state, battery, screen",
-            "ru": "Частота и время кадров, а также система: процессор и его частоты, нагрузка игры, видеоускоритель и драйвер, память, тепловое состояние, батарея, экран",
-            "de": "Bildrate, Bildzeiten und das System: CPU und Takte, Last des Spiels, GPU und Treiber, Speicher, thermischer Zustand, Akku, Bildschirm",
-            "pl": "Liczba i czasy klatek oraz system: procesor i jego taktowanie, obciążenie gry, GPU i sterownik, pamięć, stan termiczny, bateria, ekran"
-          }
-        }
-      ]
-    },
-    {
-      "key": "touch_controls",
-      "page": "controls",
-      "type": "choice",
-      "default": "auto",
-      "title": {
-        "en": "On-screen controls",
-        "ru": "Экранное управление",
-        "de": "Bildschirmsteuerung",
-        "pl": "Sterowanie ekranowe"
-      },
-      "hint": {
-        "en": "When to show the on-screen gamepad. Auto hides it while a physical controller is in use. Menus take touches either way.",
-        "ru": "Когда показывать экранный геймпад. «Авто» скрывает его, пока используется физический геймпад. Меню принимают касания в любом случае.",
-        "de": "Wann das Bildschirm-Gamepad angezeigt wird. „Automatisch“ blendet es aus, solange ein echter Controller benutzt wird. Menüs nehmen Berührungen in jedem Fall an.",
-        "pl": "Kiedy pokazywać ekranowy gamepad. „Automatycznie” ukrywa go, gdy używany jest fizyczny kontroler. Menu przyjmują dotyk w każdym przypadku."
-      },
-      "choices": [
-        {
-          "value": "auto",
-          "title": {
-            "en": "Auto (hide while a controller is in use)",
-            "ru": "Авто (скрывать при использовании геймпада)",
-            "de": "Automatisch (ausblenden, solange ein Controller benutzt wird)",
-            "pl": "Automatycznie (ukryj, gdy używany jest kontroler)"
-          }
-        },
-        {
-          "value": "visible",
-          "title": {
-            "en": "Always visible",
-            "ru": "Всегда показывать",
-            "de": "Immer sichtbar",
-            "pl": "Zawsze widoczne"
-          }
-        },
-        {
-          "value": "hidden",
-          "title": {
-            "en": "Always hidden",
-            "ru": "Всегда скрывать",
-            "de": "Immer ausgeblendet",
-            "pl": "Zawsze ukryte"
-          }
-        }
-      ]
-    },
-    {
-      "key": "touch_controls_alpha",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 10,
-      "max": 100,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "On-screen controls opacity",
-        "ru": "Прозрачность экранного управления",
-        "de": "Deckkraft der Bildschirmsteuerung",
-        "pl": "Krycie sterowania ekranowego"
-      },
-      "hint": {
-        "en": "Opacity of the on-screen controls; 100% is fully visible.",
-        "ru": "Непрозрачность экранного управления; 100% — полностью видно.",
-        "de": "Deckkraft der Bildschirmsteuerung; 100 % ist voll sichtbar.",
-        "pl": "Krycie sterowania ekranowego; 100% to pełna widoczność."
-      }
-    },
-    {
-      "key": "camera_sensitivity",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 50,
-      "max": 300,
-      "step": 10,
-      "unit": "%",
-      "title": {
-        "en": "Camera sensitivity",
-        "ru": "Чувствительность камеры",
-        "de": "Kameraempfindlichkeit",
-        "pl": "Czułość kamery"
-      },
-      "hint": {
-        "en": "How fast the right stick turns the camera, with a controller or the on-screen controls. 100% is the game's own speed.",
-        "ru": "Как быстро правый стик поворачивает камеру — на геймпаде и на экранном управлении. 100% — скорость самой игры.",
-        "de": "Wie schnell der rechte Stick die Kamera dreht, mit Controller oder Touch-Steuerung. 100 % ist die Geschwindigkeit des Spiels.",
-        "pl": "Jak szybko prawy drążek obraca kamerę, na kontrolerze i przy sterowaniu dotykowym. 100% to prędkość samej gry."
-      }
-    },
-    {
-      "key": "device_rumble",
-      "page": "controls",
-      "type": "bool",
-      "default": "1",
-      "title": {
-        "en": "Rumble through the device",
-        "ru": "Вибрация самого устройства",
-        "de": "Vibration über das Gerät",
-        "pl": "Wibracje urządzenia"
-      },
-      "hint": {
-        "en": "When the controller in use has no rumble motor (the built-in controls of many handhelds), the device itself vibrates instead.",
-        "ru": "Если у используемого геймпада нет вибромотора (встроенное управление многих консолей), вибрирует само устройство.",
-        "de": "Hat der verwendete Controller keinen Vibrationsmotor (die eingebaute Steuerung vieler Handhelds), vibriert stattdessen das Gerät selbst.",
-        "pl": "Gdy używany kontroler nie ma silnika wibracji (wbudowane sterowanie wielu konsol przenośnych), zamiast niego wibruje samo urządzenie."
-      }
-    },
-    {
-      "key": "touch_look_vertical",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 25,
-      "max": 200,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Touch camera vertical sensitivity",
-        "ru": "Вертикальная чувствительность камеры (сенсор)",
-        "de": "Vertikale Kameraempfindlichkeit (Touch)",
-        "pl": "Pionowa czułość kamery (dotyk)"
-      },
-      "hint": {
-        "en": "How fast vertical drags turn the camera, relative to the horizontal speed. Lower it if looking up and down feels too fast.",
-        "ru": "Как быстро вертикальные движения поворачивают камеру относительно горизонтальной скорости. Уменьшите, если взгляд вверх и вниз слишком быстрый.",
-        "de": "Wie schnell vertikale Bewegungen die Kamera relativ zur horizontalen Geschwindigkeit drehen. Verringern, wenn Hoch- und Unterschauen zu schnell wirkt.",
-        "pl": "Jak szybko pionowe przesunięcia obracają kamerę względem prędkości poziomej. Zmniejsz, jeśli patrzenie w górę i w dół jest zbyt szybkie."
-      }
-    },
-    {
-      "key": "touch_look_invert_y",
-      "page": "controls",
-      "type": "bool",
-      "default": "0",
-      "title": {
-        "en": "Invert touch camera Y",
-        "ru": "Инвертировать вертикаль камеры (сенсор)",
-        "de": "Touch-Kamera Y umkehren",
-        "pl": "Odwróć pion kamery (dotyk)"
-      },
-      "hint": {
-        "en": "Drag up to look down and down to look up. The sequencer's stick is not affected.",
-        "ru": "Ведите вверх, чтобы смотреть вниз, и вниз, чтобы смотреть вверх. На стик секвенсора не влияет.",
-        "de": "Nach oben ziehen, um nach unten zu schauen, und umgekehrt. Der Stick des Sequenzers bleibt unverändert.",
-        "pl": "Przeciągnij w górę, aby patrzeć w dół, i odwrotnie. Nie dotyczy drążka sekwencera."
-      }
-    },
-    {
-      "key": "touch_layout",
-      "page": "controls",
-      "type": "choice",
-      "default": "contextual",
-      "title": {
-        "en": "On-screen controls",
-        "ru": "Экранное управление",
-        "de": "Bildschirmsteuerung",
-        "pl": "Sterowanie ekranowe"
-      },
-      "hint": {
-        "en": "Contextual is built for two thumbs on phones: combat icons, quickfire/aim gadget button, 8-way gadget wheel, dive-bomb slide and combat dimming. Compact keeps the Xbox layout with D-pad/Back behind +. Complete always shows every button.",
-        "ru": "«Контекстно» рассчитано на два пальца на телефоне: иконки боя, кнопка гаджетов с быстрыми жестами и прицеливанием, колесо на 8 направлений и затухание в бою. «Компактно» скрывает крестовину и Back за +. «Полностью» показывает все кнопки.",
-        "de": "Kontextuell ist für zwei Daumen am Handy gedacht: Kampfsymbole, Gadget-Taste mit Schnellaktionen und Zielen, 8-Wege-Rad und Abdunkeln im Kampf. Kompakt versteckt D-Pad/Back hinter +. Vollständig zeigt alle Tasten.",
-        "pl": "Kontekstowy jest stworzony na dwa kciuki na telefonie: ikony walki, przycisk gadżetów z szybkimi gestami i celowaniem, 8-kierunkowe koło i przyciemnianie w walce. Kompakt chowa D-pad i Back pod +. Pełne pokazuje wszystkie przyciski."
-      },
-      "choices": [
-        {
-          "value": "contextual",
-          "title": {
-            "en": "Contextual (recommended)",
-            "ru": "Контекстно (рекомендуется)",
-            "de": "Kontextuell (empfohlen)",
-            "pl": "Kontekstowy (zalecane)"
-          }
-        },
-        {
-          "value": "compact",
-          "title": {
-            "en": "Compact (classic)",
-            "ru": "Компактно (классика)",
-            "de": "Kompakt (klassisch)",
-            "pl": "Kompakt (klasyczny)"
-          }
-        },
-        {
-          "value": "complete",
-          "title": {
-            "en": "Complete (classic)",
-            "ru": "Полностью (классика)",
-            "de": "Vollständig (klassisch)",
-            "pl": "Pełne (klasyczny)"
-          }
-        }
-      ]
-    },
-    {
-      "key": "touch_aim_fire",
-      "page": "controls",
-      "type": "choice",
-      "default": "button",
-      "title": {
-        "en": "Gadget aim fire",
-        "ru": "Выстрел при прицеливании",
-        "de": "Gadget-Auslösung beim Zielen",
-        "pl": "Strzał przy celowaniu gadżetem"
-      },
-      "hint": {
-        "en": "In Contextual layout, holding Gadget aims with the right thumb. Separate buttons show RT/RB fire buttons on the left while aiming; Release fires RT when you lift your thumb (drag to X to cancel).",
-        "ru": "В контекстном режиме удержание кнопки гаджета целится правым пальцем. Отдельные кнопки показывают RT/RB слева при прицеливании; «При отпускании» стреляет RT, когда вы убираете палец.",
-        "de": "Im kontextuellen Layout zielt das Halten von Gadget mit dem rechten Daumen. Separate Tasten zeigen links RT/RB; Beim Loslassen feuert RT beim Abheben (auf X ziehen zum Abbrechen).",
-        "pl": "W układzie kontekstowym przytrzymanie Gadżetu celuje prawym kciukiem. Osobne przyciski pokazują RT/RB po lewej; Przy puszczeniu strzela RT po oderwaniu palca."
-      },
-      "choices": [
-        {
-          "value": "button",
-          "title": {
-            "en": "Separate fire buttons (recommended)",
-            "ru": "Отдельные кнопки выстрела (рекомендуется)",
-            "de": "Separate Feuertasten (empfohlen)",
-            "pl": "Osobne przyciski strzału (zalecane)"
-          }
-        },
-        {
-          "value": "release",
-          "title": {
-            "en": "Fire on release",
-            "ru": "Выстрел при отпускании",
-            "de": "Beim Loslassen feuern",
-            "pl": "Strzał przy puszczeniu"
-          }
-        }
-      ]
-    },
-    {
-      "key": "touch_stick_mode",
-      "page": "controls",
-      "type": "choice",
-      "default": "anchored",
-      "title": {
-        "en": "Move stick behavior",
-        "ru": "Режим стика движения",
-        "de": "Verhalten des Bewegungs-Sticks",
-        "pl": "Zachowanie drążka ruchu"
-      },
-      "hint": {
-        "en": "Semi-fixed anchors the stick where your thumb lands without following past the rim. Floating follows your thumb past the rim. Fixed always stays in the same spot.",
-        "ru": "Полуфиксированный закрепляет стик в месте касания и не тянется за пальцем. Плавающий следует за пальцем за край. Фиксированный всегда на одном месте.",
-        "de": "Halbfixiert verankert den Stick dort, wo dein Daumen landet, ohne ihm über den Rand zu folgen. Schwebend folgt dem Daumen. Fixiert bleibt immer an derselben Stelle.",
-        "pl": "Półstały kotwiczy drążek w miejscu dotknięcia bez podążania za palcem. Pływający podąża za kciukiem. Stały zawsze zostaje w tym samym miejscu."
-      },
-      "choices": [
-        {
-          "value": "anchored",
-          "title": {
-            "en": "Semi-fixed (recommended)",
-            "ru": "Полуфиксированный (рекомендуется)",
-            "de": "Halbfixiert (empfohlen)",
-            "pl": "Półstały (zalecane)"
-          }
-        },
-        {
-          "value": "follow",
-          "title": {
-            "en": "Floating (follows thumb)",
-            "ru": "Плавающий (следует за пальцем)",
-            "de": "Schwebend (folgt dem Daumen)",
-            "pl": "Pływający (podąża za kciukiem)"
-          }
-        },
-        {
-          "value": "fixed",
-          "title": {
-            "en": "Fixed position",
-            "ru": "Фиксированный",
-            "de": "Feste Position",
-            "pl": "Stała pozycja"
-          }
-        }
-      ]
-    },
-    {
-      "key": "touch_combat_dim",
-      "page": "controls",
-      "type": "range",
-      "default": 25,
-      "min": 0,
-      "max": 100,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Combat secondary opacity",
-        "ru": "Видимость лишних кнопок в бою",
-        "de": "Deckkraft sekundärer Tasten im Kampf",
-        "pl": "Widoczność pobocznych przycisków w walce"
-      },
-      "hint": {
-        "en": "How visible Grapple, Detective, Map and Pause stay during combat in Contextual layout. 0% hides them; 25% dims them; 100% keeps them full.",
-        "ru": "Насколько видны крюк, режим детектива, карта и пауза в бою. 0% скрывает их, 25% приглушает, 100% оставляет полностью видимыми.",
-        "de": "Wie sichtbar Greifhaken, Detektivmodus, Karte und Pause im Kampf bleiben. 0% blendet sie aus, 25% dunkelt sie ab, 100% lässt sie voll sichtbar.",
-        "pl": "Jak widoczne są hak, tryb detektywa, mapa i pauza podczas walki. 0% ukrywa je, 25% przyciemnia, 100% zostawia w pełni widoczne."
-      }
-    },
-    {
-      "key": "touch_button_spacing",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 85,
-      "max": 125,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Combat button spacing",
-        "ru": "Интервал кнопок боя",
-        "de": "Abstand der Kampftasten",
-        "pl": "Odstęp przycisków walki"
-      },
-      "hint": {
-        "en": "Adjusts how spread out the combat diamond is for your thumb reach.",
-        "ru": "Регулирует расстояние между кнопками боя под размер вашего пальца.",
-        "de": "Passt den Abstand der Kampftasten an die Reichweite deines Daumens an.",
-        "pl": "Dostosowuje rozstaw przycisków walki do zasięgu kciuka."
-      }
-    },
-    {
-      "key": "touch_left_handed",
-      "page": "controls",
-      "type": "bool",
-      "default": false,
-      "title": {
-        "en": "Left-handed touch layout",
-        "ru": "Раскладка для левши",
-        "de": "Linkshänder-Touch-Layout",
-        "pl": "Układ dotykowy dla leworęcznych"
-      },
-      "hint": {
-        "en": "Mirrors the Contextual touch layout horizontally (movement on the right, combat and gadgets on the left).",
-        "ru": "Зеркально отражает контекстную раскладку (движение справа, бой и гаджеты слева).",
-        "de": "Spiegelt das kontextuelle Layout horizontal (Bewegung rechts, Kampf und Gadgets links).",
-        "pl": "Odbija układ kontekstowy w poziomie (ruch po prawej, walka i gadżety po lewej)."
-      }
-    },
-    {
-      "key": "touch_haptics",
-      "page": "controls",
-      "type": "bool",
-      "default": true,
-      "title": {
-        "en": "Touch haptic feedback",
-        "ru": "Виброотклик экранных кнопок",
-        "de": "Haptisches Feedback",
-        "pl": "Wibracje przycisków ekranowych"
-      },
-      "hint": {
-        "en": "Subtle vibration when tapping buttons, locking aim, or sliding across gadget wheel sectors.",
-        "ru": "Лёгкая вибрация при нажатии кнопок, прицеливании и переключении секторов колеса гаджетов.",
-        "de": "Dezente Vibration beim Tippen, Zielen und Wechseln der Sektoren im Gadget-Rad.",
-        "pl": "Subtelne wibracje przy wciskaniu przycisków, celowaniu i zmianie sektorów koła gadżetów."
-      }
-    },
-    {
-      "key": "touch_camera_mode",
-      "page": "controls",
-      "type": "choice",
-      "default": "direct",
-      "title": {
-        "en": "Touch camera style",
-        "ru": "Режим сенсорной камеры",
-        "de": "Touch-Kameramodus",
-        "pl": "Tryb kamery dotykowej"
-      },
-      "hint": {
-        "en": "Direct 1:1 turns the camera proportionally to your finger distance like a mobile shooter (zero acceleration or deadzone). Analog stick emulates a gamepad right stick.",
-        "ru": "Прямой 1:1 поворачивает камеру пропорционально движению пальца, как в мобильных шутерах (без ускорения и мёртвой зоны). Аналоговый стик эмулирует правый стик геймпада.",
-        "de": "Direkt 1:1 dreht die Kamera proportional zur Fingerbewegung wie in Mobile-Shootern (keine Beschleunigung oder Totzone). Analog-Stick emuliert den rechten Stick.",
-        "pl": "Bezpośredni 1:1 obraca kamerę proporcjonalnie do ruchu palca jak w mobilnych strzelankach (bez przyspieszenia i martwej strefy). Drążek analogowy emuluje prawy drążek."
-      },
-      "choices": [
-        {
-          "value": "direct",
-          "title": {
-            "en": "Direct 1:1 (mobile shooter)",
-            "ru": "Прямой 1:1 (как в шутерах)",
-            "de": "Direkt 1:1 (Mobile-Shooter)",
-            "pl": "Bezpośredni 1:1 (jak w strzelankach)"
-          }
-        },
-        {
-          "value": "stick",
-          "title": {
-            "en": "Analog right stick",
-            "ru": "Аналоговый правый стик",
-            "de": "Analoger rechter Stick",
-            "pl": "Analogowy prawy drążek"
-          }
-        }
-      ]
-    },
-    {
-      "key": "touch_look_inertia",
-      "page": "controls",
-      "type": "range",
-      "default": 0,
-      "min": 0,
-      "max": 100,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Camera swipe inertia",
-        "ru": "Инерция поворота камеры",
-        "de": "Kamera-Schwungträgheit",
-        "pl": "Bezwładność obrotu kamery"
-      },
-      "hint": {
-        "en": "How smoothly the camera coasts after a quick swipe and release. 0% stops immediately; 50% gives natural mobile momentum.",
-        "ru": "Насколько плавно камера продолжает поворот после быстрого свайпа. 0% — мгновенная остановка, 50% — естественная инерция.",
-        "de": "Wie sanft die Kamera nach einem schnellen Wisch weiterdreht. 0% stoppt sofort; 50% gibt natürlichen Schwung.",
-        "pl": "Jak płynnie kamera obraca się dalej po szybkim przesunięciu. 0% zatrzymuje się od razu; 50% daje naturalny rozpęd."
-      }
-    },
-    {
-      "key": "touch_aim_gyro",
-      "page": "controls",
-      "type": "bool",
-      "default": false,
-      "title": {
-        "en": "Gyroscope while aiming gadgets",
-        "ru": "Гироскоп при прицеливании гаджетами",
-        "de": "Gyroskop beim Gadget-Zielen",
-        "pl": "Żyroskop podczas celowania gadżetem"
-      },
-      "hint": {
-        "en": "Tilt the phone to fine-tune your aim while holding the Gadget button in Contextual layout.",
-        "ru": "Наклоняйте телефон для точной наводки при удержании кнопки гаджета в контекстном режиме.",
-        "de": "Neige das Handy zum Feinzielen, während du die Gadget-Taste im kontextuellen Layout hältst.",
-        "pl": "Przechylaj telefon, aby precyzyjnie celować podczas przytrzymywania przycisku Gadżetu."
-      }
-    },
-    {
-      "key": "touch_gyro_sensitivity",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 25,
-      "max": 200,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Aim gyroscope sensitivity",
-        "ru": "Чувствительность гироскопа",
-        "de": "Gyroskop-Empfindlichkeit",
-        "pl": "Czułość żyroskopu"
-      },
-      "hint": {
-        "en": "How strongly tilting the phone moves the camera while aiming gadgets.",
-        "ru": "Насколько сильно наклон телефона смещает прицел гаджета.",
-        "de": "Wie stark das Neigen des Handys die Kamera beim Zielen bewegt.",
-        "pl": "Jak mocno przechylanie telefonu przesuwa celownik gadżetu."
-      }
-    },
-    {
-      "key": "touch_scale",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 75,
-      "max": 125,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "On-screen control size",
-        "ru": "Размер экранных кнопок",
-        "de": "Größe der Bildschirmsteuerung",
-        "pl": "Rozmiar sterowania ekranowego"
-      },
-      "hint": {
-        "en": "Scales the on-screen pad and sticks. Bigger is easier to hit; smaller leaves more of the scene visible.",
-        "ru": "Масштабирует экранный пульт и стики. Крупнее — проще попасть; мельче — больше видно сцену.",
-        "de": "Skaliert Pad und Sticks auf dem Bildschirm. Größer ist leichter zu treffen; kleiner lässt mehr von der Szene sichtbar.",
-        "pl": "Skaluje ekranowy pad i drążki. Większe łatwiej trafić; mniejsze zostawia więcej widocznej sceny."
-      }
-    },
-    {
-      "key": "touch_opacity",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 30,
-      "max": 100,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "On-screen control opacity",
-        "ru": "Прозрачность экранных кнопок",
-        "de": "Deckkraft der Bildschirmsteuerung",
-        "pl": "Przezroczystość sterowania ekranowego"
-      },
-      "hint": {
-        "en": "How solid the on-screen pad looks over the game. Lower it to see more of the scene.",
-        "ru": "Насколько плотно экранный пульт закрывает игру. Уменьшите, чтобы лучше видеть сцену.",
-        "de": "Wie deckend das Pad über dem Spiel liegt. Verringern, um mehr von der Szene zu sehen.",
-        "pl": "Jak kryjący jest ekranowy pad na tle gry. Zmniejsz, aby widzieć więcej sceny."
-      }
-    },
-    {
-      "key": "button_bar_scale",
-      "page": "controls",
-      "type": "choice",
-      "default": "120",
-      "title": {
-        "en": "Button bar size",
-        "ru": "Размер панели кнопок",
-        "de": "Größe der Tastenleiste",
-        "pl": "Rozmiar paska przycisków"
-      },
-      "hint": {
-        "en": "Draws the game's button prompts at the bottom of the menus (Back, Select...) larger, easier to tap.",
-        "ru": "Рисует подсказки кнопок внизу меню («Назад», «Выбрать»...) крупнее, чтобы по ним было легче попасть.",
-        "de": "Zeichnet die Tastenhinweise unten in den Menüs (Zurück, Auswählen...) größer, leichter zu tippen.",
-        "pl": "Rysuje podpowiedzi przycisków na dole menu (Wstecz, Wybierz...) większe, łatwiejsze do dotknięcia."
-      },
-      "choices": [
-        {
-          "value": "100",
-          "title": {
-            "en": "100% (original)",
-            "ru": "100% (как в игре)",
-            "de": "100% (Original)",
-            "pl": "100% (oryginalny)"
-          }
-        },
-        {
-          "value": "110",
-          "title": {
-            "en": "110%",
-            "ru": "110%",
-            "de": "110%",
-            "pl": "110%"
-          }
-        },
-        {
-          "value": "120",
-          "title": {
-            "en": "120%",
-            "ru": "120%",
-            "de": "120%",
-            "pl": "120%"
-          }
-        }
-      ]
     }
   ],
   "cleanup": {

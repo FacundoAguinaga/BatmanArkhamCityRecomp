@@ -236,33 +236,37 @@ public class ContextualTouchCheck {
     }
 
     static void testTouchCamera() {
-        TouchCamera c60 = new TouchCamera();
-        TouchCamera c120 = new TouchCamera();
+        // Legacy algorithm (as in the Asylum port): frame-based, deliberately NOT dt-normalized.
+        // scale = sens/(7*unit); with sens 1.5 and unit 3 that is 1.5/21 = 0.0714 per pixel.
         long t0 = 1_000_000_000L;
-        c60.step(t0, 0f, 0f, 3f, 1.5f, 1f, false, true);
-        c120.step(t0, 0f, 0f, 3f, 1.5f, 1f, false, true);
-        // Same physical swipe velocity: 10px per 16.67ms at 60Hz == 5px per 8.33ms at 120Hz.
-        c60.step(t0 + 16_666_667L, 10f, 0f, 3f, 1.5f, 1f, false, true);
-        c120.step(t0 + 8_333_333L, 5f, 0f, 3f, 1.5f, 1f, false, true);
-        assert Math.abs(c60.x() - c120.x()) < 0.02f;
-        // Slow drag lifts past UE3 0.20 deadzone on frame 1.
+        TouchCamera c = new TouchCamera();
+        c.step(t0, 10f, 0f, 3f, 1.5f, 1f, false, true);
+        // target = 10*0.0714 = 0.714; from rest keep=0.45 -> 0.714*0.55 = 0.393 on frame 1.
+        assert Math.abs(c.x() - 0.393f) < 0.01f : "frame1=" + c.x();
+        // Same velocity at 120 Hz (5px/frame) gives half the deflection: the original feel.
+        TouchCamera c120 = new TouchCamera();
+        c120.step(t0, 5f, 0f, 3f, 1.5f, 1f, false, true);
+        assert Math.abs(c120.x() - 0.196f) < 0.01f : "120hz=" + c120.x();
+        // Slow drag stays under the game's 0.20 deadzone (legacy behavior, no lift).
         TouchCamera slow = new TouchCamera();
-        slow.step(t0, 0f, 0f, 3f, 1.5f, 1f, false, true);
-        slow.step(t0 + 16_666_667L, 1.5f, 0f, 3f, 1.5f, 1f, false, true);
-        assert slow.x() > 0.20f;
-        // Stopping finger on glass decays to 0 cleanly even with inertia enabled.
-        for (int i = 2; i <= 6; ++i) slow.step(t0 + i * 16_666_667L, 0f, 0f, 3f, 1.5f, 1f, false, true, 0.7f);
+        slow.step(t0, 1.5f, 0f, 3f, 1.5f, 1f, false, true);
+        assert slow.x() > 0.04f && slow.x() < 0.2f : "slow=" + slow.x();
+        // Finger resting decays by keep=0.45 per frame and zeroes under 0.01.
+        for (int i = 1; i <= 6; ++i) slow.step(t0 + i * 16_666_667L, 0f, 0f, 3f, 1.5f, 1f, false, true);
         assert slow.x() == 0f && slow.y() == 0f;
-        // Release inertia: fast flick then lift coasts smoothly when inertia > 0, stops fast when inertia == 0.
-        TouchCamera coast = new TouchCamera();
-        TouchCamera crisp = new TouchCamera();
-        coast.step(t0, 0f, 0f, 3f, 1.5f, 1f, false, true, 0.7f);
-        crisp.step(t0, 0f, 0f, 3f, 1.5f, 1f, false, true, 0.0f);
-        coast.step(t0 + 16_666_667L, 25f, 0f, 3f, 1.5f, 1f, false, true, 0.7f);
-        crisp.step(t0 + 16_666_667L, 25f, 0f, 3f, 1.5f, 1f, false, true, 0.0f);
-        coast.step(t0 + 33_333_334L, 0f, 0f, 3f, 1.5f, 1f, false, false, 0.7f);
-        crisp.step(t0 + 33_333_334L, 0f, 0f, 3f, 1.5f, 1f, false, false, 0.0f);
-        assert coast.x() > 0.4f && crisp.x() == 0f;
+        // Fast flick saturates the target; lifting decays at keep=0.2 (no inertia coast in the original).
+        TouchCamera flick = new TouchCamera();
+        flick.step(t0, 25f, 0f, 3f, 1.5f, 1f, false, true);
+        assert Math.abs(flick.x() - 0.55f) < 0.01f : "flick=" + flick.x();
+        flick.step(t0 + 16_666_667L, 0f, 0f, 3f, 1.5f, 1f, false, false);
+        assert Math.abs(flick.x() - 0.11f) < 0.01f : "release=" + flick.x();
+        // Vertical: -dy with the vertical factor, invertY flips the sign.
+        TouchCamera vert = new TouchCamera();
+        vert.step(t0, 0f, 10f, 3f, 1.5f, 1f, false, true);
+        assert vert.y() < -0.38f && vert.y() > -0.41f : "vert=" + vert.y();
+        TouchCamera vertInv = new TouchCamera();
+        vertInv.step(t0, 0f, 10f, 3f, 1.5f, 1f, true, true);
+        assert vertInv.y() > 0.38f && vertInv.y() < 0.41f : "vertInv=" + vertInv.y();
     }
 
     static void testPadConfig() {
@@ -322,7 +326,8 @@ public class ContextualTouchCheck {
         options = {o['key']: o for o in spec['options']}
         for key in ('touch_layout', 'touch_aim_fire', 'touch_stick_mode', 'touch_combat_dim',
                     'touch_button_spacing', 'touch_left_handed', 'touch_haptics',
-                    'touch_look_inertia', 'touch_aim_gyro', 'touch_gyro_sensitivity'):
+                    'touch_look_inertia', 'touch_aim_gyro', 'touch_gyro_sensitivity',
+                    'touch_look_sensitivity', 'touch_mouse_smoothing'):
             self.assertIn(key, options, f'Missing option {key}')
             opt = options[key]
             self.assertEqual(opt['page'], 'controls')
@@ -334,6 +339,118 @@ public class ContextualTouchCheck {
         self.assertEqual(aim_values, ['button', 'release'])
         stick_values = [c['value'] for c in options['touch_stick_mode']['choices']]
         self.assertEqual(stick_values, ['anchored', 'follow', 'fixed'])
+        look = options['touch_look_sensitivity']
+        self.assertEqual((look['min'], look['max'], look['default']), (25, 400, 175))
+        self.assertEqual(options['touch_mouse_smoothing']['type'], 'bool')
+        self.assertEqual(options['touch_mouse_smoothing']['default'], '0')
+
+    def test_direct_camera_is_render_resolution_independent(self):
+        # The direct camera works in a fixed 1280x720 counts space and only divides by the actual
+        # backbuffer size at the host boundary (TouchPad.sendMouseCounts), so lowering the render
+        # resolution stops lowering the turn per swipe. At 1280x720 the counts equal the old formula.
+        touch_pad = (PORT_JAVA / 'TouchPad.java').read_text(encoding='utf-8')
+        self.assertIn('LOOK_REF_W = 1280f', touch_pad)
+        self.assertIn('LOOK_REF_H = 720f', touch_pad)
+        self.assertIn('countsX / vw', touch_pad)
+        self.assertIn('Math.min(400, percent)', touch_pad)
+        self.assertNotIn('float scale = 0.55f * lookSensitivity', touch_pad)
+        counts_at_ref = (1280 * 0.55 * 1.5)  # full-width swipe, default 150%, shipped 1280x720
+        self.assertAlmostEqual(counts_at_ref, 1056.0)
+        game_activity = (PORT_JAVA / 'GameActivity.java').read_text(encoding='utf-8')
+        self.assertIn('touchRenderWidth = renderWidth', game_activity)
+        self.assertIn('PORT_OPTION_TOUCH_MOUSE_SMOOTHING', game_activity)
+        arkham_config = (PORT_JAVA / 'ArkhamConfig.java').read_text(encoding='utf-8')
+        self.assertIn('bEnableMouseSmoothing=', arkham_config)
+        self.assertIn('static String mouseSmoothing(String text, boolean enabled)', arkham_config)
+
+    def test_graphics_overrides_and_options(self):
+        # Presets stay the base; the gfx_* options override single keys on top of them.
+        spec = json.loads((ROOT / 'android/port.json').read_text(encoding='utf-8'))
+        langs = set(spec['app']['languages'])
+        options = {o['key']: o for o in spec['options']}
+        for key in ('gfx_detail', 'gfx_shadows', 'gfx_shadow_resolution', 'gfx_reflections',
+                    'gfx_ambient_occlusion', 'gfx_effects', 'gfx_anisotropy'):
+            self.assertIn(key, options, f'Missing option {key}')
+            opt = options[key]
+            self.assertEqual(opt['page'], 'display')
+            self.assertEqual(opt['default'], 'auto')
+            self.assertEqual(opt['choices'][0]['value'], 'auto')
+            self.assertTrue(langs.issubset(opt['title'].keys()), f'{key} title missing language')
+            self.assertTrue(langs.issubset(opt['hint'].keys()), f'{key} hint missing language')
+
+        harness = r'''
+package com.arkhamrecomp.port;
+import java.util.Map;
+public class GraphicsCheck {
+    static void eq(Object actual, Object expected, String what) {
+        if (!expected.equals(actual)) throw new AssertionError(what + ": " + actual + " != " + expected);
+    }
+    public static void main(String[] a) {
+        Map<String, String> adv = ArkhamConfig.graphicsOverrides("2", "on", "1024", "on", "on", "off", "8");
+        Map<String, String> s = ArkhamConfig.settings("720", "low", "wide", 0, 0, adv);
+        eq(s.get("DetailMode"), "2", "detail overrides preset low");
+        eq(s.get("DynamicShadows"), "True", "shadows on");
+        eq(s.get("LightEnvironmentShadows"), "True", "light shadows on");
+        eq(s.get("MaxShadowResolution"), "1024", "shadow resolution");
+        eq(s.get("Reflections"), "True", "reflections on");
+        eq(s.get("AmbientOcclusion"), "True", "ambient occlusion on");
+        eq(s.get("MotionBlur"), "False", "effects off: motion blur");
+        eq(s.get("DepthOfField"), "False", "effects off: depth of field");
+        eq(s.get("bAllowLightShafts"), "False", "effects off: light shafts");
+        eq(s.get("LensFlares"), "False", "effects off: lens flares");
+        eq(s.get("Distortion"), "False", "effects off: distortion");
+        eq(s.get("MaxAnisotropy"), "8", "anisotropy");
+        Map<String, String> plain = ArkhamConfig.settings("720", "low", "wide", 0, 0,
+            ArkhamConfig.graphicsOverrides("auto", "auto", "auto", "auto", "auto", "auto", "auto"));
+        eq(plain.get("DetailMode"), "0", "auto keeps preset detail");
+        eq(plain.get("MaxAnisotropy"), "2", "auto keeps preset anisotropy");
+        if (!ArkhamConfig.graphicsOverrides(null, null, null, null, null, null, null).isEmpty())
+            throw new AssertionError("null overrides must be empty");
+        System.out.println("PASS graphics overrides");
+    }
+}
+'''
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / 'classes'
+            harness_path = Path(tmp) / 'GraphicsCheck.java'
+            harness_path.write_text(harness, encoding='utf-8')
+            javac = _java_tool('javac')
+            java = _java_tool('java')
+            sources = [
+                PORT_JAVA / 'ArkhamConfig.java',
+                PORT_JAVA / 'GameSettings.java',
+                harness_path,
+            ]
+            sourcepath = os.pathsep.join([str(ROOT / 'android/app/src'), str(ROOT / 'ext/android-port-app/src')])
+            compile_res = subprocess.run([javac, '-sourcepath', sourcepath, '-d', str(out), *map(str, sources)],
+                                         capture_output=True, text=True)
+            self.assertEqual(compile_res.returncode, 0, compile_res.stdout + compile_res.stderr)
+            run_res = subprocess.run([java, '-ea', '-cp', str(out), 'com.arkhamrecomp.port.GraphicsCheck'],
+                                     capture_output=True, text=True)
+            self.assertEqual(run_res.returncode, 0, run_res.stdout + run_res.stderr)
+            self.assertIn('PASS', run_res.stdout)
+
+    def test_touchpad_move_and_look_together(self):
+        # Walking and looking no longer fight: the move stick has one owner, a long drag that starts on
+        # a button looks while holding it, historical samples are consumed in order, and the move stick
+        # is lifted over the game's 0.3 deadzone.
+        touch_pad = (PORT_JAVA / 'TouchPad.java').read_text(encoding='utf-8')
+        self.assertIn('stickId >= 0', touch_pad)
+        self.assertIn('t.kind == KIND_STICK && t.id == stickId', touch_pad)
+        self.assertIn('getHistoricalX(i, h)', touch_pad)
+        self.assertIn('lookBy(t.x - t.lastX, t.y - t.lastY)', touch_pad)
+        self.assertIn('private static float liftAxis(float v)', touch_pad)
+        # Stick is the default camera (it keeps turning while walking); direct stays opt-in.
+        self.assertIn('"direct".equalsIgnoreCase(value.trim())', touch_pad)
+        self.assertNotIn('hybridWalk', touch_pad)
+        self.assertNotIn('moveKeys', touch_pad)
+        # The guest wrap experiment was reverted: no playerinput_axes.c, no D650/D4D0 wraps.
+        self.assertFalse((ROOT / 'android/game/playerinput_axes.c').exists())
+        build_json = (ROOT / 'android/game/build.json').read_text(encoding='utf-8')
+        self.assertNotIn('sub_00A0D650', build_json)
+        camera = (PORT_JAVA / 'TouchCamera.java').read_text(encoding='utf-8')
+        self.assertIn('7f * unit', camera)
+        self.assertIn('Math.min(400, percent)', touch_pad)
 
 
 if __name__ == '__main__':

@@ -165,9 +165,13 @@ final class TouchPad extends View {
     };
     // Move stick: its centre while held and the deflection, -1..1, up positive.
     private float stickX, stickY, moveX, moveY;
+    /** Pointer id that owns the move stick (-1: none). A second finger on the stick side looks instead
+     *  of stealing the anchor, so walking and looking stay independent (the fallback layer does the same). */
+    private int stickId = -1;
     // Camera: finger travel since the last frame and the smoothed right stick.
     private float lookDX, lookDY, lookX, lookY;
-    /* The launcher's touch_look_sensitivity (PORT_OPTION_TOUCH_LOOK_SENSITIVITY, percent, 25-200; 150 when unset). */
+    /* The launcher's touch_look_sensitivity (PORT_OPTION_TOUCH_LOOK_SENSITIVITY, percent, 25-400; 175 when unset).
+     * Direct camera only: it scales the counts a finger swipe produces (sendDirectLook). */
     private final float lookSensitivity = lookSensitivity();
     /** Y speed relative to X (PORT_OPTION_TOUCH_LOOK_VERTICAL, percent, 25-200; 100 when unset). */
     private final float lookVertical = lookVertical();
@@ -261,8 +265,7 @@ final class TouchPad extends View {
                 schedulePulseTick();
             }
             @Override public void onAimLook(float dx, float dy) {
-                if (directCamera) sendDirectLook(dx, dy);
-                else { lookDX += dx; lookDY += dy; queueFrame(); }
+                lookBy(dx, dy);
             }
             @Override public void onHaptic(int kind) {
                 if (kind == GadgetController.HAPTIC_AIM) haptic(HapticFeedbackConstants.LONG_PRESS);
@@ -388,6 +391,7 @@ final class TouchPad extends View {
         for (Touch t : touches) { t.id = -1; t.button = null; t.mask = 0; }
         rtLatched = false;
         moveX = moveY = lookDX = lookDY = lookX = lookY = 0;
+        stickId = -1;
         directVelX = directVelY = 0; lastDirectNanos = 0;
         touchCamera.reset();
         moreId = -1;
@@ -737,14 +741,17 @@ final class TouchPad extends View {
                     haptic(rtLatched ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.VIRTUAL_KEY);
                 } else haptic(HapticFeedbackConstants.VIRTUAL_KEY);
             } else if ((contextual && leftHanded) ? (x > stickSplit) : (x < stickSplit)) {
-                t.kind = KIND_STICK;
-                if (stickMode == STICK_FIXED) {
-                    stickX = stickHomeX; stickY = stickHomeY;
-                    float dx = (x - stickX) / stickRadius, dy = (y - stickY) / stickRadius, len = (float) Math.hypot(dx, dy);
-                    if (len > 1) { dx /= len; dy /= len; }
-                    moveX = dx; moveY = -dy;
-                } else {
-                    stickX = x; stickY = y; moveX = moveY = 0;
+                if (stickId >= 0) t.kind = KIND_LOOK;
+                else {
+                    t.kind = KIND_STICK; stickId = t.id;
+                    if (stickMode == STICK_FIXED) {
+                        stickX = stickHomeX; stickY = stickHomeY;
+                        float dx = (x - stickX) / stickRadius, dy = (y - stickY) / stickRadius, len = (float) Math.hypot(dx, dy);
+                        if (len > 1) { dx /= len; dy /= len; }
+                        moveX = dx; moveY = -dy;
+                    } else {
+                        stickX = x; stickY = y; moveX = moveY = 0;
+                    }
                 }
             } else t.kind = KIND_LOOK;
             break;
@@ -755,7 +762,7 @@ final class TouchPad extends View {
                 Touch t = touch(event.getPointerId(i));
                 if (t == null) continue;
                 t.x = event.getX(i); t.y = event.getY(i);
-                if (t.kind == KIND_STICK) {
+                if (t.kind == KIND_STICK && t.id == stickId) {
                     float dx = (t.x - stickX) / stickRadius, dy = (t.y - stickY) / stickRadius, len = (float) Math.hypot(dx, dy);
                     /* Follow mode drags the base past the rim; semi-fixed and fixed modes stay anchored. */
                     if (len > 1) {
@@ -775,9 +782,17 @@ final class TouchPad extends View {
                         if (len > 1) { t.startX += (dx - dx / len) * stickRadius; t.startY += (dy - dy / len) * stickRadius; dx /= len; dy /= len; }
                         lookX = dx; lookY = -dy;
                         redraw = true;
-                    } else if (directCamera) {
-                        sendDirectLook(t.x - t.lastX, t.y - t.lastY);
-                    } else { lookDX += t.x - t.lastX; lookDY += t.y - t.lastY; queueFrame(); }
+                    } else {
+                        /* Consume every coalesced sample in order (Android batches them while the main
+                           thread stalls; the fallback layer does the same): each sample's delta looks on
+                           its own instead of one lump arriving at the game's tick. */
+                        float px = t.lastX, py = t.lastY;
+                        for (int h = 0; h < event.getHistorySize(); ++h) {
+                            float hx = event.getHistoricalX(i, h), hy = event.getHistoricalY(i, h);
+                            lookBy(hx - px, hy - py); px = hx; py = hy;
+                        }
+                        lookBy(t.x - px, t.y - py);
+                    }
                 } else if (t.kind == KIND_GADGET) {
                     boolean wasAim = gadgetController.isAiming();
                     boolean wasCancel = gadgetController.isOverCancel();
@@ -792,7 +807,16 @@ final class TouchPad extends View {
                     }
                 } else if (t.kind == KIND_WHEEL) {
                     if (gadgetController.onWheelMove(t.x, t.y)) redraw = true;
-                } else if (t.kind == KIND_BUTTON && t.mask != 0 && ((t.mask & FACE) == t.mask || (t.mask & DPAD) == t.mask)) {
+                } else if (t.kind == KIND_BUTTON) {
+                    /* A drag that starts on a button also turns the camera past a short slop (the thumb
+                       rests on the diamond while walking with the other thumb, in short strokes): taps
+                       and holds never look, short combat slides barely turn, and the dive-bomb slide on
+                       A is exempt. The button stays held throughout, as on the fallback layer. */
+                    boolean diveDrag = contextual && t.mask == A && diveSlide.isTracking();
+                    if (!diveDrag && !minigame && Math.hypot(t.x - t.startX, t.y - t.startY) > 16f * unit) {
+                        lookBy(t.x - t.lastX, t.y - t.lastY);
+                    }
+                    if (t.mask != 0 && ((t.mask & FACE) == t.mask || (t.mask & DPAD) == t.mask)) {
                     if (contextual && t.mask == A && diveSlide.isTracking()) {
                         if (diveSlide.update(t.x, t.y)) {
                             haptic(HapticFeedbackConstants.CLOCK_TICK);
@@ -818,6 +842,7 @@ final class TouchPad extends View {
                         haptic(HapticFeedbackConstants.VIRTUAL_KEY);
                         redraw = true;
                     }
+                    }
                 }
                 t.lastX = t.x; t.lastY = t.y;
             }
@@ -827,7 +852,7 @@ final class TouchPad extends View {
             Touch t = touch(event.getPointerId(index));
             if (t != null) {
                 long now = SystemClock.uptimeMillis();
-                if (t.kind == KIND_STICK) moveX = moveY = 0;
+                if (t.kind == KIND_STICK && t.id == stickId) { moveX = moveY = 0; stickId = -1; }
                 else if (t.kind == KIND_LOOK) {
                     if (minigame) lookX = lookY = 0;
                     else if (directCamera && lookInertia > 0f && (directVelX != 0f || directVelY != 0f)) {
@@ -960,10 +985,10 @@ final class TouchPad extends View {
     private static float lookSensitivity() {
         try {
             String value = android.system.Os.getenv("PORT_OPTION_TOUCH_LOOK_SENSITIVITY");
-            int percent = value == null ? 150 : Integer.parseInt(value.trim());
-            return Math.max(25, Math.min(200, percent)) / 100f;
+            int percent = value == null ? 175 : Integer.parseInt(value.trim());
+            return Math.max(25, Math.min(400, percent)) / 100f;
         } catch (NumberFormatException e) {
-            return 1.5f;
+            return 1.75f;
         }
     }
 
@@ -1063,10 +1088,11 @@ final class TouchPad extends View {
         return STICK_ANCHORED;
     }
 
-    /** PORT_OPTION_TOUCH_CAMERA_MODE: "direct" (1:1 mobile-shooter mouse look, default) or "stick". */
+    /** PORT_OPTION_TOUCH_CAMERA_MODE: "stick" (right-stick look, the default: it keeps turning while
+     *  walking, which the mouse path does not in this game) or "direct" (1:1 mobile-shooter mouse look). */
     private static boolean directCamera() {
         String value = android.system.Os.getenv("PORT_OPTION_TOUCH_CAMERA_MODE");
-        return value == null || !"stick".equalsIgnoreCase(value.trim());
+        return value != null && "direct".equalsIgnoreCase(value.trim());
     }
 
     /** PORT_OPTION_TOUCH_LOOK_INERTIA, percent 0-100; 0 when unset (crisp mobile-shooter stop). */
@@ -1096,18 +1122,43 @@ final class TouchPad extends View {
         }
     }
 
+    /* Reference counts space for the direct camera: at 100% sensitivity a full-width finger swipe is worth
+     * LOOK_REF_W x LOOK_COUNTS mouse counts, whatever resolution the game renders at. The host's relative
+     * pointer API takes a fraction of its backbuffer, so sendMouseCounts divides by the actual backbuffer
+     * size (GameActivity.touchRenderWidth/Height): lowering the render resolution for FPS no longer lowers
+     * how far a swipe turns the camera. At the shipped 1280x720 the counts match the old formula exactly. */
+    private static final float LOOK_REF_W = 1280f, LOOK_REF_H = 720f, LOOK_COUNTS = 0.55f;
+
+    private void sendMouseCounts(float countsX, float countsY) {
+        int vw = GameActivity.touchRenderWidth > 0 ? GameActivity.touchRenderWidth : (int) LOOK_REF_W;
+        int vh = GameActivity.touchRenderHeight > 0 ? GameActivity.touchRenderHeight : (int) LOOK_REF_H;
+        float rx = Math.max(-3.9f, Math.min(3.9f, countsX / vw));
+        float ry = Math.max(-3.9f, Math.min(3.9f, countsY / vh));
+        if (rx != 0f || ry != 0f) GameActivity.nativePointer(rx, ry, true);
+    }
+
+    private static float clampCounts(float v, float ref) {
+        return Math.max(-2f * ref, Math.min(2f * ref, v));
+    }
+
+    /** One look delta from a finger: counts at once in direct mode, accumulated for the next frame in stick mode. */
+    private void lookBy(float dx, float dy) {
+        if (directCamera) sendDirectLook(dx, dy);
+        else { lookDX += dx; lookDY += dy; queueFrame(); }
+    }
+
     /** Direct 1:1 mobile-shooter camera: sends raw relative mouse deltas with zero deadzone or acceleration. */
     private void sendDirectLook(float dx, float dy) {
         int w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
-        float scale = 0.55f * lookSensitivity;
-        float rx = clamp((dx / w) * scale);
-        float ry = clamp((dy / h) * scale * lookVertical * (lookInvertY ? -1f : 1f));
-        if (rx != 0f || ry != 0f) {
-            GameActivity.nativePointer(rx, ry, true);
+        float countsX = clampCounts((dx / w) * LOOK_REF_W * LOOK_COUNTS * lookSensitivity, LOOK_REF_W);
+        float countsY = clampCounts((dy / h) * LOOK_REF_H * LOOK_COUNTS * lookSensitivity * lookVertical
+            * (lookInvertY ? -1f : 1f), LOOK_REF_H);
+        if (countsX != 0f || countsY != 0f) {
+            sendMouseCounts(countsX, countsY);
             if (lookInertia > 0f) {
-                directVelX = directVelX * 0.5f + rx * 0.5f;
-                directVelY = directVelY * 0.5f + ry * 0.5f;
+                directVelX = directVelX * 0.5f + countsX * 0.5f;
+                directVelY = directVelY * 0.5f + countsY * 0.5f;
             }
         }
     }
@@ -1128,11 +1179,11 @@ final class TouchPad extends View {
             dt = Math.max(0.004f, Math.min(0.050f, dt));
             float decay = (float) Math.pow(0.08 + 0.82 * lookInertia, dt * 60f);
             directVelX *= decay; directVelY *= decay;
-            if (Math.hypot(directVelX, directVelY) < 0.0005f) {
+            if (Math.hypot(directVelX, directVelY) < 0.5f) {   // counts per frame, as stored by sendDirectLook
                 directVelX = directVelY = 0f;
                 return;
             }
-            GameActivity.nativePointer(directVelX, directVelY, true);
+            sendMouseCounts(directVelX, directVelY);
             queueFrame();
             return;
         }
@@ -1144,6 +1195,15 @@ final class TouchPad extends View {
         lookY = touchCamera.y();
         send();
         if (keepGoing) queueFrame();
+    }
+
+    /** The game's XboxTypeS_LeftX/Y DeadZone=0.3 (BmInput.ini) eats the first ~30% of travel per axis:
+     *  rescale past a small deadzone here (thumb jitter, 8%) and lift over the game's, so the used travel
+     *  maps onto the full speed range. The fallback touch route lifts the same way in the host. */
+    private static float liftAxis(float v) {
+        float a = Math.abs(v);
+        if (a <= 0.08f) return 0f;
+        return Math.signum(v) * (0.3f + 0.7f * ((a - 0.08f) / 0.92f));
     }
 
     private static float clamp(float v) { return v > 1 ? 1 : v < -1 ? -1 : v; }
@@ -1160,7 +1220,10 @@ final class TouchPad extends View {
                 mask |= gadgetController.heldMask();
                 if (diveSlide.isDiving()) mask |= RT;
             }
-            lx = Math.round(moveX * 32767); ly = Math.round(moveY * 32767);
+            float liftX = liftAxis(moveX), liftY = liftAxis(moveY);
+            float liftLen = (float) Math.hypot(liftX, liftY);
+            if (liftLen > 1) { liftX /= liftLen; liftY /= liftLen; }
+            lx = Math.round(liftX * 32767); ly = Math.round(liftY * 32767);
             rx = Math.round(lookX * 32767); ry = Math.round(lookY * 32767);
         }
         boolean active = shown && !userHidden;

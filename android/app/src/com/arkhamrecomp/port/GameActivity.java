@@ -35,6 +35,9 @@ import com.arkhamrecomp.port.launcher.Launch;
 
 public final class GameActivity extends Activity implements SurfaceHolder.Callback {
     private boolean nativeLoaded;
+    /* The backbuffer size handed to nativeStart: the host multiplies relative pointer deltas by it, so the
+     * touch camera divides its resolution-independent counts by it (TouchPad.sendMouseCounts). */
+    static int touchRenderWidth, touchRenderHeight;
     private static boolean crashHandlerInstalled;
     static native void nativeSurface(Surface surface);
     static native int nativeStart(String userdata, String renderer, boolean fixedSeed, int renderWidth, int renderHeight, int executionMode);
@@ -589,17 +592,29 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 renderHeight = displayHeight;
                 renderWidth = GameSettings.renderWidth(displayWidth, displayHeight, renderHeight);
             }
+            touchRenderWidth = renderWidth;
+            touchRenderHeight = renderHeight;
             /* Arkham City keeps its own settings (userdata/Documents/WB Games/...). The launcher's resolution,
                graphics and language options go into them here; "game" (or a start without the launcher) leaves the
                values of the game's own menu. */
             int written = ArkhamConfig.apply(userdata, android.system.Os.getenv("PORT_OPTION_RESOLUTION"),
                 android.system.Os.getenv("PORT_OPTION_GRAPHICS"), android.system.Os.getenv("PORT_OPTION_GAME_LANGUAGE"), fpsLimit(),
                 android.system.Os.getenv("PORT_OPTION_PICTURE_SHAPE"), renderWidth, renderHeight,
-                android.system.Os.getenv("PORT_OPTION_TEXTURE_POOL"));
+                android.system.Os.getenv("PORT_OPTION_TEXTURE_POOL"),
+                ArkhamConfig.graphicsOverrides(android.system.Os.getenv("PORT_OPTION_GFX_DETAIL"),
+                    android.system.Os.getenv("PORT_OPTION_GFX_SHADOWS"),
+                    android.system.Os.getenv("PORT_OPTION_GFX_SHADOW_RESOLUTION"),
+                    android.system.Os.getenv("PORT_OPTION_GFX_REFLECTIONS"),
+                    android.system.Os.getenv("PORT_OPTION_GFX_AMBIENT_OCCLUSION"),
+                    android.system.Os.getenv("PORT_OPTION_GFX_EFFECTS"),
+                    android.system.Os.getenv("PORT_OPTION_GFX_ANISOTROPY")));
             String camera = android.system.Os.getenv("PORT_OPTION_CAMERA_SENSITIVITY");
             try {
                 if (camera != null && !camera.trim().isEmpty() && ArkhamConfig.cameraSpeed(userdata, Integer.parseInt(camera.trim()))) ++written;
             } catch (NumberFormatException ignored) { }
+            String smoothing = android.system.Os.getenv("PORT_OPTION_TOUCH_MOUSE_SMOOTHING");
+            if (smoothing != null && !smoothing.trim().isEmpty()
+                && ArkhamConfig.mouseSmoothing(userdata, "1".equals(smoothing.trim()) || "true".equalsIgnoreCase(smoothing.trim()))) ++written;
             if (written > 0) android.util.Log.i("Arkham", "launcher options written to " + written + " settings file(s)");
         } catch (IOException | IllegalArgumentException error) {
             refuse(say("Could not prepare the game's settings: ", "Не удалось подготовить настройки игры: ",

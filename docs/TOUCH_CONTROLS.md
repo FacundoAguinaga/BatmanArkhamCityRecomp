@@ -5,7 +5,7 @@ The Android port includes a two-thumb `contextual` touch layout designed for pho
 ## Controls and Gestures
 
 - **Movement stick (left side):** Configurable via `touch_stick_mode`: `anchored` (semi-fixed where your thumb lands, default), `follow` (drags the base past the rim), or `fixed`.
-- **Camera (right side):** Configurable via `touch_camera_mode`: `direct` (1:1 relative mouse look with zero deadzone or acceleration, default) or `stick` (linear analog right stick). Optional release inertia is controlled by `touch_look_inertia`.
+- **Camera (right side):** Configurable via `touch_camera_mode`: `stick` (linear analog right stick, default — as in the original port, and the only style that keeps turning while walking) or `direct` (1:1 relative mouse look with zero deadzone or acceleration; the game ignores the mouse camera while the left stick is engaged). Optional release inertia is controlled by `touch_look_inertia`. `touch_look_sensitivity` (25–400%, default 175%) scales the camera in both styles (mouse counts in direct mode, in a fixed reference space that does not change with the render resolution; stick deflection speed in stick mode); `camera_sensitivity` remains the stick/gamepad speed cap. `touch_mouse_smoothing` (off by default) re-enables the game's own per-tick averaging of mouse counts on top of the direct camera.
 - **Combat diamond:** Strike (`X`), Counter (`Y`), Cape Stun (`B`), and Run/Evade/Glide (`A`) with button-to-button sliding and four corner chords (`Y+B`, `X+A`, `X+Y`, `A+B`) for special combo takedowns.
 - **Dive Bomb slide:** Holding `A` reveals the Dive target (`A+RT`); sliding onto it dives and sliding back to `A` pulls up without breaking glide.
 - **Gadget button:**
