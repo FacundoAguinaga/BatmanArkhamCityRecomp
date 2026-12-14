@@ -436,9 +436,17 @@ void ac_probe_tick(void)
  * Kismet help prompt asking for input (tutorials run inside cinematic mode and wait for buttons). */
 static struct {
     int resolved;
-    uint32_t pc_class, gfx_class, world_class, front_class, kismet_class, back_class;
+    uint32_t pc_class, gfx_class, world_class, front_class, kismet_class, back_class, pawn_class;
     uint32_t pawn, cinematic, cinematic_mask, bink, bink_mask, hud_prompt, from_kismet, minigame;
     uint32_t open, open_mask, focus, focus_mask, pauser;
+    /* Optional contextual gameplay properties (Phase 4): 0 when absent. */
+    uint32_t crouch, crouch_mask;
+    uint32_t glide, glide_mask;
+    uint32_t combat_bool, combat_bool_mask;   /* RPawnPlayer.bIsCurrentCombatant */
+    uint32_t combat_move;                     /* RPawnPlayer.CombatMove (ObjectProperty) */
+    uint32_t combat_score;                    /* RPlayerController.CombatCameraScore (FloatProperty) */
+    uint32_t forensic_device;                 /* RPlayerController.CurrentForensicsDevice (ObjectProperty) */
+    uint32_t forensic_bloom;                  /* RPlayerController.ForensicsBloomValue (FloatProperty) */
     uint32_t pc, movies[48], worlds[16];
     int movie_count, world_count;
     uint64_t polled, scanned;
@@ -463,6 +471,15 @@ static int instance_of(uint32_t object, uint32_t cls)
         ac_name_text(at(object + ac.name), name, sizeof name) && strncmp(name, "Default__", 9);
 }
 
+static int float_gt(uint32_t object, uint32_t offset, float threshold)
+{
+    uint32_t raw;
+    if (!offset || !rd32(object + offset, &raw)) return 0;
+    float value;
+    memcpy(&value, &raw, sizeof value);
+    return value > threshold;
+}
+
 static int gp_resolve(void)
 {
     uint32_t pc = ac_find("RPlayerController", "Class"), gfx = ac_find("GFxMoviePlayer", "Class");
@@ -481,6 +498,8 @@ static int gp_resolve(void)
     gp.front_class = ac_find("RGFxMovieFrontMost", "Class");   /* the prompt bar, the saving icon, fades */
     gp.kismet_class = ac_find("RGFxMovieKismetBase", "Class");   /* screens a level opens (a new gadget) */
     gp.back_class = ac_find("RGFxMovieBackScreen", "Class");   /* map, Enigma, WayneTech... (Back in play) */
+    gp.pawn_class = ac_find("RPawnPlayer", "Class");
+    if (!gp.pawn_class) gp.pawn_class = ac_find("Pawn", "Class");
     gp.pawn = ac_property_offset(p_pawn);
     gp.cinematic = ac_property_offset(p_cine); gp.cinematic_mask = ac_bool_mask(p_cine);
     gp.bink = ac_property_offset(p_bink); gp.bink_mask = ac_bool_mask(p_bink);
@@ -490,9 +509,27 @@ static int gp_resolve(void)
     gp.pauser = ac_property_offset(p_pauser);
     uint32_t p_minigame = ac_property(pc, "MinigameMovie");   /* optional: the sequencer's movie while it runs */
     gp.minigame = p_minigame ? ac_property_offset(p_minigame) : 0;
+    /* Optional contextual gameplay signals (Phase 4). */
+    uint32_t p_crouch = gp.pawn_class ? ac_property(gp.pawn_class, "bIsCrouched") : 0;
+    if (p_crouch) { gp.crouch = ac_property_offset(p_crouch); gp.crouch_mask = ac_bool_mask(p_crouch); }
+    uint32_t p_glide = gp.pawn_class ? ac_property(gp.pawn_class, "bGliding") : 0;
+    if (p_glide) { gp.glide = ac_property_offset(p_glide); gp.glide_mask = ac_bool_mask(p_glide); }
+    uint32_t p_cbool = gp.pawn_class ? ac_property(gp.pawn_class, "bIsCurrentCombatant") : 0;
+    if (p_cbool) { gp.combat_bool = ac_property_offset(p_cbool); gp.combat_bool_mask = ac_bool_mask(p_cbool); }
+    uint32_t p_cmove = gp.pawn_class ? ac_property(gp.pawn_class, "CombatMove") : 0;
+    if (p_cmove) gp.combat_move = ac_property_offset(p_cmove);
+    uint32_t p_cscore = ac_property(pc, "CombatCameraScore");
+    if (p_cscore) gp.combat_score = ac_property_offset(p_cscore);
+    uint32_t p_fdev = ac_property(pc, "CurrentForensicsDevice");
+    if (p_fdev) gp.forensic_device = ac_property_offset(p_fdev);
+    uint32_t p_fbloom = ac_property(pc, "ForensicsBloomValue");
+    if (p_fbloom) gp.forensic_bloom = ac_property_offset(p_fbloom);
     void_log("[ac] gameplay: Pawn+%X bCinematicMode+%X/%X bInBink+%X/%X HUDPrompt+%X FromKismet+%X "
              "bMovieIsOpen+%X/%X bAllowFocus+%X/%X Pauser+%X", gp.pawn, gp.cinematic, gp.cinematic_mask, gp.bink,
              gp.bink_mask, gp.hud_prompt, gp.from_kismet, gp.open, gp.open_mask, gp.focus, gp.focus_mask, gp.pauser);
+    void_log("[ac] context: crouch+%X/%X glide+%X/%X combat(%X/%X move+%X score+%X) det(dev+%X bloom+%X)",
+             gp.crouch, gp.crouch_mask, gp.glide, gp.glide_mask, gp.combat_bool, gp.combat_bool_mask,
+             gp.combat_move, gp.combat_score, gp.forensic_device, gp.forensic_bloom);
     return 1;
 }
 
@@ -634,7 +671,27 @@ void ac_gameplay_tick(void)
             state = 0;
             if (!instance_of(gp.pc, gp.pc_class)) state |= AC_STATE_NO_PLAYER;
             else {
-                if (!at(gp.pc + gp.pawn)) state |= AC_STATE_NO_PLAYER;
+                uint32_t pawn = at(gp.pc + gp.pawn);
+                int has_combat = gp.combat_bool_mask || gp.combat_move || gp.combat_score;
+                int in_combat = 0;
+                if (!pawn) state |= AC_STATE_NO_PLAYER;
+                else if (is_object(pawn)) {
+                    if (gp.crouch_mask && flag(pawn, gp.crouch, gp.crouch_mask)) state |= AC_STATE_CROUCH;
+                    if (gp.glide_mask && flag(pawn, gp.glide, gp.glide_mask)) state |= AC_STATE_GLIDE;
+                    if (gp.combat_bool_mask && flag(pawn, gp.combat_bool, gp.combat_bool_mask)) in_combat = 1;
+                    if (gp.combat_move && is_object(at(pawn + gp.combat_move))) in_combat = 1;
+                }
+                if (gp.combat_score && float_gt(gp.pc, gp.combat_score, 0.01f)) in_combat = 1;
+                if (has_combat) {
+                    state |= AC_STATE_HAS_COMBAT;
+                    if (in_combat) state |= AC_STATE_COMBAT;
+                }
+                if (gp.forensic_device || gp.forensic_bloom) {
+                    state |= AC_STATE_HAS_DETECTIVE;
+                    int det = (gp.forensic_bloom && float_gt(gp.pc, gp.forensic_bloom, 0.01f)) ||
+                        (gp.forensic_device && is_object(at(gp.pc + gp.forensic_device)));
+                    if (det) state |= AC_STATE_DETECTIVE;
+                }
                 if (flag(gp.pc, gp.bink, gp.bink_mask)) state |= AC_STATE_MOVIE;
                 /* The cryptographic sequencer (RGFxMovieResonatorMinigame): the controller holds its movie
                  * while it runs and drops it after. The movie never takes the focus, so it is play. */
@@ -669,7 +726,9 @@ void ac_gameplay_tick(void)
             bar_zoom();
         }
     }
-    if (state >= 0 && !(state & ~(AC_STATE_PROMPT | AC_STATE_MINIGAME))) state |= AC_STATE_GAMEPLAY;
+    int gameplay_ok = AC_STATE_PROMPT | AC_STATE_MINIGAME | AC_STATE_COMBAT | AC_STATE_CROUCH |
+        AC_STATE_GLIDE | AC_STATE_DETECTIVE | AC_STATE_HAS_COMBAT | AC_STATE_HAS_DETECTIVE;
+    if (state >= 0 && !(state & ~gameplay_ok)) state |= AC_STATE_GAMEPLAY;
     /* Which movie holds the focus, by class and name: in-game screens (a new gadget) are told apart from the
      * front end and the pause menu by it. */
     static uint32_t logged_movie;
@@ -685,12 +744,12 @@ void ac_gameplay_tick(void)
     int before = __atomic_exchange_n(&gameplay_state, state, __ATOMIC_ACQ_REL);
     if (before != state) {
         static const char *const names[] = {"gameplay", "prompt", "no-player", "movie", "cinematic", "menu", "paused",
-                                              "minigame"};
-        char text[128] = "unknown";
+                                              "minigame", "combat", "crouch", "glide", "detective"};
+        char text[160] = "unknown";
         if (state >= 0) {
             int length = 0;
             text[0] = 0;
-            for (int bit = 0; bit < 8; ++bit)
+            for (int bit = 0; bit < 12; ++bit)
                 if (state & (1 << bit)) length += snprintf(text + length, sizeof text - length, " %s", names[bit]);
         }
         void_log("[ac] state%s%s", state >= 0 ? "" : " ", text);

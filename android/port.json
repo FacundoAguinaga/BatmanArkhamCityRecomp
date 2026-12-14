@@ -884,7 +884,7 @@
       "key": "touch_layout",
       "page": "controls",
       "type": "choice",
-      "default": "compact",
+      "default": "contextual",
       "title": {
         "en": "On-screen controls",
         "ru": "Экранное управление",
@@ -892,31 +892,305 @@
         "pl": "Sterowanie ekranowe"
       },
       "hint": {
-        "en": "Compact keeps A/B/X/Y, the triggers, LB/RB and Start on screen; the + button between the sticks reveals the D-pad, stick clicks and Back when a scene needs them. Complete always shows every button.",
-        "ru": "«Компактно» оставляет на экране A/B/X/Y, триггеры, LB/RB и Start; кнопка «+» между стиками показывает крестовину, нажатия стиков и Back, когда они нужны. «Полностью» всегда показывает все кнопки.",
-        "de": "Kompakt lässt A/B/X/Y, die Trigger, LB/RB und Start auf dem Bildschirm; die +-Taste zwischen den Sticks zeigt D-Pad, Stick-Klicks und Zurück, wenn eine Szene sie braucht. Vollständig zeigt immer alle Tasten.",
-        "pl": "Kompakt pozostawia na ekranie A/B/X/Y, spusty, LB/RB i Start; przycisk + między drążkami pokazuje D-pad, kliknięcia drążków i Wstecz, gdy scena ich wymaga. Pełne zawsze pokazuje wszystkie przyciski."
+        "en": "Contextual is built for two thumbs on phones: combat icons, quickfire/aim gadget button, 8-way gadget wheel, dive-bomb slide and combat dimming. Compact keeps the Xbox layout with D-pad/Back behind +. Complete always shows every button.",
+        "ru": "«Контекстно» рассчитано на два пальца на телефоне: иконки боя, кнопка гаджетов с быстрыми жестами и прицеливанием, колесо на 8 направлений и затухание в бою. «Компактно» скрывает крестовину и Back за +. «Полностью» показывает все кнопки.",
+        "de": "Kontextuell ist für zwei Daumen am Handy gedacht: Kampfsymbole, Gadget-Taste mit Schnellaktionen und Zielen, 8-Wege-Rad und Abdunkeln im Kampf. Kompakt versteckt D-Pad/Back hinter +. Vollständig zeigt alle Tasten.",
+        "pl": "Kontekstowy jest stworzony na dwa kciuki na telefonie: ikony walki, przycisk gadżetów z szybkimi gestami i celowaniem, 8-kierunkowe koło i przyciemnianie w walce. Kompakt chowa D-pad i Back pod +. Pełne pokazuje wszystkie przyciski."
       },
       "choices": [
         {
+          "value": "contextual",
+          "title": {
+            "en": "Contextual (recommended)",
+            "ru": "Контекстно (рекомендуется)",
+            "de": "Kontextuell (empfohlen)",
+            "pl": "Kontekstowy (zalecane)"
+          }
+        },
+        {
           "value": "compact",
           "title": {
-            "en": "Compact (recommended)",
-            "ru": "Компактно (рекомендуется)",
-            "de": "Kompakt (empfohlen)",
-            "pl": "Kompakt (zalecane)"
+            "en": "Compact (classic)",
+            "ru": "Компактно (классика)",
+            "de": "Kompakt (klassisch)",
+            "pl": "Kompakt (klasyczny)"
           }
         },
         {
           "value": "complete",
           "title": {
-            "en": "Complete",
-            "ru": "Полностью",
-            "de": "Vollständig",
-            "pl": "Pełne"
+            "en": "Complete (classic)",
+            "ru": "Полностью (классика)",
+            "de": "Vollständig (klassisch)",
+            "pl": "Pełne (klasyczny)"
           }
         }
       ]
+    },
+    {
+      "key": "touch_aim_fire",
+      "page": "controls",
+      "type": "choice",
+      "default": "button",
+      "title": {
+        "en": "Gadget aim fire",
+        "ru": "Выстрел при прицеливании",
+        "de": "Gadget-Auslösung beim Zielen",
+        "pl": "Strzał przy celowaniu gadżetem"
+      },
+      "hint": {
+        "en": "In Contextual layout, holding Gadget aims with the right thumb. Separate buttons show RT/RB fire buttons on the left while aiming; Release fires RT when you lift your thumb (drag to X to cancel).",
+        "ru": "В контекстном режиме удержание кнопки гаджета целится правым пальцем. Отдельные кнопки показывают RT/RB слева при прицеливании; «При отпускании» стреляет RT, когда вы убираете палец.",
+        "de": "Im kontextuellen Layout zielt das Halten von Gadget mit dem rechten Daumen. Separate Tasten zeigen links RT/RB; Beim Loslassen feuert RT beim Abheben (auf X ziehen zum Abbrechen).",
+        "pl": "W układzie kontekstowym przytrzymanie Gadżetu celuje prawym kciukiem. Osobne przyciski pokazują RT/RB po lewej; Przy puszczeniu strzela RT po oderwaniu palca."
+      },
+      "choices": [
+        {
+          "value": "button",
+          "title": {
+            "en": "Separate fire buttons (recommended)",
+            "ru": "Отдельные кнопки выстрела (рекомендуется)",
+            "de": "Separate Feuertasten (empfohlen)",
+            "pl": "Osobne przyciski strzału (zalecane)"
+          }
+        },
+        {
+          "value": "release",
+          "title": {
+            "en": "Fire on release",
+            "ru": "Выстрел при отпускании",
+            "de": "Beim Loslassen feuern",
+            "pl": "Strzał przy puszczeniu"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_stick_mode",
+      "page": "controls",
+      "type": "choice",
+      "default": "anchored",
+      "title": {
+        "en": "Move stick behavior",
+        "ru": "Режим стика движения",
+        "de": "Verhalten des Bewegungs-Sticks",
+        "pl": "Zachowanie drążka ruchu"
+      },
+      "hint": {
+        "en": "Semi-fixed anchors the stick where your thumb lands without following past the rim. Floating follows your thumb past the rim. Fixed always stays in the same spot.",
+        "ru": "Полуфиксированный закрепляет стик в месте касания и не тянется за пальцем. Плавающий следует за пальцем за край. Фиксированный всегда на одном месте.",
+        "de": "Halbfixiert verankert den Stick dort, wo dein Daumen landet, ohne ihm über den Rand zu folgen. Schwebend folgt dem Daumen. Fixiert bleibt immer an derselben Stelle.",
+        "pl": "Półstały kotwiczy drążek w miejscu dotknięcia bez podążania za palcem. Pływający podąża za kciukiem. Stały zawsze zostaje w tym samym miejscu."
+      },
+      "choices": [
+        {
+          "value": "anchored",
+          "title": {
+            "en": "Semi-fixed (recommended)",
+            "ru": "Полуфиксированный (рекомендуется)",
+            "de": "Halbfixiert (empfohlen)",
+            "pl": "Półstały (zalecane)"
+          }
+        },
+        {
+          "value": "follow",
+          "title": {
+            "en": "Floating (follows thumb)",
+            "ru": "Плавающий (следует за пальцем)",
+            "de": "Schwebend (folgt dem Daumen)",
+            "pl": "Pływający (podąża za kciukiem)"
+          }
+        },
+        {
+          "value": "fixed",
+          "title": {
+            "en": "Fixed position",
+            "ru": "Фиксированный",
+            "de": "Feste Position",
+            "pl": "Stała pozycja"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_combat_dim",
+      "page": "controls",
+      "type": "range",
+      "default": 25,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Combat secondary opacity",
+        "ru": "Видимость лишних кнопок в бою",
+        "de": "Deckkraft sekundärer Tasten im Kampf",
+        "pl": "Widoczność pobocznych przycisków w walce"
+      },
+      "hint": {
+        "en": "How visible Grapple, Detective, Map and Pause stay during combat in Contextual layout. 0% hides them; 25% dims them; 100% keeps them full.",
+        "ru": "Насколько видны крюк, режим детектива, карта и пауза в бою. 0% скрывает их, 25% приглушает, 100% оставляет полностью видимыми.",
+        "de": "Wie sichtbar Greifhaken, Detektivmodus, Karte und Pause im Kampf bleiben. 0% blendet sie aus, 25% dunkelt sie ab, 100% lässt sie voll sichtbar.",
+        "pl": "Jak widoczne są hak, tryb detektywa, mapa i pauza podczas walki. 0% ukrywa je, 25% przyciemnia, 100% zostawia w pełni widoczne."
+      }
+    },
+    {
+      "key": "touch_button_spacing",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 85,
+      "max": 125,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Combat button spacing",
+        "ru": "Интервал кнопок боя",
+        "de": "Abstand der Kampftasten",
+        "pl": "Odstęp przycisków walki"
+      },
+      "hint": {
+        "en": "Adjusts how spread out the combat diamond is for your thumb reach.",
+        "ru": "Регулирует расстояние между кнопками боя под размер вашего пальца.",
+        "de": "Passt den Abstand der Kampftasten an die Reichweite deines Daumens an.",
+        "pl": "Dostosowuje rozstaw przycisków walki do zasięgu kciuka."
+      }
+    },
+    {
+      "key": "touch_left_handed",
+      "page": "controls",
+      "type": "bool",
+      "default": false,
+      "title": {
+        "en": "Left-handed touch layout",
+        "ru": "Раскладка для левши",
+        "de": "Linkshänder-Touch-Layout",
+        "pl": "Układ dotykowy dla leworęcznych"
+      },
+      "hint": {
+        "en": "Mirrors the Contextual touch layout horizontally (movement on the right, combat and gadgets on the left).",
+        "ru": "Зеркально отражает контекстную раскладку (движение справа, бой и гаджеты слева).",
+        "de": "Spiegelt das kontextuelle Layout horizontal (Bewegung rechts, Kampf und Gadgets links).",
+        "pl": "Odbija układ kontekstowy w poziomie (ruch po prawej, walka i gadżety po lewej)."
+      }
+    },
+    {
+      "key": "touch_haptics",
+      "page": "controls",
+      "type": "bool",
+      "default": true,
+      "title": {
+        "en": "Touch haptic feedback",
+        "ru": "Виброотклик экранных кнопок",
+        "de": "Haptisches Feedback",
+        "pl": "Wibracje przycisków ekranowych"
+      },
+      "hint": {
+        "en": "Subtle vibration when tapping buttons, locking aim, or sliding across gadget wheel sectors.",
+        "ru": "Лёгкая вибрация при нажатии кнопок, прицеливании и переключении секторов колеса гаджетов.",
+        "de": "Dezente Vibration beim Tippen, Zielen und Wechseln der Sektoren im Gadget-Rad.",
+        "pl": "Subtelne wibracje przy wciskaniu przycisków, celowaniu i zmianie sektorów koła gadżetów."
+      }
+    },
+    {
+      "key": "touch_camera_mode",
+      "page": "controls",
+      "type": "choice",
+      "default": "direct",
+      "title": {
+        "en": "Touch camera style",
+        "ru": "Режим сенсорной камеры",
+        "de": "Touch-Kameramodus",
+        "pl": "Tryb kamery dotykowej"
+      },
+      "hint": {
+        "en": "Direct 1:1 turns the camera proportionally to your finger distance like a mobile shooter (zero acceleration or deadzone). Analog stick emulates a gamepad right stick.",
+        "ru": "Прямой 1:1 поворачивает камеру пропорционально движению пальца, как в мобильных шутерах (без ускорения и мёртвой зоны). Аналоговый стик эмулирует правый стик геймпада.",
+        "de": "Direkt 1:1 dreht die Kamera proportional zur Fingerbewegung wie in Mobile-Shootern (keine Beschleunigung oder Totzone). Analog-Stick emuliert den rechten Stick.",
+        "pl": "Bezpośredni 1:1 obraca kamerę proporcjonalnie do ruchu palca jak w mobilnych strzelankach (bez przyspieszenia i martwej strefy). Drążek analogowy emuluje prawy drążek."
+      },
+      "choices": [
+        {
+          "value": "direct",
+          "title": {
+            "en": "Direct 1:1 (mobile shooter)",
+            "ru": "Прямой 1:1 (как в шутерах)",
+            "de": "Direkt 1:1 (Mobile-Shooter)",
+            "pl": "Bezpośredni 1:1 (jak w strzelankach)"
+          }
+        },
+        {
+          "value": "stick",
+          "title": {
+            "en": "Analog right stick",
+            "ru": "Аналоговый правый стик",
+            "de": "Analoger rechter Stick",
+            "pl": "Analogowy prawy drążek"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_look_inertia",
+      "page": "controls",
+      "type": "range",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Camera swipe inertia",
+        "ru": "Инерция поворота камеры",
+        "de": "Kamera-Schwungträgheit",
+        "pl": "Bezwładność obrotu kamery"
+      },
+      "hint": {
+        "en": "How smoothly the camera coasts after a quick swipe and release. 0% stops immediately; 50% gives natural mobile momentum.",
+        "ru": "Насколько плавно камера продолжает поворот после быстрого свайпа. 0% — мгновенная остановка, 50% — естественная инерция.",
+        "de": "Wie sanft die Kamera nach einem schnellen Wisch weiterdreht. 0% stoppt sofort; 50% gibt natürlichen Schwung.",
+        "pl": "Jak płynnie kamera obraca się dalej po szybkim przesunięciu. 0% zatrzymuje się od razu; 50% daje naturalny rozpęd."
+      }
+    },
+    {
+      "key": "touch_aim_gyro",
+      "page": "controls",
+      "type": "bool",
+      "default": false,
+      "title": {
+        "en": "Gyroscope while aiming gadgets",
+        "ru": "Гироскоп при прицеливании гаджетами",
+        "de": "Gyroskop beim Gadget-Zielen",
+        "pl": "Żyroskop podczas celowania gadżetem"
+      },
+      "hint": {
+        "en": "Tilt the phone to fine-tune your aim while holding the Gadget button in Contextual layout.",
+        "ru": "Наклоняйте телефон для точной наводки при удержании кнопки гаджета в контекстном режиме.",
+        "de": "Neige das Handy zum Feinzielen, während du die Gadget-Taste im kontextuellen Layout hältst.",
+        "pl": "Przechylaj telefon, aby precyzyjnie celować podczas przytrzymywania przycisku Gadżetu."
+      }
+    },
+    {
+      "key": "touch_gyro_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 25,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Aim gyroscope sensitivity",
+        "ru": "Чувствительность гироскопа",
+        "de": "Gyroskop-Empfindlichkeit",
+        "pl": "Czułość żyroskopu"
+      },
+      "hint": {
+        "en": "How strongly tilting the phone moves the camera while aiming gadgets.",
+        "ru": "Насколько сильно наклон телефона смещает прицел гаджета.",
+        "de": "Wie stark das Neigen des Handys die Kamera beim Zielen bewegt.",
+        "pl": "Jak mocno przechylanie telefonu przesuwa celownik gadżetu."
+      }
     },
     {
       "key": "touch_scale",

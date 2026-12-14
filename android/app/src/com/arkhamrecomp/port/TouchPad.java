@@ -1,16 +1,27 @@
 package com.arkhamrecomp.port;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.Choreographer;
+import android.view.Display;
+import android.view.DisplayCutout;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.Surface;
 import android.view.View;
+import android.view.WindowInsets;
 
 /** An on-screen Xbox 360 pad for Arkham City: XInput controller 0 through GameActivity.nativeTouchPad.
  *  Shown unless a controller is in use (a real gamepad attached, or any controller pressed or moved since the
@@ -36,7 +47,12 @@ final class TouchPad extends View {
     /** Pseudo masks for the triggers, which XInput reports as axes. */
     private static final int LT = 0x10000, RT = 0x20000;
     private static final int STATE_MENU = 32, STATE_PAUSED = 64, STATE_MINIGAME = 128;
+    private static final int STATE_COMBAT = 256, STATE_CROUCH = 512, STATE_GLIDE = 1024, STATE_DETECTIVE = 2048;
+    private static final int STATE_HAS_COMBAT = 4096, STATE_HAS_DETECTIVE = 8192;
     private static final int KIND_STICK = 1, KIND_LOOK = 2, KIND_BUTTON = 3, KIND_TOGGLE = 4;
+    private static final int KIND_GADGET = 5, KIND_WHEEL = 6, KIND_AIM_PRIMARY = 7, KIND_AIM_SECONDARY = 8;
+    private static final int LAYOUT_CONTEXTUAL = 0, LAYOUT_COMPACT = 1, LAYOUT_COMPLETE = 2;
+    private static final int STICK_ANCHORED = 0, STICK_FOLLOW = 1, STICK_FIXED = 2;
 
     private static final class Button {
         final int mask; final String label; final int color; final boolean round, face;
@@ -81,8 +97,41 @@ final class TouchPad extends View {
     private final android.graphics.Path path = new android.graphics.Path();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final int mode;
-    /** Launcher "touch_layout": compact hides the D-pad, stick clicks and Back behind the + button. */
-    private final boolean compact;
+    /** Launcher "touch_layout": contextual (2-thumb phone), compact (D-pad/Back behind +) or complete. */
+    private final int layoutMode;
+    private final boolean contextual, compact;
+    private final boolean aimFireOnRelease = aimFireOnRelease();
+    private final float combatDimAlpha = combatDimAlpha();
+    private final float buttonSpacing = buttonSpacing();
+    private final boolean leftHanded = leftHanded();
+    private final boolean hapticsEnabled = hapticsEnabled();
+    private final int stickMode = stickMode();
+    private final boolean directCamera = directCamera();
+    private final float lookInertia = lookInertia();
+    private float directVelX, directVelY;
+    private long lastDirectNanos;
+    private final boolean aimGyroEnabled = aimGyroEnabled();
+    private final float gyroSensitivity = gyroSensitivity();
+    private final TouchCamera touchCamera = new TouchCamera();
+    private final TouchPadConfig padConfig = new TouchPadConfig();
+    private final SharedPreferences layoutPrefs;
+    private final SensorManager sensorManager;
+    private final Sensor gyroSensor;
+    private boolean gyroListening;
+    private long lastGyroNanos;
+    private boolean editingLayout;
+    private int editSelected = TouchPadConfig.ITEM_FACE;
+    private int editPointerId = -1;
+    private float editLastX, editLastY;
+    private boolean toggleLongPressed;
+    private final PulseQueue pulseQueue = new PulseQueue();
+    private final DiveSlide diveSlide = new DiveSlide();
+    private final TouchContext touchContext;
+    private final GadgetController gadgetController;
+    private float safeLeft, safeTop, safeRight, safeBottom;
+    private float gadgetX, gadgetY, gadgetR, wheelX, wheelY, wheelR;
+    private float aimFireX, aimFireY, aimFireR, aimSecX, aimSecY, aimSecR;
+    private float cancelX, cancelY, cancelR;
     private boolean extraShown;
     private float unit = 2.7f, stickRadius, stickHomeX, stickHomeY, stickSplit;
     private float moreX, moreY, moreR;
@@ -134,15 +183,93 @@ final class TouchPad extends View {
     private final Runnable poll = new Runnable() {
         @Override public void run() { pollState(); handler.postDelayed(this, 100); }
     };
+    private final Runnable pulseTick = new Runnable() {
+        @Override public void run() { send(); schedulePulseTick(); }
+    };
+    private final Runnable gadgetHoldTick = new Runnable() {
+        @Override public void run() {
+            if (gadgetController.onGadgetTick(SystemClock.uptimeMillis())) {
+                touchContext.setAiming(true);
+                updateAimGyro(true);
+                send();
+                invalidate();
+            }
+        }
+    };
+    private final Runnable toggleHoldTick = new Runnable() {
+        @Override public void run() {
+            if (contextual && !userHidden && toggleId >= 0) {
+                toggleLongPressed = true;
+                editingLayout = !editingLayout;
+                editPointerId = -1;
+                releaseAll();
+                send();
+                haptic(HapticFeedbackConstants.LONG_PRESS);
+                invalidate();
+            }
+        }
+    };
+    private final Runnable combatEndTick = new Runnable() {
+        @Override public void run() { invalidate(); }
+    };
+    private final SensorEventListener gyroListener = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent event) {
+            if (!gyroListening || !gadgetController.isAiming()) return;
+            long ts = event.timestamp;
+            if (lastGyroNanos == 0L) { lastGyroNanos = ts; return; }
+            float dt = (ts - lastGyroNanos) * 1e-9f;
+            lastGyroNanos = ts;
+            if (dt <= 0f || dt > 0.1f) return;
+            Display d = getDisplay();
+            int rot = d != null ? d.getRotation() : Surface.ROTATION_90;
+            float sign = (rot == Surface.ROTATION_270) ? -1f : 1f;
+            // In landscape: device X = yaw (turn left/right), device Y = pitch (look up/down).
+            float gain = 115f * unit * gyroSensitivity * dt;
+            float gdx = -event.values[0] * sign * gain, gdy = -event.values[1] * sign * gain;
+            if (directCamera) sendDirectLook(gdx, gdy);
+            else { lookDX += gdx; lookDY += gdy; queueFrame(); }
+        }
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
     private final Choreographer.FrameCallback frame = new Choreographer.FrameCallback() {
-        @Override public void doFrame(long time) { frameQueued = false; stepLook(); }
+        @Override public void doFrame(long time) { frameQueued = false; stepLook(time); }
     };
 
     TouchPad(Context context, String option, int alphaPercent) {
         super(context);
         mode = "always".equals(option) || "visible".equals(option) ? MODE_ALWAYS
             : "hidden".equals(option) ? MODE_HIDDEN : MODE_AUTO;
-        compact = compactLayout();
+        layoutMode = layoutMode();
+        contextual = layoutMode == LAYOUT_CONTEXTUAL;
+        compact = layoutMode == LAYOUT_COMPACT;
+        layoutPrefs = context.getSharedPreferences("arkham_touch_layout", Context.MODE_PRIVATE);
+        padConfig.decode(layoutPrefs.getString(layoutPrefKey(), null));
+        sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
+        gyroSensor = sensorManager != null ? sensorManager.getDefaultSensor(Sensor.TYPE_GYROSCOPE) : null;
+        touchContext = new TouchContext(combatDimAlpha);
+        gadgetController = new GadgetController(new GadgetController.Sink() {
+            @Override public void pulse(int mask, long nowMs, long durationMs) {
+                pulseQueue.pulse(mask, nowMs, durationMs);
+                schedulePulseTick();
+            }
+            @Override public void doubleTap(int mask, long nowMs, long holdMs, long gapMs) {
+                pulseQueue.doubleTap(mask, nowMs, holdMs, gapMs);
+                schedulePulseTick();
+            }
+            @Override public void fireAndRelease(int aimMask, int fireMask, long nowMs, long fireMs) {
+                pulseQueue.fireAndRelease(aimMask, fireMask, nowMs, fireMs);
+                schedulePulseTick();
+            }
+            @Override public void onAimLook(float dx, float dy) {
+                if (directCamera) sendDirectLook(dx, dy);
+                else { lookDX += dx; lookDY += dy; queueFrame(); }
+            }
+            @Override public void onHaptic(int kind) {
+                if (kind == GadgetController.HAPTIC_AIM) haptic(HapticFeedbackConstants.LONG_PRESS);
+                else if (kind == GadgetController.HAPTIC_SECTOR) haptic(HapticFeedbackConstants.CLOCK_TICK);
+                else haptic(HapticFeedbackConstants.VIRTUAL_KEY);
+            }
+        }, aimFireOnRelease);
         setAlpha(Math.max(10, Math.min(100, alphaPercent)) / 100f);
         for (int i = 0; i < touches.length; ++i) touches[i] = new Touch();
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
@@ -150,8 +277,51 @@ final class TouchPad extends View {
         setHapticFeedbackEnabled(true);
     }
 
+    private String layoutPrefKey() {
+        return leftHanded ? "contextual_v1_lh" : "contextual_v1";
+    }
+
+    private void saveLayoutConfig() {
+        layoutPrefs.edit().putString(layoutPrefKey(), padConfig.encode()).apply();
+    }
+
+    private void updateAimGyro(boolean active) {
+        boolean want = active && aimGyroEnabled && gyroSensor != null && sensorManager != null;
+        if (want == gyroListening) return;
+        gyroListening = want;
+        lastGyroNanos = 0L;
+        if (want) sensorManager.registerListener(gyroListener, gyroSensor, SensorManager.SENSOR_DELAY_GAME);
+        else if (sensorManager != null) sensorManager.unregisterListener(gyroListener);
+    }
+
+    private void haptic(int constant) {
+        if (hapticsEnabled) performHapticFeedback(constant);
+    }
+
+    private void schedulePulseTick() {
+        handler.removeCallbacks(pulseTick);
+        long now = SystemClock.uptimeMillis();
+        long next = pulseQueue.nextChangeMs(now);
+        if (next >= 0) handler.postDelayed(pulseTick, Math.max(1L, next - now));
+    }
+
+    private void scheduleCombatEndTick(long now) {
+        handler.removeCallbacks(combatEndTick);
+        long end = touchContext.combatEndMs(now);
+        if (end >= 0) handler.postDelayed(combatEndTick, Math.max(1L, end - now));
+    }
+
     void start() { handler.removeCallbacks(poll); handler.post(poll); }
-    void stop() { handler.removeCallbacks(poll); show(false); menu = false; menuCancel(); }
+    void stop() {
+        handler.removeCallbacks(poll);
+        handler.removeCallbacks(pulseTick);
+        handler.removeCallbacks(gadgetHoldTick);
+        handler.removeCallbacks(toggleHoldTick);
+        handler.removeCallbacks(combatEndTick);
+        updateAimGyro(false);
+        editingLayout = false;
+        show(false); menu = false; menuCancel();
+    }
     /** A controller was used (GameControls.PadUse): the pad hides at once. */
     void padUsed(int deviceId) {
         padDevice = deviceId;
@@ -179,8 +349,27 @@ final class TouchPad extends View {
             /* A camera finger already down carries on in the new mode from where it is. */
             for (Touch t : touches) if (t.id >= 0 && t.kind == KIND_LOOK) { t.startX = t.x; t.startY = t.y; }
             lookDX = lookDY = lookX = lookY = 0;
+            touchCamera.reset();
             send();
             invalidate();
+        }
+        if (contextual && state > 0) {
+            boolean changed = false;
+            boolean nextCrouch = (state & STATE_CROUCH) != 0;
+            boolean nextGlide = (state & STATE_GLIDE) != 0;
+            if (nextCrouch != touchContext.isCrouched()) { touchContext.setNativeCrouch(nextCrouch); changed = true; }
+            if (nextGlide != touchContext.isGliding()) { touchContext.setNativeGlide(nextGlide); changed = true; }
+            if ((state & STATE_HAS_COMBAT) != 0) {
+                boolean inCombat = (state & STATE_COMBAT) != 0;
+                if (inCombat != touchContext.isInCombat(SystemClock.uptimeMillis())) changed = true;
+                touchContext.setNativeCombat(inCombat);
+            }
+            if ((state & STATE_HAS_DETECTIVE) != 0) {
+                boolean det = (state & STATE_DETECTIVE) != 0;
+                if (det != touchContext.isDetectiveActive()) changed = true;
+                touchContext.setNativeDetective(det);
+            }
+            if (changed) invalidate();
         }
         /* No pad in the menus (touch clicks their items there) nor while a controller is in use. */
         show(mode != MODE_HIDDEN && (mode == MODE_ALWAYS || !padInUse) && !inMenu);
@@ -199,16 +388,48 @@ final class TouchPad extends View {
         for (Touch t : touches) { t.id = -1; t.button = null; t.mask = 0; }
         rtLatched = false;
         moveX = moveY = lookDX = lookDY = lookX = lookY = 0;
+        directVelX = directVelY = 0; lastDirectNanos = 0;
+        touchCamera.reset();
         moreId = -1;
+        pulseQueue.clear();
+        gadgetController.reset();
+        diveSlide.stop();
+        touchContext.setAiming(false);
+        updateAimGyro(false);
+        handler.removeCallbacks(pulseTick);
+        handler.removeCallbacks(gadgetHoldTick);
         invalidate();
+    }
+
+    @Override public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT >= 28 && insets != null) {
+            DisplayCutout cutout = insets.getDisplayCutout();
+            float l = cutout != null ? cutout.getSafeInsetLeft() : 0;
+            float t = cutout != null ? cutout.getSafeInsetTop() : 0;
+            float r = cutout != null ? cutout.getSafeInsetRight() : 0;
+            float b = cutout != null ? cutout.getSafeInsetBottom() : 0;
+            if (l != safeLeft || t != safeTop || r != safeRight || b != safeBottom) {
+                safeLeft = l; safeTop = t; safeRight = r; safeBottom = b;
+                if (getWidth() > 0 && getHeight() > 0) layoutControls(getWidth(), getHeight());
+            }
+        }
+        return super.onApplyWindowInsets(insets);
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         super.onSizeChanged(w, h, oldW, oldH);
+        layoutControls(w, h);
+    }
+
+    private void layoutControls(int w, int h) {
         unit = Math.min(w, h) / 400f * controlScale;
         float u = unit;
+        if (contextual) {
+            layoutContextual(w, h, u);
+            return;
+        }
         stickRadius = 52 * u; stickHomeX = 115 * u; stickHomeY = h - 110 * u; stickSplit = w * 0.42f;
-        float fx = w - 100 * u, fy = h - 110 * u, gap = 52 * u, face = 50 * u;
+        float fx = w - 100 * u, fy = h - 110 * u, gap = 52 * u * buttonSpacing, face = 50 * u;
         place(A, fx, fy + gap, face, face); place(B, fx + gap, fy, face, face);
         place(X, fx - gap, fy, face, face); place(Y, fx, fy - gap, face, face);
         faceX = fx; faceY = fy; faceStep = gap; faceSize = face;
@@ -226,31 +447,115 @@ final class TouchPad extends View {
         toggleX = w / 2f; toggleY = h - 13 * u; toggleW = 40 * u; toggleH = 18 * u;
     }
 
+    /** Phone-first two-thumb layout, respecting safe-area insets, left-handed mirroring and saved layout edits. */
+    private void layoutContextual(int w, int h, float u) {
+        float left = safeLeft, right = w - safeRight, top = safeTop, bottom = h - safeBottom;
+        float dir = leftHanded ? -1f : 1f;
+        float stickSc = padConfig.scale(TouchPadConfig.ITEM_STICK);
+        stickRadius = 54 * u * stickSc;
+        stickHomeX = (leftHanded ? right - 110 * u : left + 110 * u) + padConfig.dx(TouchPadConfig.ITEM_STICK) * w;
+        stickHomeY = (bottom - 108 * u) + padConfig.dy(TouchPadConfig.ITEM_STICK) * h;
+        stickSplit = leftHanded ? w * 0.58f : w * 0.42f;
+        // Combat diamond anchored in the thumb arc.
+        float faceSc = padConfig.scale(TouchPadConfig.ITEM_FACE);
+        float fx = (leftHanded ? left + 104 * u : right - 104 * u) + padConfig.dx(TouchPadConfig.ITEM_FACE) * w;
+        float fy = (bottom - 112 * u) + padConfig.dy(TouchPadConfig.ITEM_FACE) * h;
+        float gap = 54 * u * buttonSpacing * faceSc, face = 52 * u * faceSc;
+        place(A, fx, fy + gap, face, face);
+        place(B, fx + dir * gap, fy, face, face);
+        place(X, fx - dir * gap, fy, face, face);
+        place(Y, fx, fy - gap, face, face);
+        faceX = fx; faceY = fy; faceStep = gap; faceSize = face;
+        // Dive Bomb slide target sits inward from A.
+        diveSlide.setTarget(fx - dir * (gap * 0.96f), fy + gap * 0.90f, 24 * u * faceSc);
+        // Gadget button + 8-sector wheel button reachable by the same thumb.
+        gadgetX = (leftHanded ? left + 216 * u : right - 216 * u) + padConfig.dx(TouchPadConfig.ITEM_GADGET) * w;
+        gadgetY = (bottom - 102 * u) + padConfig.dy(TouchPadConfig.ITEM_GADGET) * h;
+        gadgetR = 28 * u * padConfig.scale(TouchPadConfig.ITEM_GADGET);
+        wheelX = (leftHanded ? left + 272 * u : right - 272 * u) + padConfig.dx(TouchPadConfig.ITEM_WHEEL) * w;
+        wheelY = (bottom - 66 * u) + padConfig.dy(TouchPadConfig.ITEM_WHEEL) * h;
+        wheelR = 21 * u * padConfig.scale(TouchPadConfig.ITEM_WHEEL);
+        cancelX = gadgetX;
+        cancelY = gadgetY - 86 * u;
+        cancelR = 24 * u;
+        gadgetController.setThresholds(26 * u, 18 * u);
+        gadgetController.setCancelZone(cancelX, cancelY, cancelR);
+        // Aim fire buttons on the stick side while aiming.
+        aimFireX = (leftHanded ? right - 92 * u : left + 92 * u) + padConfig.dx(TouchPadConfig.ITEM_AIM_FIRE) * w;
+        aimFireY = (bottom - 138 * u) + padConfig.dy(TouchPadConfig.ITEM_AIM_FIRE) * h;
+        aimFireR = 31 * u * padConfig.scale(TouchPadConfig.ITEM_AIM_FIRE);
+        aimSecX = (leftHanded ? right - 166 * u : left + 166 * u) + padConfig.dx(TouchPadConfig.ITEM_AIM_SEC) * w;
+        aimSecY = (bottom - 166 * u) + padConfig.dy(TouchPadConfig.ITEM_AIM_SEC) * h;
+        aimSecR = 24 * u * padConfig.scale(TouchPadConfig.ITEM_AIM_SEC);
+        // Peripheral right-edge controls: Crouch (RT), Grapnel (RB), Detective (LB), Zoom (RS).
+        float rtS = 42 * u * padConfig.scale(TouchPadConfig.ITEM_RT);
+        place(RT, (leftHanded ? left + 206 * u : right - 206 * u) + padConfig.dx(TouchPadConfig.ITEM_RT) * w,
+            (bottom - 168 * u) + padConfig.dy(TouchPadConfig.ITEM_RT) * h, rtS, rtS);
+        float rbS = 44 * u * padConfig.scale(TouchPadConfig.ITEM_RB);
+        place(RB, (leftHanded ? left + 54 * u : right - 54 * u) + padConfig.dx(TouchPadConfig.ITEM_RB) * w,
+            (top + 98 * u) + padConfig.dy(TouchPadConfig.ITEM_RB) * h, rbS, rbS);
+        float lbS = 42 * u * padConfig.scale(TouchPadConfig.ITEM_LB);
+        place(LB, (leftHanded ? left + 54 * u : right - 54 * u) + padConfig.dx(TouchPadConfig.ITEM_LB) * w,
+            (top + 44 * u) + padConfig.dy(TouchPadConfig.ITEM_LB) * h, lbS, lbS);
+        float rsS = 38 * u * padConfig.scale(TouchPadConfig.ITEM_RS);
+        place(RTHUMB, (leftHanded ? left + 108 * u : right - 108 * u) + padConfig.dx(TouchPadConfig.ITEM_RS) * w,
+            (top + 44 * u) + padConfig.dy(TouchPadConfig.ITEM_RS) * h, rsS, rsS);
+        // Top-left utility bar: Pause (START) and Map (BACK).
+        float stSc = padConfig.scale(TouchPadConfig.ITEM_START);
+        place(START, (leftHanded ? right - 46 * u : left + 46 * u) + padConfig.dx(TouchPadConfig.ITEM_START) * w,
+            (top + 32 * u) + padConfig.dy(TouchPadConfig.ITEM_START) * h, 46 * u * stSc, 32 * u * stSc);
+        float bkSc = padConfig.scale(TouchPadConfig.ITEM_BACK);
+        place(BACK, (leftHanded ? right - 102 * u : left + 102 * u) + padConfig.dx(TouchPadConfig.ITEM_BACK) * w,
+            (top + 32 * u) + padConfig.dy(TouchPadConfig.ITEM_BACK) * h, 46 * u * bkSc, 32 * u * bkSc);
+        // Unused in contextual mode.
+        dpadX = dpadY = -1000; dpadStep = 0;
+        place(LT, -1000, -1000, 0, 0); place(LTHUMB, -1000, -1000, 0, 0);
+        place(DPAD_UP, -1000, -1000, 0, 0); place(DPAD_DOWN, -1000, -1000, 0, 0);
+        place(DPAD_LEFT, -1000, -1000, 0, 0); place(DPAD_RIGHT, -1000, -1000, 0, 0);
+        toggleX = w / 2f; toggleY = bottom - 13 * u; toggleW = 40 * u; toggleH = 18 * u;
+    }
+
     private boolean toggleHit(float x, float y) {
         return Math.abs(x - toggleX) <= toggleW / 2 + 8 * unit && Math.abs(y - toggleY) <= toggleH / 2 + 8 * unit;   // a finger's slop
     }
 
-    /** The hide/show button: a finger that lands on it and lifts on it switches the pad. */
+    /** The hide/show button: tap hides/shows the pad; long-press (600 ms) opens the contextual layout editor. */
     private boolean toggleTouch(MotionEvent event) {
         int action = event.getActionMasked(), index = event.getActionIndex();
         if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) && toggleId < 0 &&
             toggleHit(event.getX(index), event.getY(index))) {
             toggleId = event.getPointerId(index);
-            performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            toggleLongPressed = false;
+            if (contextual && !userHidden) {
+                handler.removeCallbacks(toggleHoldTick);
+                handler.postDelayed(toggleHoldTick, 600);
+            }
+            haptic(HapticFeedbackConstants.VIRTUAL_KEY);
             return true;
         }
         if (toggleId < 0 || event.getPointerId(index) != toggleId) return action == MotionEvent.ACTION_MOVE && toggleId >= 0 && event.getPointerCount() == 1;
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) {
+            handler.removeCallbacks(toggleHoldTick);
             toggleId = -1;
-            if (toggleHit(event.getX(index), event.getY(index))) {
-                userHidden = !userHidden;
-                if (userHidden) extraShown = false;
-                releaseAll();
-                send();
+            if (!toggleLongPressed && toggleHit(event.getX(index), event.getY(index))) {
+                if (editingLayout) {
+                    saveLayoutConfig();
+                    editingLayout = false;
+                } else {
+                    userHidden = !userHidden;
+                    if (userHidden) extraShown = false;
+                    releaseAll();
+                    send();
+                }
             }
+            toggleLongPressed = false;
             return true;
         }
-        if (action == MotionEvent.ACTION_CANCEL) { toggleId = -1; return true; }
+        if (action == MotionEvent.ACTION_CANCEL) {
+            handler.removeCallbacks(toggleHoldTick);
+            toggleId = -1; toggleLongPressed = false;
+            return true;
+        }
         return action == MotionEvent.ACTION_MOVE && event.getPointerCount() == 1;
     }
 
@@ -264,7 +569,22 @@ final class TouchPad extends View {
             b.mask == LTHUMB || b.mask == RTHUMB || b.mask == BACK;
     }
 
-    private boolean visible(Button b) { return !compact || extraShown || !extraButton(b); }
+    private static boolean contextualHidden(Button b) {
+        return b.mask == LT || b.mask == LTHUMB || (b.mask & DPAD) != 0;
+    }
+
+    private boolean visible(Button b) {
+        if (contextual) {
+            if (contextualHidden(b)) return false;
+            return touchContext.isButtonInteractive(b.mask, SystemClock.uptimeMillis());
+        }
+        return !compact || extraShown || !extraButton(b);
+    }
+
+    private static boolean hitCircle(float px, float py, float cx, float cy, float r) {
+        float dx = px - cx, dy = py - cy;
+        return dx * dx + dy * dy <= r * r;
+    }
 
     private boolean moreHit(float x, float y) {
         return compact && Math.hypot(x - moreX, y - moreY) <= moreR + 8 * unit;
@@ -311,11 +631,17 @@ final class TouchPad extends View {
     /** Two buttons from one finger. The d-pad and the face buttons are both a cross of four, and a corner of
      *  either (between two arms, outside the middle) presses the two arms beside it: up+left, B+Y... 0 elsewhere. */
     private int chordAt(float x, float y) {
-        int corner = corner(x - dpadX, y - dpadY, dpadStep / 2, dpadStep * 1.5f + 6 * unit);
-        if (corner >= 0) return (corner & 1) != 0 ? ((corner & 2) != 0 ? DPAD_RIGHT | DPAD_DOWN : DPAD_RIGHT | DPAD_UP)
-            : ((corner & 2) != 0 ? DPAD_LEFT | DPAD_DOWN : DPAD_LEFT | DPAD_UP);
-        corner = corner(x - faceX, y - faceY, faceSize / 2, faceStep + faceSize / 2 + 6 * unit);
-        if (corner >= 0) return ((corner & 1) != 0 ? B : X) | ((corner & 2) != 0 ? A : Y);
+        if (!contextual) {
+            int corner = corner(x - dpadX, y - dpadY, dpadStep / 2, dpadStep * 1.5f + 6 * unit);
+            if (corner >= 0) return (corner & 1) != 0 ? ((corner & 2) != 0 ? DPAD_RIGHT | DPAD_DOWN : DPAD_RIGHT | DPAD_UP)
+                : ((corner & 2) != 0 ? DPAD_LEFT | DPAD_DOWN : DPAD_LEFT | DPAD_UP);
+        }
+        int corner = corner(x - faceX, y - faceY, faceSize / 2, faceStep + faceSize / 2 + 6 * unit);
+        if (corner >= 0) {
+            boolean right = (corner & 1) != 0;
+            int horiz = (contextual && leftHanded) ? (right ? X : B) : (right ? B : X);
+            return horiz | ((corner & 2) != 0 ? A : Y);
+        }
         return 0;
     }
 
@@ -349,6 +675,7 @@ final class TouchPad extends View {
         }
         if (!shown) return menu && menuTouch(event);
         if (toggleTouch(event)) { invalidate(); return true; }
+        if (editingLayout) return editTouch(event);
         if (userHidden) return menu && menuTouch(event);
         if (moreTouch(event)) { send(); invalidate(); return true; }
         int action = event.getActionMasked(), index = event.getActionIndex();
@@ -359,36 +686,85 @@ final class TouchPad extends View {
             Touch t = touch(-1);
             if (t == null) break;
             float x = event.getX(index), y = event.getY(index);
+            long now = SystemClock.uptimeMillis();
             t.id = event.getPointerId(index); t.startX = t.x = t.lastX = x; t.startY = t.y = t.lastY = y;
+            if (contextual && gadgetController.isAiming()) {
+                if (!aimFireOnRelease && hitCircle(x, y, aimFireX, aimFireY, aimFireR + 8 * unit)) {
+                    t.kind = KIND_AIM_PRIMARY; t.mask = 0; t.button = null;
+                    gadgetController.onAimPrimary(true);
+                    break;
+                }
+                if (hitCircle(x, y, aimSecX, aimSecY, aimSecR + 8 * unit)) {
+                    t.kind = KIND_AIM_SECONDARY; t.mask = 0; t.button = null;
+                    gadgetController.onAimSecondary(true);
+                    break;
+                }
+            }
+            if (contextual && !gadgetController.isAiming()) {
+                if (hitCircle(x, y, gadgetX, gadgetY, gadgetR + 6 * unit)) {
+                    t.kind = KIND_GADGET; t.mask = 0; t.button = null;
+                    gadgetController.onGadgetDown(x, y, now);
+                    handler.removeCallbacks(gadgetHoldTick);
+                    handler.postDelayed(gadgetHoldTick, GadgetController.AIM_HOLD_MS);
+                    break;
+                }
+                if (hitCircle(x, y, wheelX, wheelY, wheelR + 6 * unit)) {
+                    t.kind = KIND_WHEEL; t.mask = 0; t.button = null;
+                    gadgetController.onWheelDown(wheelX, wheelY);
+                    break;
+                }
+            }
             Button b = buttonAt(x, y, false);
             int chord = b == null ? chordAt(x, y) : 0;
             if (b != null || chord != 0) {
                 t.kind = KIND_BUTTON; t.button = b; t.mask = b != null ? b.mask : chord; t.plain = false;
+                if (contextual) {
+                    if (t.mask == A) diveSlide.start();
+                    else if (t.mask == LB) touchContext.onDetectiveToggle();
+                    else if ((t.mask & (X | Y | B)) != 0 || chord != 0) {
+                        touchContext.onCombatInput(now);
+                        scheduleCombatEndTick(now);
+                    }
+                }
                 if (t.mask == RT) {
-                    long now = android.os.SystemClock.uptimeMillis();
                     /* While LT aims, RT throws: quick throws never latch. */
-                    boolean aiming = false;
+                    boolean aiming = gadgetController.isAiming();
                     for (Touch o : touches) aiming |= o != t && o.id >= 0 && (o.mask & LT) != 0;
                     if (rtLatched) rtLatched = false;   // this press holds RT on until it lifts, then crouch ends
                     else if (aiming) rtUpTime = 0;
                     else if (now - rtUpTime <= LATCH_TAP_MS) { rtLatched = true; rtUpTime = 0; }
                     else t.plain = true;
-                    performHapticFeedback(rtLatched ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.VIRTUAL_KEY);
-                } else performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            } else if (x < stickSplit) {
-                t.kind = KIND_STICK; stickX = x; stickY = y; moveX = moveY = 0;
+                    haptic(rtLatched ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.VIRTUAL_KEY);
+                } else haptic(HapticFeedbackConstants.VIRTUAL_KEY);
+            } else if ((contextual && leftHanded) ? (x > stickSplit) : (x < stickSplit)) {
+                t.kind = KIND_STICK;
+                if (stickMode == STICK_FIXED) {
+                    stickX = stickHomeX; stickY = stickHomeY;
+                    float dx = (x - stickX) / stickRadius, dy = (y - stickY) / stickRadius, len = (float) Math.hypot(dx, dy);
+                    if (len > 1) { dx /= len; dy /= len; }
+                    moveX = dx; moveY = -dy;
+                } else {
+                    stickX = x; stickY = y; moveX = moveY = 0;
+                }
             } else t.kind = KIND_LOOK;
             break;
         }
-        case MotionEvent.ACTION_MOVE:
+        case MotionEvent.ACTION_MOVE: {
+            long now = SystemClock.uptimeMillis();
             for (int i = 0; i < event.getPointerCount(); ++i) {
                 Touch t = touch(event.getPointerId(i));
                 if (t == null) continue;
                 t.x = event.getX(i); t.y = event.getY(i);
                 if (t.kind == KIND_STICK) {
                     float dx = (t.x - stickX) / stickRadius, dy = (t.y - stickY) / stickRadius, len = (float) Math.hypot(dx, dy);
-                    /* Past the rim the stick follows the thumb, so turning back answers at once. */
-                    if (len > 1) { stickX += (dx - dx / len) * stickRadius; stickY += (dy - dy / len) * stickRadius; dx /= len; dy /= len; }
+                    /* Follow mode drags the base past the rim; semi-fixed and fixed modes stay anchored. */
+                    if (len > 1) {
+                        if (stickMode == STICK_FOLLOW) {
+                            stickX += (dx - dx / len) * stickRadius;
+                            stickY += (dy - dy / len) * stickRadius;
+                        }
+                        dx /= len; dy /= len;
+                    }
                     moveX = dx; moveY = -dy;
                     redraw = true;
                 } else if (t.kind == KIND_LOOK) {
@@ -399,8 +775,31 @@ final class TouchPad extends View {
                         if (len > 1) { t.startX += (dx - dx / len) * stickRadius; t.startY += (dy - dy / len) * stickRadius; dx /= len; dy /= len; }
                         lookX = dx; lookY = -dy;
                         redraw = true;
+                    } else if (directCamera) {
+                        sendDirectLook(t.x - t.lastX, t.y - t.lastY);
                     } else { lookDX += t.x - t.lastX; lookDY += t.y - t.lastY; queueFrame(); }
+                } else if (t.kind == KIND_GADGET) {
+                    boolean wasAim = gadgetController.isAiming();
+                    boolean wasCancel = gadgetController.isOverCancel();
+                    gadgetController.onGadgetMove(t.x, t.y, now);
+                    if (gadgetController.state() == GadgetController.STATE_FLICK_DONE) handler.removeCallbacks(gadgetHoldTick);
+                    if (gadgetController.isAiming() != wasAim) {
+                        touchContext.setAiming(gadgetController.isAiming());
+                        updateAimGyro(gadgetController.isAiming());
+                        redraw = true;
+                    } else if (gadgetController.isOverCancel() != wasCancel) {
+                        redraw = true;
+                    }
+                } else if (t.kind == KIND_WHEEL) {
+                    if (gadgetController.onWheelMove(t.x, t.y)) redraw = true;
                 } else if (t.kind == KIND_BUTTON && t.mask != 0 && ((t.mask & FACE) == t.mask || (t.mask & DPAD) == t.mask)) {
+                    if (contextual && t.mask == A && diveSlide.isTracking()) {
+                        if (diveSlide.update(t.x, t.y)) {
+                            haptic(HapticFeedbackConstants.CLOCK_TICK);
+                            redraw = true;
+                        }
+                        if (diveSlide.isDiving()) { t.lastX = t.x; t.lastY = t.y; continue; }
+                    }
                     /* A finger slides between the face buttons (combat: strike, counter) button to button: a
                      * pair there only from where the finger lands, so a slide from X to Y never passes X+Y (a
                      * special combo takedown). Around the d-pad it slides through the corners too. */
@@ -409,21 +808,49 @@ final class TouchPad extends View {
                     Button over = face ? buttonAt(t.x, t.y, true) : null;
                     int next = face ? (over != null ? over.mask : 0) : groupAt(DPAD, t.x, t.y);
                     if (next != 0 && next != t.mask) {
+                        if (contextual && t.mask == A) diveSlide.stop();
                         t.mask = next; t.button = button(next);
-                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        if (contextual && next == A) diveSlide.start();
+                        else if (contextual && (next & (X | Y | B)) != 0) {
+                            touchContext.onCombatInput(now);
+                            scheduleCombatEndTick(now);
+                        }
+                        haptic(HapticFeedbackConstants.VIRTUAL_KEY);
                         redraw = true;
                     }
                 }
                 t.lastX = t.x; t.lastY = t.y;
             }
             break;
+        }
         case MotionEvent.ACTION_UP: case MotionEvent.ACTION_POINTER_UP: {
             Touch t = touch(event.getPointerId(index));
             if (t != null) {
+                long now = SystemClock.uptimeMillis();
                 if (t.kind == KIND_STICK) moveX = moveY = 0;
-                else if (t.kind == KIND_LOOK && minigame) lookX = lookY = 0;
+                else if (t.kind == KIND_LOOK) {
+                    if (minigame) lookX = lookY = 0;
+                    else if (directCamera && lookInertia > 0f && (directVelX != 0f || directVelY != 0f)) {
+                        lastDirectNanos = 0L;
+                        queueFrame();
+                    }
+                }
+                else if (t.kind == KIND_GADGET) {
+                    handler.removeCallbacks(gadgetHoldTick);
+                    gadgetController.onGadgetUp(now);
+                    touchContext.setAiming(false);
+                    updateAimGyro(false);
+                } else if (t.kind == KIND_WHEEL) {
+                    gadgetController.onWheelUp(now);
+                } else if (t.kind == KIND_AIM_PRIMARY) {
+                    gadgetController.onAimPrimary(false);
+                } else if (t.kind == KIND_AIM_SECONDARY) {
+                    gadgetController.onAimSecondary(false);
+                } else if (t.kind == KIND_BUTTON && contextual && t.mask == A) {
+                    diveSlide.stop();
+                }
                 if (t.kind != KIND_LOOK || minigame) redraw = true;
-                if (t.plain && t.mask == RT) rtUpTime = android.os.SystemClock.uptimeMillis();
+                if (t.plain && t.mask == RT) rtUpTime = now;
                 t.id = -1; t.button = null; t.mask = 0;
             }
             break;
@@ -578,39 +1005,164 @@ final class TouchPad extends View {
         }
     }
 
-    /** The launcher's touch_layout (PORT_OPTION_TOUCH_LAYOUT): "complete" keeps every button, else compact. */
-    private static boolean compactLayout() {
+    /** The launcher's touch_layout (PORT_OPTION_TOUCH_LAYOUT): contextual (default), compact or complete. */
+    private static int layoutMode() {
         String value = android.system.Os.getenv("PORT_OPTION_TOUCH_LAYOUT");
-        return value == null || !"complete".equalsIgnoreCase(value.trim());
+        if (value == null) return LAYOUT_CONTEXTUAL;
+        String v = value.trim();
+        if ("complete".equalsIgnoreCase(v)) return LAYOUT_COMPLETE;
+        if ("compact".equalsIgnoreCase(v)) return LAYOUT_COMPACT;
+        return LAYOUT_CONTEXTUAL;
     }
 
-    /** The camera stick from the finger's speed: about 3 units a frame turns at full tilt (at 100%). Full tilt is the
-     *  game's top turn rate, which the launcher's camera_sensitivity sets for every controller (BmInput.ini,
-     *  ArkhamConfig.cameraSpeed), so an ordinary swipe reaches it. */
-    private void stepLook() {
+    /** PORT_OPTION_TOUCH_AIM_FIRE: "release" fires on lift, else separate aim fire buttons. */
+    private static boolean aimFireOnRelease() {
+        String value = android.system.Os.getenv("PORT_OPTION_TOUCH_AIM_FIRE");
+        return value != null && "release".equalsIgnoreCase(value.trim());
+    }
+
+    /** PORT_OPTION_TOUCH_COMBAT_DIM, percent 0-100; 25 when unset. */
+    private static float combatDimAlpha() {
+        try {
+            String value = android.system.Os.getenv("PORT_OPTION_TOUCH_COMBAT_DIM");
+            int percent = value == null ? 25 : Integer.parseInt(value.trim());
+            return Math.max(0, Math.min(100, percent)) / 100f;
+        } catch (NumberFormatException e) {
+            return 0.25f;
+        }
+    }
+
+    /** PORT_OPTION_TOUCH_BUTTON_SPACING, percent 85-125; 100 when unset. */
+    private static float buttonSpacing() {
+        try {
+            String value = android.system.Os.getenv("PORT_OPTION_TOUCH_BUTTON_SPACING");
+            int percent = value == null ? 100 : Integer.parseInt(value.trim());
+            return Math.max(85, Math.min(125, percent)) / 100f;
+        } catch (NumberFormatException e) {
+            return 1f;
+        }
+    }
+
+    private static boolean leftHanded() {
+        String value = android.system.Os.getenv("PORT_OPTION_TOUCH_LEFT_HANDED");
+        return value != null && ("1".equals(value) || "true".equalsIgnoreCase(value));
+    }
+
+    private static boolean hapticsEnabled() {
+        String value = android.system.Os.getenv("PORT_OPTION_TOUCH_HAPTICS");
+        return value == null || (!"0".equals(value) && !"false".equalsIgnoreCase(value));
+    }
+
+    /** PORT_OPTION_TOUCH_STICK_MODE: "anchored" (semi-fixed, default), "follow" (floating) or "fixed". */
+    private static int stickMode() {
+        String value = android.system.Os.getenv("PORT_OPTION_TOUCH_STICK_MODE");
+        if (value == null) return STICK_ANCHORED;
+        String v = value.trim();
+        if ("follow".equalsIgnoreCase(v)) return STICK_FOLLOW;
+        if ("fixed".equalsIgnoreCase(v)) return STICK_FIXED;
+        return STICK_ANCHORED;
+    }
+
+    /** PORT_OPTION_TOUCH_CAMERA_MODE: "direct" (1:1 mobile-shooter mouse look, default) or "stick". */
+    private static boolean directCamera() {
+        String value = android.system.Os.getenv("PORT_OPTION_TOUCH_CAMERA_MODE");
+        return value == null || !"stick".equalsIgnoreCase(value.trim());
+    }
+
+    /** PORT_OPTION_TOUCH_LOOK_INERTIA, percent 0-100; 0 when unset (crisp mobile-shooter stop). */
+    private static float lookInertia() {
+        try {
+            String value = android.system.Os.getenv("PORT_OPTION_TOUCH_LOOK_INERTIA");
+            int percent = value == null ? 0 : Integer.parseInt(value.trim());
+            return Math.max(0, Math.min(100, percent)) / 100f;
+        } catch (NumberFormatException e) {
+            return 0f;
+        }
+    }
+
+    private static boolean aimGyroEnabled() {
+        String value = android.system.Os.getenv("PORT_OPTION_TOUCH_AIM_GYRO");
+        return value != null && ("1".equals(value) || "true".equalsIgnoreCase(value));
+    }
+
+    /** PORT_OPTION_TOUCH_GYRO_SENSITIVITY, percent 25-200; 100 when unset. */
+    private static float gyroSensitivity() {
+        try {
+            String value = android.system.Os.getenv("PORT_OPTION_TOUCH_GYRO_SENSITIVITY");
+            int percent = value == null ? 100 : Integer.parseInt(value.trim());
+            return Math.max(25, Math.min(200, percent)) / 100f;
+        } catch (NumberFormatException e) {
+            return 1f;
+        }
+    }
+
+    /** Direct 1:1 mobile-shooter camera: sends raw relative mouse deltas with zero deadzone or acceleration. */
+    private void sendDirectLook(float dx, float dy) {
+        int w = getWidth(), h = getHeight();
+        if (w <= 0 || h <= 0) return;
+        float scale = 0.55f * lookSensitivity;
+        float rx = clamp((dx / w) * scale);
+        float ry = clamp((dy / h) * scale * lookVertical * (lookInvertY ? -1f : 1f));
+        if (rx != 0f || ry != 0f) {
+            GameActivity.nativePointer(rx, ry, true);
+            if (lookInertia > 0f) {
+                directVelX = directVelX * 0.5f + rx * 0.5f;
+                directVelY = directVelY * 0.5f + ry * 0.5f;
+            }
+        }
+    }
+
+    /** The camera stick from the finger's velocity (stick mode), or release inertia decay (direct mode). */
+    private void stepLook(long timeNanos) {
         if (minigame) return;   // the camera finger sets the stick itself
-        boolean looking = false;
+        boolean looking = gadgetController.isAiming();
         for (Touch t : touches) looking |= t.id >= 0 && t.kind == KIND_LOOK;
-        float scale = lookSensitivity / (4.5f * unit);
-        float targetX = clamp(lookDX * scale), targetY = clamp(-lookDY * scale * lookVertical);
-        if (lookInvertY) targetY = -targetY;
+        if (directCamera) {
+            if (looking || lookInertia <= 0f) {
+                directVelX = directVelY = 0f; lastDirectNanos = 0L;
+                return;
+            }
+            float dt = (lastDirectNanos > 0L && timeNanos > lastDirectNanos)
+                ? (timeNanos - lastDirectNanos) * 1e-9f : (1f / 60f);
+            lastDirectNanos = timeNanos;
+            dt = Math.max(0.004f, Math.min(0.050f, dt));
+            float decay = (float) Math.pow(0.08 + 0.82 * lookInertia, dt * 60f);
+            directVelX *= decay; directVelY *= decay;
+            if (Math.hypot(directVelX, directVelY) < 0.0005f) {
+                directVelX = directVelY = 0f;
+                return;
+            }
+            GameActivity.nativePointer(directVelX, directVelY, true);
+            queueFrame();
+            return;
+        }
+        float dx = lookDX, dy = lookDY;
         lookDX = lookDY = 0;
-        float keep = looking ? 0.3f : 0.2f;   // light smoothing: the stick follows the finger within a frame or two
-        lookX = lookX * keep + targetX * (1 - keep);
-        lookY = lookY * keep + targetY * (1 - keep);
-        if (Math.abs(lookX) < 0.01f) lookX = 0;
-        if (Math.abs(lookY) < 0.01f) lookY = 0;
+        boolean keepGoing = touchCamera.step(timeNanos, dx, dy, unit, lookSensitivity, lookVertical,
+            lookInvertY, looking, lookInertia);
+        lookX = touchCamera.x();
+        lookY = touchCamera.y();
         send();
-        if (looking || lookX != 0 || lookY != 0) queueFrame();
+        if (keepGoing) queueFrame();
     }
 
     private static float clamp(float v) { return v > 1 ? 1 : v < -1 ? -1 : v; }
 
     private void send() {
-        int mask = rtLatched ? RT : 0;
-        for (Touch t : touches) if (t.id >= 0) mask |= t.mask;
-        int lx = Math.round(moveX * 32767), ly = Math.round(moveY * 32767);
-        int rx = Math.round(lookX * 32767), ry = Math.round(lookY * 32767);
+        long now = SystemClock.uptimeMillis();
+        int mask = 0;
+        int lx = 0, ly = 0, rx = 0, ry = 0;
+        if (!editingLayout) {
+            mask = rtLatched ? RT : 0;
+            for (Touch t : touches) if (t.id >= 0) mask |= t.mask;
+            if (contextual) {
+                mask |= pulseQueue.maskAt(now);
+                mask |= gadgetController.heldMask();
+                if (diveSlide.isDiving()) mask |= RT;
+            }
+            lx = Math.round(moveX * 32767); ly = Math.round(moveY * 32767);
+            rx = Math.round(lookX * 32767); ry = Math.round(lookY * 32767);
+        }
         boolean active = shown && !userHidden;
         if (active == sentActive && mask == sentButtons && lx == sentLX && ly == sentLY && rx == sentRX && ry == sentRY) return;
         sentActive = active; sentButtons = mask; sentLX = lx; sentLY = ly; sentRX = rx; sentRY = ry;
@@ -624,8 +1176,13 @@ final class TouchPad extends View {
         if (!shown) return;
         drawToggle(canvas);
         if (userHidden) return;
+        long now = SystemClock.uptimeMillis();
         int held = rtLatched ? RT : 0;
         for (Touch t : touches) if (t.id >= 0) held |= t.mask;
+        if (contextual) {
+            held |= pulseQueue.maskAt(now) | gadgetController.heldMask();
+            if (diveSlide.isDiving()) held |= RT;
+        }
         // Move stick: its base where the thumb holds it, or a faint home position.
         boolean stickHeld = false;
         for (Touch t : touches) stickHeld |= t.id >= 0 && t.kind == KIND_STICK;
@@ -646,25 +1203,264 @@ final class TouchPad extends View {
             paint.setStyle(Paint.Style.FILL); paintColor(0xA0FFFFFF);
             canvas.drawCircle(t.startX + lookX * stickRadius, t.startY - lookY * stickRadius, stickRadius * 0.45f, paint);
         }
-        for (Button b : buttons) if (visible(b)) drawButton(canvas, b, (held & b.mask) != 0);
+        for (Button b : buttons) {
+            if (contextual && editingLayout) {
+                if (!contextualHidden(b)) drawButton(canvas, b, false, 1f);
+                continue;
+            }
+            if (!visible(b)) continue;
+            float alpha = contextual ? touchContext.buttonAlpha(b.mask, now) : 1f;
+            if (alpha > 0.001f) drawButton(canvas, b, (held & b.mask) != 0, alpha);
+        }
         if (rtLatched) {   // a dot under RT: crouch stays on
             Button rt = button(RT);
             paint.setStyle(Paint.Style.FILL); paintColor(0xE0FFFFFF);
             canvas.drawCircle(rt.x, rt.y + rt.h / 2 + 7 * unit, 3.5f * unit, paint);
         }
         /* Faint dots in the corners between face buttons: a finger there presses both. */
-        paint.setStyle(Paint.Style.FILL); paintColor(0x40FFFFFF);
+        float chordAlpha = contextual && gadgetController.isAiming() ? 0.12f : 1f;
+        paint.setStyle(Paint.Style.FILL); paintColor(0x40FFFFFF, chordAlpha);
         for (int[] pair : FACE_PAIRS) {
             Button p = button(pair[0]), q = button(pair[1]);
             canvas.drawCircle((p.x + q.x) / 2, (p.y + q.y) / 2, 2.5f * unit, paint);
         }
         if (compact) drawMore(canvas);
+        if (contextual) drawContextualOverlays(canvas, held);
+        if (editingLayout) drawEditOverlay(canvas);
     }
 
     /** Paint a colour with the launcher's opacity applied to its own alpha. */
     private void paintColor(int argb) {
+        paintColor(argb, 1f);
+    }
+
+    private void paintColor(int argb, float extraAlpha) {
         paint.setColor(argb);
-        if (controlOpacity != 1f) paint.setAlpha(Math.round((argb >>> 24) * controlOpacity));
+        float mult = controlOpacity * extraAlpha;
+        if (mult != 1f) paint.setAlpha(Math.round((argb >>> 24) * mult));
+    }
+
+    private void drawContextualOverlays(Canvas canvas, int held) {
+        boolean aiming = gadgetController.isAiming();
+        // Dive Bomb slide target while holding A or gliding natively.
+        if (diveSlide.isTracking() || touchContext.isGliding()) {
+            boolean diving = diveSlide.isDiving();
+            float tx = diveSlide.targetX(), ty = diveSlide.targetY(), tr = diveSlide.targetRadius();
+            paint.setStyle(Paint.Style.FILL); paintColor(diving ? 0xC03C82E0 : 0x55000000);
+            canvas.drawCircle(tx, ty, tr, paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit);
+            paintColor(diving ? 0xFFFFFFFF : 0xB0FFFFFF);
+            canvas.drawCircle(tx, ty, tr, paint);
+            paintColor(0xFFFFFFFF);
+            TouchPadIcons.drawButtonIcon(canvas, paint, path, rect, RT, tx, ty, tr, unit);
+        }
+        // Main GADGET button (always crisp while aiming or idle).
+        boolean gadgetPressed = gadgetController.state() != GadgetController.STATE_IDLE;
+        paint.setStyle(Paint.Style.FILL); paintColor(gadgetPressed ? 0xB0A9C1DD : 0x48000000);
+        canvas.drawCircle(gadgetX, gadgetY, gadgetR, paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.2f * unit);
+        paintColor(aiming ? 0xFFFFFFFF : 0xC0A9C1DD);
+        canvas.drawCircle(gadgetX, gadgetY, gadgetR, paint);
+        paintColor(gadgetPressed ? 0xFFFFFFFF : 0xE0E6F0FF);
+        TouchPadIcons.drawBatarang(canvas, paint, path, gadgetX, gadgetY, gadgetR, unit);
+        // 8-sector wheel trigger button (dimmed during aim).
+        float wheelAlpha = aiming ? 0.15f : 1f;
+        boolean wheelOpen = gadgetController.isWheelOpen();
+        paint.setStyle(Paint.Style.FILL); paintColor(wheelOpen ? 0xA0A9C1DD : 0x38000000, wheelAlpha);
+        canvas.drawCircle(wheelX, wheelY, wheelR, paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit);
+        paintColor(0x90FFFFFF, wheelAlpha);
+        canvas.drawCircle(wheelX, wheelY, wheelR, paint);
+        paintColor(wheelOpen ? 0xFFFFFFFF : 0xC0FFFFFF, wheelAlpha);
+        TouchPadIcons.drawWheelGlyph(canvas, paint, wheelX, wheelY, wheelR, unit);
+        // Aim overlays: left-side fire buttons (RT primary + RB secondary) and cancel zone (for fire-on-release).
+        if (aiming || editingLayout) {
+            if (!aimFireOnRelease) {
+                boolean pHeld = (held & RT) != 0;
+                paint.setStyle(Paint.Style.FILL); paintColor(pHeld ? 0xC0E0453A : 0x60000000);
+                canvas.drawCircle(aimFireX, aimFireY, aimFireR, paint);
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.4f * unit);
+                paintColor(0xE0FF8C7A);
+                canvas.drawCircle(aimFireX, aimFireY, aimFireR, paint);
+                paintColor(0xFFFFFFFF);
+                TouchPadIcons.drawReticle(canvas, paint, aimFireX, aimFireY, aimFireR, unit);
+            } else {
+                boolean over = gadgetController.isOverCancel();
+                paint.setStyle(Paint.Style.FILL); paintColor(over ? 0xC0E0453A : 0x55000000);
+                canvas.drawCircle(cancelX, cancelY, cancelR, paint);
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit);
+                paintColor(over ? 0xFFFFFFFF : 0xB0FF8C7A);
+                canvas.drawCircle(cancelX, cancelY, cancelR, paint);
+                paintColor(0xFFFFFFFF);
+                TouchPadIcons.drawCancel(canvas, paint, cancelX, cancelY, cancelR, unit);
+            }
+            boolean sHeld = (held & RB) != 0;
+            paint.setStyle(Paint.Style.FILL); paintColor(sHeld ? 0xC03C82E0 : 0x55000000);
+            canvas.drawCircle(aimSecX, aimSecY, aimSecR, paint);
+            paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit);
+            paintColor(0xE08FB2D9);
+            canvas.drawCircle(aimSecX, aimSecY, aimSecR, paint);
+            paintColor(0xFFFFFFFF);
+            TouchPadIcons.drawButtonIcon(canvas, paint, path, rect, Y, aimSecX, aimSecY, aimSecR * 0.9f, unit);
+        }
+        if (wheelOpen) drawWheelOverlay(canvas);
+    }
+
+    private void drawWheelOverlay(Canvas canvas) {
+        float cx = gadgetController.wheelCenterX(), cy = gadgetController.wheelCenterY();
+        float outerR = 66 * unit, innerR = 20 * unit;
+        int active = gadgetController.wheelSector();
+        paint.setStyle(Paint.Style.FILL); paintColor(0x700A0E13);
+        canvas.drawCircle(cx, cy, outerR, paint);
+        if (active >= 0) {
+            rect.set(cx - outerR, cy - outerR, cx + outerR, cy + outerR);
+            float startDeg = -90f - 22.5f + active * 45f;
+            paint.setStyle(Paint.Style.FILL); paintColor(0x90A9C1DD);
+            canvas.drawArc(rect, startDeg, 45f, true, paint);
+        }
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.6f * unit); paintColor(0x80FFFFFF);
+        canvas.drawCircle(cx, cy, outerR, paint);
+        canvas.drawCircle(cx, cy, innerR, paint);
+        for (int i = 0; i < 8; ++i) {
+            double rad = Math.toRadians(-90.0 - 22.5 + i * 45.0);
+            float cos = (float) Math.cos(rad), sin = (float) Math.sin(rad);
+            canvas.drawLine(cx + cos * innerR, cy + sin * innerR, cx + cos * outerR, cy + sin * outerR, paint);
+        }
+        paint.setStyle(Paint.Style.FILL); paintColor(0xD00A0E13);
+        canvas.drawCircle(cx, cy, innerR - unit, paint);
+    }
+
+    /** Visual layout editor touch handler: top toolbar (Reset / - / + / OK) + drag any control. */
+    private boolean editTouch(MotionEvent event) {
+        int action = event.getActionMasked(), index = event.getActionIndex();
+        float x = event.getX(index), y = event.getY(index);
+        if (action == MotionEvent.ACTION_DOWN) {
+            int barHit = editToolbarHit(x, y);
+            if (barHit >= 0) {
+                haptic(HapticFeedbackConstants.VIRTUAL_KEY);
+                if (barHit == 0) { // Reset
+                    padConfig.reset();
+                    layoutControls(getWidth(), getHeight());
+                } else if (barHit == 1) { // Shrink
+                    padConfig.adjustScale(editSelected, -0.10f);
+                    layoutControls(getWidth(), getHeight());
+                } else if (barHit == 2) { // Enlarge
+                    padConfig.adjustScale(editSelected, 0.10f);
+                    layoutControls(getWidth(), getHeight());
+                } else if (barHit == 3) { // Save & Done
+                    saveLayoutConfig();
+                    editingLayout = false;
+                    send();
+                }
+                invalidate();
+                return true;
+            }
+            int item = editItemAt(x, y);
+            if (item >= 0) {
+                editSelected = item;
+                editPointerId = event.getPointerId(index);
+                editLastX = x; editLastY = y;
+                haptic(HapticFeedbackConstants.VIRTUAL_KEY);
+                invalidate();
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_MOVE && editPointerId >= 0) {
+            int pi = event.findPointerIndex(editPointerId);
+            if (pi >= 0 && getWidth() > 0 && getHeight() > 0) {
+                float nx = event.getX(pi), ny = event.getY(pi);
+                padConfig.nudge(editSelected, (nx - editLastX) / getWidth(), (ny - editLastY) / getHeight());
+                editLastX = nx; editLastY = ny;
+                layoutControls(getWidth(), getHeight());
+                invalidate();
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            editPointerId = -1;
+            return true;
+        }
+        return true;
+    }
+
+    private int editItemAt(float x, float y) {
+        float slop = 10 * unit;
+        if (hitCircle(x, y, gadgetX, gadgetY, gadgetR + slop)) return TouchPadConfig.ITEM_GADGET;
+        if (hitCircle(x, y, wheelX, wheelY, wheelR + slop)) return TouchPadConfig.ITEM_WHEEL;
+        if (!aimFireOnRelease && hitCircle(x, y, aimFireX, aimFireY, aimFireR + slop)) return TouchPadConfig.ITEM_AIM_FIRE;
+        if (hitCircle(x, y, aimSecX, aimSecY, aimSecR + slop)) return TouchPadConfig.ITEM_AIM_SEC;
+        if (hitCircle(x, y, faceX, faceY, faceStep + faceSize * 0.55f)) return TouchPadConfig.ITEM_FACE;
+        if (hitCircle(x, y, stickHomeX, stickHomeY, stickRadius + slop)) return TouchPadConfig.ITEM_STICK;
+        int[] masks = {RT, RB, LB, RTHUMB, START, BACK};
+        int[] items = {TouchPadConfig.ITEM_RT, TouchPadConfig.ITEM_RB, TouchPadConfig.ITEM_LB,
+            TouchPadConfig.ITEM_RS, TouchPadConfig.ITEM_START, TouchPadConfig.ITEM_BACK};
+        for (int i = 0; i < masks.length; ++i) {
+            Button b = button(masks[i]);
+            if (b != null && b.hit(x, y, slop)) return items[i];
+        }
+        return -1;
+    }
+
+    private float editBarTop() { return safeTop + 12 * unit; }
+    private float editBarH() { return 34 * unit; }
+
+    /** Returns 0=Reset, 1=-, 2=+, 3=OK, or -1 outside the floating top toolbar. */
+    private int editToolbarHit(float x, float y) {
+        float cx = getWidth() / 2f, top = editBarTop(), h = editBarH();
+        if (y < top - 6 * unit || y > top + h + 6 * unit) return -1;
+        float w = 310 * unit, left = cx - w / 2f;
+        if (x < left || x > left + w) return -1;
+        float rel = (x - left) / unit;
+        if (rel < 68) return 0;      // Reset
+        if (rel < 108) return 1;     // -
+        if (rel >= 202 && rel < 242) return 2; // +
+        if (rel >= 242) return 3;    // OK
+        return -1;
+    }
+
+    private void drawEditOverlay(Canvas canvas) {
+        // Highlight ring around selected item.
+        float hx = 0, hy = 0, hr = 0;
+        switch (editSelected) {
+        case TouchPadConfig.ITEM_STICK: hx = stickHomeX; hy = stickHomeY; hr = stickRadius + 6 * unit; break;
+        case TouchPadConfig.ITEM_FACE: hx = faceX; hy = faceY; hr = faceStep + faceSize * 0.55f; break;
+        case TouchPadConfig.ITEM_GADGET: hx = gadgetX; hy = gadgetY; hr = gadgetR + 6 * unit; break;
+        case TouchPadConfig.ITEM_WHEEL: hx = wheelX; hy = wheelY; hr = wheelR + 6 * unit; break;
+        case TouchPadConfig.ITEM_AIM_FIRE: hx = aimFireX; hy = aimFireY; hr = aimFireR + 6 * unit; break;
+        case TouchPadConfig.ITEM_AIM_SEC: hx = aimSecX; hy = aimSecY; hr = aimSecR + 6 * unit; break;
+        default: {
+            int mask = editSelected == TouchPadConfig.ITEM_RT ? RT : editSelected == TouchPadConfig.ITEM_RB ? RB
+                : editSelected == TouchPadConfig.ITEM_LB ? LB : editSelected == TouchPadConfig.ITEM_RS ? RTHUMB
+                : editSelected == TouchPadConfig.ITEM_START ? START : BACK;
+            Button b = button(mask);
+            if (b != null) { hx = b.x; hy = b.y; hr = Math.max(b.w, b.h) * 0.6f + 6 * unit; }
+            break;
+        }
+        }
+        if (hr > 0) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(2.6f * unit);
+            paint.setColor(0xFF66D9FF);
+            canvas.drawCircle(hx, hy, hr, paint);
+        }
+        // Top floating editor toolbar: [Reset] [ - ] [ Label 100% ] [ + ] [ OK ]
+        float cx = getWidth() / 2f, top = editBarTop(), h = editBarH(), w = 310 * unit, left = cx - w / 2f;
+        rect.set(left, top, left + w, top + h);
+        paint.setStyle(Paint.Style.FILL); paint.setColor(0xE0101620);
+        canvas.drawRoundRect(rect, 10 * unit, 10 * unit, paint);
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1.8f * unit); paint.setColor(0xFF66D9FF);
+        canvas.drawRoundRect(rect, 10 * unit, 10 * unit, paint);
+        float textY = top + h * 0.66f;
+        paint.setStyle(Paint.Style.FILL); paint.setTextSize(12.5f * unit);
+        paint.setColor(0xFFFF9E8A); canvas.drawText("Reset", left + 34 * unit, textY, paint);
+        paint.setColor(0xFFFFFFFF); paint.setTextSize(17 * unit);
+        canvas.drawText("−", left + 88 * unit, textY + 1 * unit, paint);
+        canvas.drawText("+", left + 222 * unit, textY + 1 * unit, paint);
+        paint.setTextSize(12 * unit); paint.setColor(0xFF66D9FF);
+        String info = TouchPadConfig.LABELS[editSelected] + " " + Math.round(padConfig.scale(editSelected) * 100f) + "%";
+        canvas.drawText(info, left + 155 * unit, textY, paint);
+        paint.setTextSize(13 * unit); paint.setColor(0xFF9FD59A);
+        canvas.drawText("OK ✓", left + 276 * unit, textY, paint);
     }
 
     /** Compact mode's +: it reveals or hides the D-pad, stick clicks and Back that sit around it. */
@@ -701,17 +1497,25 @@ final class TouchPad extends View {
         paint.setStrokeCap(Paint.Cap.BUTT); paint.setStrokeJoin(Paint.Join.MITER);
     }
 
-    private void drawButton(Canvas canvas, Button b, boolean pressed) {
-        int fill = pressed ? (b.face ? (b.color & 0x00FFFFFF) | 0xC0000000 : 0x90FFFFFF) : 0x38000000;
-        paint.setStyle(Paint.Style.FILL); paintColor(fill);
-        if (b.round) canvas.drawCircle(b.x, b.y, b.w / 2, paint);
+    private void drawButton(Canvas canvas, Button b, boolean pressed, float alpha) {
+        boolean isRound = b.round || (contextual && (b.mask == RT || b.mask == RB || b.mask == LB));
+        boolean activeTint = contextual && ((b.mask == LB && touchContext.isDetectiveActive())
+            || (b.mask == RT && touchContext.isCrouched()));
+        int fill = pressed ? (b.face ? (b.color & 0x00FFFFFF) | 0xC0000000 : 0x90FFFFFF)
+            : activeTint ? 0x603C82E0 : 0x38000000;
+        paint.setStyle(Paint.Style.FILL); paintColor(fill, alpha);
+        if (isRound) canvas.drawCircle(b.x, b.y, b.w / 2, paint);
         else { rect.set(b.x - b.w / 2, b.y - b.h / 2, b.x + b.w / 2, b.y + b.h / 2); canvas.drawRoundRect(rect, 8 * unit, 8 * unit, paint); }
         paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2 * unit);
-        paintColor(b.face ? (b.color & 0x00FFFFFF) | 0xB0000000 : 0x80FFFFFF);
-        if (b.round) canvas.drawCircle(b.x, b.y, b.w / 2, paint);
+        paintColor(b.face ? (b.color & 0x00FFFFFF) | 0xB0000000 : activeTint ? 0xD08FB2D9 : 0x80FFFFFF, alpha);
+        if (isRound) canvas.drawCircle(b.x, b.y, b.w / 2, paint);
         else canvas.drawRoundRect(rect, 8 * unit, 8 * unit, paint);
         paint.setStyle(Paint.Style.FILL);
-        paintColor(pressed ? 0xFFFFFFFF : b.face ? (b.color & 0x00FFFFFF) | 0xD0000000 : 0xB0FFFFFF);
+        paintColor(pressed ? 0xFFFFFFFF : b.face ? (b.color & 0x00FFFFFF) | 0xD0000000 : activeTint ? 0xFFFFFFFF : 0xB0FFFFFF, alpha);
+        if (contextual) {
+            TouchPadIcons.drawButtonIcon(canvas, paint, path, rect, b.mask, b.x, b.y, Math.min(b.w, b.h) / 2f, unit);
+            return;
+        }
         float size = b.label.length() > 2 ? 11 * unit : b.face ? 24 * unit : 15 * unit;
         paint.setTextSize(size);
         canvas.drawText(b.label, b.x, b.y + size * 0.36f, paint);
