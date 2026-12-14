@@ -5,6 +5,10 @@ original 32-bit x86 executable and its DLLs to C, compiling that C for AArch64 w
 an Android Win32 / Direct3D 9 compatibility host. Direct3D 9 runs on Vulkan through DXVK, on the device's driver
 or a bundled Mesa Turnip. No x86 emulator runs on the phone.
 
+> **The original port.** This repository is the original Batman: Arkham City Android port, and its official builds
+> are published only on its [Releases](https://github.com/Plastiquewind/BatmanArkhamCityRecomp/releases) page.
+> Builds from forks are made and supported by their authors, not by this project.
+
 > **Work in progress.** The port is under active development. Expect bugs, missing pieces and changes between
 > builds.
 
