@@ -606,7 +606,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 "Die Spieleinstellungen konnten nicht vorbereitet werden: ", "Nie udało się przygotować ustawień gry: ") + error.getMessage());
             return;
         }
-        int error = nativePostfx(launcherFlag("fsr1", portPreferences.getBoolean("fsr1", false)),
+        boolean sgsr1 = launcherFlag("sgsr1", portPreferences.getBoolean("sgsr1", false));
+        try {
+            android.system.Os.setenv("VOID_SGSR1", sgsr1 ? "1" : "0", true);
+        } catch (android.system.ErrnoException ignored) { }
+        int error = nativePostfx(!sgsr1 && launcherFlag("fsr1", portPreferences.getBoolean("fsr1", false)),
             launcherFlag("antialias", portPreferences.getBoolean("antialias", false)));
         /* The benchmark map instead of the frontend (am start ... --ez benchmark true):
          * the URL lives in native code (port_game.h); here only the switch. */

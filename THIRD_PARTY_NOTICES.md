@@ -103,6 +103,14 @@ samples and float constants. Source: <https://github.com/GPUOpen-Effects/Fidelit
 `a21ffb8f6c13233ba336352bdff293894c706575`, MIT licence in `ext/android-win32-d3d9-host/reference/fsr1/FSR1-MIT.txt`,
 included in the APK.
 
+## Qualcomm Snapdragon Game Super Resolution
+
+The optional SGSR1 upscaler uses Qualcomm's spatial kernel (12-tap Lanczos-like scaling with
+adaptive sharpening), reworked in neighbor-explicit form as Shader Model 3 assembly by
+tools/build_sgsr1_shader.py in the host. Source: https://github.com/SnapdragonGameStudios/snapdragon-gsr
+sgsr/v1, BSD 3-clause licence in ext/android-win32-d3d9-host/reference/sgsr1/SGSR1-BSD3.txt,
+included in the APK.
+
 ## HLSL compiler (vkd3d-shader)
 
 Shaders that no cache holds, such as the materials of mods, are compiled on the device by

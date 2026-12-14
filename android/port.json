@@ -482,6 +482,24 @@
       }
     },
     {
+      "key": "sgsr1",
+      "page": "display",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "Snapdragon Game Super Resolution (GSR 1.0)",
+        "ru": "Snapdragon Game Super Resolution (GSR 1.0)",
+        "de": "Snapdragon Game Super Resolution (GSR 1.0)",
+        "pl": "Snapdragon Game Super Resolution (GSR 1.0)"
+      },
+      "hint": {
+        "en": "One-pass spatial upscaling with sharpening, made for mobile GPUs. On Snapdragon it usually looks similar to FSR 1.0 at a lower GPU cost, and it works on other GPUs too. Best paired with a lower game resolution. If both upscaling options are on, this one wins.",
+        "ru": "Пространственное масштабирование в один проход с усилением резкости, созданное для мобильных GPU. На Snapdragon обычно выглядит похоже на FSR 1.0 при меньшей нагрузке на GPU и работает на других GPU. Лучше всего работает с пониженным разрешением игры. Если включены оба варианта масштабирования, этот имеет приоритет.",
+        "de": "Räumliches Upscaling in einem Durchgang mit Schärfen, für mobile GPUs gemacht. Auf Snapdragon sieht es meist ähnlich wie FSR 1.0 aus, kostet aber weniger GPU-Leistung, und es funktioniert auch auf anderen GPUs. Am besten mit niedrigerer Spielauflösung. Wenn beide Optionen an sind, gewinnt diese hier.",
+        "pl": "Przestrzenne skalowanie w jednym przebiegu z wyostrzaniem, stworzone dla mobilnych GPU. Na Snapdragon zwykle wygląda podobnie do FSR 1.0 przy niższym koszcie GPU i działa także na innych GPU. Najlepiej działa z obniżoną rozdzielczością gry. Jeśli obie opcje skalowania są włączone, ta ma pierwszeństwo."
+      }
+    },
+    {
       "key": "antialias",
       "page": "display",
       "type": "bool",
