@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "app": {
-    "github": "Plastiquewind/BatmanArkhamCityRecomp",
+    "github": "FacundoAguinaga/BatmanArkhamCityRecomp",
     "label": "Batman: Arkham City",
     "iconLabel": "Arkham City",
     "title": "Batman: Arkham City",
@@ -11,7 +11,8 @@
       "en",
       "ru",
       "de",
-      "pl"
+      "pl",
+      "es"
     ],
     "hooks": "com.arkhamrecomp.port.LauncherHooks",
     "allFilesAccess": true,
@@ -26,7 +27,8 @@
           "en": "Third-party components",
           "ru": "Сторонние компоненты",
           "de": "Komponenten Dritter",
-          "pl": "Komponenty zewnętrzne"
+          "pl": "Komponenty zewnętrzne",
+          "es": "Componentes de terceros"
         }
       },
       {
@@ -35,7 +37,8 @@
           "en": "GNU GPL 3.0: this port",
           "ru": "GNU GPL 3.0: этот порт",
           "de": "GNU GPL 3.0: dieser Port",
-          "pl": "GNU GPL 3.0: ten port"
+          "pl": "GNU GPL 3.0: ten port",
+          "es": "GNU GPL 3.0: este port"
         }
       },
       {
@@ -52,7 +55,8 @@
           "en": "x87 sliding window (NFSU2 recompiled, MIT)",
           "ru": "Скользящее окно x87 (NFSU2 recompiled, MIT)",
           "de": "x87-Gleitfenster (NFSU2 recompiled, MIT)",
-          "pl": "Przesuwne okno x87 (NFSU2 recompiled, MIT)"
+          "pl": "Przesuwne okno x87 (NFSU2 recompiled, MIT)",
+          "es": "Ventana deslizante x87 (NFSU2 recompiled, MIT)"
         }
       },
       {
@@ -60,7 +64,17 @@
         "title": "AMD FidelityFX FSR1 (MIT)"
       },
       "native-licenses/"
-    ]
+    ],
+    "upstream": {
+      "github": "Plastiquewind/BatmanArkhamCityRecomp",
+      "note": {
+        "en": "Based on the original recompilation and Android port by Plastiquewind. Special thanks for making this project possible.",
+        "ru": "Основано на оригинальной рекомпиляции и порте для Android от Plastiquewind. Отдельная благодарность за создание этого проекта.",
+        "de": "Basierend auf der ursprünglichen Rekompilierung und dem Android-Port von Plastiquewind. Besonderer Dank für dieses Projekt.",
+        "pl": "Na podstawie oryginalnej rekompilacji i portu na Androida autorstwa Plastiquewind. Szczególne podziękowania za stworzenie tego projektu.",
+        "es": "Basado en la recompilación y port para Android original de Plastiquewind. Agradecimiento especial por hacer posible este proyecto."
+      }
+    }
   },
   "theme": {
     "background": [
@@ -106,7 +120,8 @@
             "en": "Game data",
             "ru": "Данные игры",
             "de": "Spieldaten",
-            "pl": "Dane gry"
+            "pl": "Dane gry",
+            "es": "Datos del juego"
           },
           "folder": "{storage}/game",
           "fixed": false,
@@ -153,7 +168,8 @@
           "en": "DXVK on the Mesa Turnip driver shipped with the port: Vulkan 1.3 on Adreno 6xx/7xx even where the system driver is older.",
           "ru": "DXVK на драйвере Mesa Turnip из порта: Vulkan 1.3 на Adreno 6xx/7xx, даже если системный драйвер старее.",
           "de": "DXVK auf dem mitgelieferten Mesa-Turnip-Treiber: Vulkan 1.3 auf Adreno 6xx/7xx, auch wenn der Systemtreiber älter ist.",
-          "pl": "DXVK na dołączonym sterowniku Mesa Turnip: Vulkan 1.3 na Adreno 6xx/7xx, nawet gdy sterownik systemu jest starszy."
+          "pl": "DXVK na dołączonym sterowniku Mesa Turnip: Vulkan 1.3 na Adreno 6xx/7xx, nawet gdy sterownik systemu jest starszy.",
+          "es": "DXVK con el driver Mesa Turnip incluido en el port: Vulkan 1.3 en Adreno 6xx/7xx incluso si el driver del sistema es más antiguo."
         }
       },
       {
@@ -170,7 +186,8 @@
           "en": "DXVK on the GPU's system Vulkan driver. Needs Vulkan 1.3 and DXT (BC) textures in the driver.",
           "ru": "DXVK на системном драйвере Vulkan. Нужны Vulkan 1.3 и поддержка текстур DXT (BC) в драйвере.",
           "de": "DXVK auf dem Vulkan-Systemtreiber der GPU. Benötigt Vulkan 1.3 und DXT-(BC-)Texturen im Treiber.",
-          "pl": "DXVK na systemowym sterowniku Vulkan. Wymaga Vulkana 1.3 i tekstur DXT (BC) w sterowniku."
+          "pl": "DXVK na systemowym sterowniku Vulkan. Wymaga Vulkana 1.3 i tekstur DXT (BC) w sterowniku.",
+          "es": "DXVK con el driver Vulkan del sistema. Requiere Vulkan 1.3 y soporte de texturas DXT (BC)."
         }
       },
       {
@@ -197,7 +214,8 @@
           "en": "Experimental DXVK on the Mali stock Vulkan driver, with DXT textures served from the ASTC sidecar pack in the game folder (PortTextures/textures.aktx). Choose it by hand only.",
           "ru": "Экспериментальный DXVK на штатном драйвере Vulkan Mali: текстуры DXT берутся из пакета ASTC в папке игры (PortTextures/textures.aktx). Выбирайте только вручную.",
           "de": "Experimentelles DXVK auf dem Mali-Stocktreiber, DXT-Texturen aus dem ASTC-Paket im Spieleordner (PortTextures/textures.aktx). Nur von Hand wählen.",
-          "pl": "Eksperymentalne DXVK na stockowym sterowniku Vulkan Mali, tekstury DXT z pakietu ASTC w folderze gry (PortTextures/textures.aktx). Wybieraj tylko ręcznie."
+          "pl": "Eksperymentalne DXVK na stockowym sterowniku Vulkan Mali, tekstury DXT z pakietu ASTC w folderze gry (PortTextures/textures.aktx). Wybieraj tylko ręcznie.",
+          "es": "DXVK experimental sobre el driver Vulkan de fábrica de Mali, usando el paquete ASTC en la carpeta del juego (PortTextures/textures.aktx). Elegilo solo manualmente."
         }
       },
       {
@@ -208,11 +226,162 @@
           "en": "The port's Direct3D 9 on OpenGL ES 3.2: runs on every device.",
           "ru": "Direct3D 9 порта поверх OpenGL ES 3.2: работает на любом устройстве.",
           "de": "Direct3D 9 des Ports über OpenGL ES 3.2: läuft auf jedem Gerät.",
-          "pl": "Direct3D 9 portu na OpenGL ES 3.2: działa na każdym urządzeniu."
+          "pl": "Direct3D 9 portu na OpenGL ES 3.2: działa na każdym urządzeniu.",
+          "es": "Direct3D 9 del port sobre OpenGL ES 3.2: funciona en cualquier dispositivo."
         }
       }
     ]
   },
+  "groups": [
+    {
+      "id": "display_screen",
+      "page": "display",
+      "title": {
+        "en": "Display & performance",
+        "ru": "Экран и производительность",
+        "de": "Anzeige & Leistung",
+        "pl": "Ekran i wydajność",
+        "es": "Pantalla y rendimiento"
+      }
+    },
+    {
+      "id": "display_upscaling",
+      "page": "display",
+      "title": {
+        "en": "Upscaling & anti-aliasing",
+        "ru": "Масштабирование и сглаживание",
+        "de": "Skalierung & Kantenglättung",
+        "pl": "Skalowanie i wygładzanie",
+        "es": "Escalado y antialiasing"
+      }
+    },
+    {
+      "id": "display_quality",
+      "page": "display",
+      "title": {
+        "en": "Graphics quality",
+        "ru": "Качество графики",
+        "de": "Grafikqualität",
+        "pl": "Jakość grafiki",
+        "es": "Calidad gráfica"
+      }
+    },
+    {
+      "id": "display_lighting",
+      "page": "display",
+      "title": {
+        "en": "Shadows & lighting",
+        "ru": "Тени и освещение",
+        "de": "Schatten & Beleuchtung",
+        "pl": "Cienie i oświetlenie",
+        "es": "Sombras e iluminación"
+      },
+      "hint": {
+        "en": "Detail, shadows, lights, AO",
+        "ru": "Детали, тени, свет, AO",
+        "de": "Details, Schatten, Licht, AO",
+        "pl": "Detale, cienie, światła, AO",
+        "es": "Detalle, sombras, luces, AO"
+      },
+      "collapsible": true,
+      "collapsed": true
+    },
+    {
+      "id": "display_postfx",
+      "page": "display",
+      "title": {
+        "en": "Post-processing & textures",
+        "ru": "Постобработка и текстуры",
+        "de": "Post-Processing & Texturen",
+        "pl": "Postprocessing i tekstury",
+        "es": "Post-proceso y texturas"
+      },
+      "hint": {
+        "en": "Motion blur, DoF, bloom, particles",
+        "ru": "Размытие, DoF, эффекты, частицы",
+        "de": "Motion Blur, DoF, Bloom, Partikel",
+        "pl": "Rozmycie, DoF, bloom, cząsteczki",
+        "es": "Motion blur, DoF, bloom, partículas"
+      },
+      "collapsible": true,
+      "collapsed": true
+    },
+    {
+      "id": "controls_touch",
+      "page": "controls",
+      "title": {
+        "en": "Touch controls & layout",
+        "ru": "Сенсорное управление и раскладка",
+        "de": "Touch-Steuerung & Layout",
+        "pl": "Sterowanie dotykowe i układ",
+        "es": "Controles táctiles y diseño"
+      }
+    },
+    {
+      "id": "controls_camera",
+      "page": "controls",
+      "title": {
+        "en": "Camera & aiming",
+        "ru": "Камера и прицеливание",
+        "de": "Kamera & Zielen",
+        "pl": "Kamera i celowanie",
+        "es": "Cámara y apuntado"
+      }
+    },
+    {
+      "id": "controls_gyro",
+      "page": "controls",
+      "title": {
+        "en": "Gyroscope",
+        "ru": "Гироскоп",
+        "de": "Gyroskop",
+        "pl": "Żyroskop",
+        "es": "Giroscopio"
+      },
+      "hint": {
+        "en": "Tilt aiming",
+        "ru": "Прицеливание наклоном",
+        "de": "Zielen per Neigung",
+        "pl": "Celowanie pochyleniem",
+        "es": "Apuntado por inclinación"
+      },
+      "collapsible": true,
+      "collapsed": true
+    },
+    {
+      "id": "controls_feedback",
+      "page": "controls",
+      "title": {
+        "en": "Vibration & haptics",
+        "ru": "Вибрация и отклик",
+        "de": "Vibration & Haptik",
+        "pl": "Wibracje i haptyka",
+        "es": "Vibración y háptica"
+      }
+    },
+    {
+      "id": "diag_engine",
+      "page": "diagnostics",
+      "title": {
+        "en": "Engine & performance",
+        "ru": "Движок и производительность",
+        "de": "Engine & Leistung",
+        "pl": "Silnik i wydajność",
+        "es": "Motor y rendimiento"
+      }
+    },
+    {
+      "id": "diag_debug",
+      "page": "diagnostics",
+      "title": {
+        "en": "Crash reporting & diagnostics",
+        "ru": "Диагностика и отчёты",
+        "de": "Diagnose & Absturzberichte",
+        "pl": "Diagnostyka i raporty",
+        "es": "Diagnóstico y reportes"
+      }
+    }
+  ],
   "options": [
     {
       "key": "game_language",
@@ -223,13 +392,15 @@
         "en": "Game language",
         "ru": "Язык игры",
         "de": "Spielsprache",
-        "pl": "Język gry"
+        "pl": "Język gry",
+        "es": "Idioma del juego"
       },
       "hint": {
         "en": "Text and speech. The game has speech in English, French, German, Italian and Spanish; the other languages show their own text.",
         "ru": "Текст и речь. Озвучка в игре есть на английском, французском, немецком, итальянском и испанском; остальные языки показывают свой текст.",
         "de": "Text und Sprachausgabe. Das Spiel hat Sprachausgabe auf Englisch, Französisch, Deutsch, Italienisch und Spanisch; die übrigen Sprachen zeigen ihren eigenen Text.",
-        "pl": "Tekst i mowa. Gra ma głosy po angielsku, francusku, niemiecku, włosku i hiszpańsku; pozostałe języki wyświetlają własny tekst."
+        "pl": "Tekst i mowa. Gra ma głosy po angielsku, francusku, niemiecku, włosku i hiszpańsku; pozostałe języki wyświetlają własny tekst.",
+        "es": "Texto y voces. El juego tiene doblaje en inglés, francés, alemán, italiano y español; los demás idiomas muestran su texto."
       },
       "choices": [
         {
@@ -287,13 +458,15 @@
         "en": "Game resolution",
         "ru": "Разрешение игры",
         "de": "Spielauflösung",
-        "pl": "Rozdzielczość gry"
+        "pl": "Rozdzielczość gry",
+        "es": "Resolución del juego"
       },
       "hint": {
         "en": "The height the game renders at; the width follows the picture shape below. The screen scales the frame. Lower is faster: on Adreno 650 the title runs at about 60 fps in 720p and about 37 in 1080p.",
         "ru": "Высота кадра, который рисует игра; ширина зависит от формы картинки ниже. Экран масштабирует кадр. Меньше — быстрее: на Adreno 650 титульный экран идёт около 60 FPS в 720p и около 37 в 1080p.",
         "de": "Die Höhe, in der das Spiel rendert; die Breite folgt der Bildform unten. Der Bildschirm skaliert das Bild. Kleiner ist schneller: Auf Adreno 650 läuft der Titelbildschirm in 720p mit etwa 60 fps, in 1080p mit etwa 37.",
-        "pl": "Wysokość, w jakiej gra renderuje; szerokość zależy od kształtu obrazu poniżej. Ekran skaluje klatkę. Mniej znaczy szybciej: na Adreno 650 ekran tytułowy działa w 720p w ok. 60 kl./s, w 1080p w ok. 37."
+        "pl": "Wysokość, w jakiej gra renderuje; szerokość zależy od kształtu obrazu poniżej. Ekran skaluje klatkę. Mniej znaczy szybciej: na Adreno 650 ekran tytułowy działa w 720p w ok. 60 kl./s, w 1080p w ok. 37.",
+        "es": "Altura interna a la que renderiza el juego; el ancho sigue la relación de aspecto de abajo. Menor resolución da más FPS: en Adreno 650 corre a ~60 FPS en 720p y ~37 en 1080p."
       },
       "choices": [
         {
@@ -302,8 +475,13 @@
             "en": "As set in the game",
             "ru": "Как в игре",
             "de": "Wie im Spiel",
-            "pl": "Jak w grze"
+            "pl": "Jak w grze",
+            "es": "Según el juego"
           }
+        },
+        {
+          "value": "480",
+          "title": "480p"
         },
         {
           "value": "540",
@@ -321,7 +499,8 @@
           "value": "1080",
           "title": "1080p"
         }
-      ]
+      ],
+      "group": "display_screen"
     },
     {
       "key": "picture_shape",
@@ -333,13 +512,15 @@
         "en": "Picture shape",
         "ru": "Форма картинки",
         "de": "Bildform",
-        "pl": "Kształt obrazu"
+        "pl": "Kształt obrazu",
+        "es": "Relación de aspecto"
       },
       "hint": {
         "en": "The game is made for 16:9; this screen is wider. Filling it removes the black bars at the sides. Menus stay 16:9. Ignored when the resolution is “As set in the game”.",
         "ru": "Игра рассчитана на 16:9, а этот экран шире. На весь экран — без чёрных полос по бокам. Меню остаются 16:9. Не действует, если разрешение «Как в игре».",
         "de": "Das Spiel ist für 16:9 gemacht; dieser Bildschirm ist breiter. Bildschirmfüllend entfernt die schwarzen Balken an den Seiten. Menüs bleiben 16:9. Ohne Wirkung, wenn die Auflösung „Wie im Spiel“ ist.",
-        "pl": "Gra jest zrobiona dla 16:9, a ten ekran jest szerszy. Na cały ekran usuwa czarne pasy po bokach. Menu zostają 16:9. Nie działa, gdy rozdzielczość to „Jak w grze”."
+        "pl": "Gra jest zrobiona dla 16:9, a ten ekran jest szerszy. Na cały ekran usuwa czarne pasy po bokach. Menu zostają 16:9. Nie działa, gdy rozdzielczość to „Jak w grze”.",
+        "es": "El juego está hecho para 16:9; esta pantalla es más ancha. Llenarla elimina las barras negras laterales. Los menús quedan en 16:9. Se ignora si la resolución es «Según el juego»."
       },
       "choices": [
         {
@@ -348,7 +529,8 @@
             "en": "Fill the screen",
             "ru": "На весь экран",
             "de": "Bildschirmfüllend",
-            "pl": "Na cały ekran"
+            "pl": "Na cały ekran",
+            "es": "Llenar la pantalla"
           }
         },
         {
@@ -357,107 +539,12 @@
             "en": "16:9 with black bars",
             "ru": "16:9 с чёрными полосами",
             "de": "16:9 mit schwarzen Balken",
-            "pl": "16:9 z czarnymi pasami"
+            "pl": "16:9 z czarnymi pasami",
+            "es": "16:9 con barras negras"
           }
         }
-      ]
-    },
-    {
-      "key": "graphics",
-      "page": "display",
-      "type": "choice",
-      "default": "game",
-      "title": {
-        "en": "Graphics quality",
-        "ru": "Качество графики",
-        "de": "Grafikqualität",
-        "pl": "Jakość grafiki"
-      },
-      "hint": {
-        "en": "Detail level, shadows, ambient occlusion, motion blur, depth of field, light shafts, reflections. Applied at each start; \"As set in the game\" keeps the game's own menu in charge.",
-        "ru": "Детализация, тени, затенение окружения, размытие движения, глубина резкости, лучи света, отражения. Применяется при каждом запуске; «Как в игре» оставляет решение меню самой игры.",
-        "de": "Detailstufe, Schatten, Umgebungsverdeckung, Bewegungsunschärfe, Tiefenschärfe, Lichtstrahlen, Spiegelungen. Gilt bei jedem Start; „Wie im Spiel“ überlässt es dem Menü des Spiels.",
-        "pl": "Poziom szczegółów, cienie, okluzja otoczenia, rozmycie ruchu, głębia ostrości, promienie światła, odbicia. Stosowane przy każdym uruchomieniu; „Jak w grze” zostawia decyzję menu gry."
-      },
-      "choices": [
-        {
-          "value": "game",
-          "title": {
-            "en": "As set in the game",
-            "ru": "Как в игре",
-            "de": "Wie im Spiel",
-            "pl": "Jak w grze"
-          }
-        },
-        {
-          "value": "low",
-          "title": {
-            "en": "Low (fastest)",
-            "ru": "Низкое (быстрее всего)",
-            "de": "Niedrig (am schnellsten)",
-            "pl": "Niska (najszybciej)"
-          }
-        },
-        {
-          "value": "medium",
-          "title": {
-            "en": "Medium",
-            "ru": "Среднее",
-            "de": "Mittel",
-            "pl": "Średnia"
-          }
-        },
-        {
-          "value": "high",
-          "title": {
-            "en": "High",
-            "ru": "Высокое",
-            "de": "Hoch",
-            "pl": "Wysoka"
-          }
-        }
-      ]
-    },
-    {
-      "key": "texture_pool",
-      "page": "display",
-      "type": "choice",
-      "default": "game",
-      "title": {
-        "en": "Texture streaming pool",
-        "ru": "Пул потоковых текстур",
-        "de": "Textur-Streaming-Pool",
-        "pl": "Pula strumieniowanych tekstur"
-      },
-      "hint": {
-        "en": "How much memory the texture streamer may use. A smaller pool evicts unseen textures sooner and can smooth out loading hitches; \"As set in the game\" keeps the default 1024 MB.",
-        "ru": "Сколько памяти может использовать потоковая подгрузка текстур. Меньший пул быстрее выгружает невидимое и может сгладить подгрузки; «Как в игре» оставляет 1024 МБ по умолчанию.",
-        "de": "Wie viel Speicher das Textur-Streaming nutzen darf. Ein kleinerer Pool verdrängt Unsichtbares früher und kann Nachladeruckler glätten; „Wie im Spiel“ behält die standardmäßigen 1024 MB.",
-        "pl": "Ile pamięci może używać strumieniowanie tekstur. Mniejszy pul szybciej usuwa niewidoczne i może wygładzić doczytywanie; „Jak w grze” zostawia domyślne 1024 MB."
-      },
-      "choices": [
-        {
-          "value": "game",
-          "title": {
-            "en": "As set in the game",
-            "ru": "Как в игре",
-            "de": "Wie im Spiel",
-            "pl": "Jak w grze"
-          }
-        },
-        {
-          "value": "512",
-          "title": "512 MB"
-        },
-        {
-          "value": "768",
-          "title": "768 MB"
-        },
-        {
-          "value": "1536",
-          "title": "1536 MB"
-        }
-      ]
+      ],
+      "group": "display_screen"
     },
     {
       "key": "fps_limit",
@@ -468,13 +555,15 @@
         "en": "Frame rate limit",
         "ru": "Ограничение частоты кадров",
         "de": "Bildratenbegrenzung",
-        "pl": "Limit klatek na sekundę"
+        "pl": "Limit klatek na sekundę",
+        "es": "Límite de FPS"
       },
       "hint": {
         "en": "A lower limit gives steadier frame pacing, less heat and longer battery life. Never above the screen's refresh rate.",
         "ru": "Меньший предел даёт более ровную смену кадров, меньше нагрева и дольше работу от батареи. Не выше частоты обновления экрана.",
         "de": "Eine niedrigere Grenze ergibt gleichmäßigere Bildabstände, weniger Wärme und längere Akkulaufzeit. Nie über der Bildwiederholrate des Bildschirms.",
-        "pl": "Niższy limit daje równiejsze tempo klatek, mniej ciepła i dłuższą pracę na baterii. Nigdy powyżej częstotliwości odświeżania ekranu."
+        "pl": "Niższy limit daje równiejsze tempo klatek, mniej ciepła i dłuższą pracę na baterii. Nigdy powyżej częstotliwości odświeżania ekranu.",
+        "es": "Un límite menor da tiempos de cuadro más estables, menos calor y más batería. Nunca supera la tasa de refresco de la pantalla."
       },
       "choices": [
         {
@@ -499,10 +588,238 @@
             "en": "The screen's highest refresh rate",
             "ru": "Наибольшая частота экрана",
             "de": "Höchste Bildwiederholrate des Bildschirms",
-            "pl": "Najwyższa częstotliwość ekranu"
+            "pl": "Najwyższa częstotliwość ekranu",
+            "es": "Tasa máxima de la pantalla"
           }
         }
+      ],
+      "group": "display_screen"
+    },
+    {
+      "key": "fps_counter",
+      "page": "display",
+      "type": "choice",
+      "default": "0",
+      "title": {
+        "en": "FPS counter in the top left corner of the game (every renderer)",
+        "ru": "Счётчик FPS в левом верхнем углу игры (в любом режиме рендера)",
+        "de": "FPS-Anzeige oben links im Spiel (mit jedem Renderer)",
+        "pl": "Licznik FPS w lewym górnym rogu gry (w każdym trybie renderowania)",
+        "es": "Contador de FPS en pantalla"
+      },
+      "choices": [
+        {
+          "value": "0",
+          "title": {
+            "en": "Off",
+            "ru": "Выключен",
+            "de": "Aus",
+            "pl": "Wyłączony",
+            "es": "Desactivado"
+          }
+        },
+        {
+          "value": "1",
+          "title": {
+            "en": "Frame rate and frame times",
+            "ru": "Частота и время кадров",
+            "de": "Bildrate und Bildzeiten",
+            "pl": "Liczba i czasy klatek",
+            "es": "FPS y tiempos de cuadro"
+          }
+        },
+        {
+          "value": "2",
+          "title": {
+            "en": "Frame rate, frame times and the system: CPU and its clocks, the game's load, GPU and driver, memory, thermal state, battery, screen",
+            "ru": "Частота и время кадров, а также система: процессор и его частоты, нагрузка игры, видеоускоритель и драйвер, память, тепловое состояние, батарея, экран",
+            "de": "Bildrate, Bildzeiten und das System: CPU und Takte, Last des Spiels, GPU und Treiber, Speicher, thermischer Zustand, Akku, Bildschirm",
+            "pl": "Liczba i czasy klatek oraz system: procesor i jego taktowanie, obciążenie gry, GPU i sterownik, pamięć, stan termiczny, bateria, ekran",
+            "es": "FPS, tiempos de cuadro y sistema: CPU, GPU, driver, memoria, temperatura, batería y pantalla"
+          }
+        }
+      ],
+      "group": "display_screen"
+    },
+    {
+      "key": "upscaler",
+      "page": "display",
+      "group": "display_upscaling",
+      "type": "choice",
+      "default": "off",
+      "title": {
+        "en": "Spatial upscaler",
+        "ru": "Масштабирование (Upscaler)",
+        "de": "Skalierung (Upscaler)",
+        "pl": "Skalowanie (Upscaler)",
+        "es": "Escalador espacial"
+      },
+      "hint": {
+        "en": "Upscales a lower render resolution to the screen more sharply than plain scaling. SGSR 1.0 is a fast one-pass mobile upscaler; FSR 1.0 is AMD FidelityFX.",
+        "ru": "Повышает чёткость при низком разрешении рендера. SGSR 1.0 — быстрый мобильный апскейлер в один проход; FSR 1.0 — AMD FidelityFX.",
+        "de": "Skaliert niedrigere Auflösungen schärfer auf den Bildschirm. SGSR 1.0 ist ein schneller Ein-Pass-Mobil-Upscaler; FSR 1.0 ist AMD FidelityFX.",
+        "pl": "Wyostrza obraz przy niższej rozdzielczości renderowania. SGSR 1.0 to szybki mobilny upscaler jednoprzebiegowy; FSR 1.0 to AMD FidelityFX.",
+        "es": "Escala una resolución interna baja con mayor nitidez. SGSR 1.0 es un escalador móvil rápido de una pasada; FSR 1.0 es AMD FidelityFX."
+      },
+      "choices": [
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył",
+            "es": "Off"
+          }
+        },
+        {
+          "value": "fsr1",
+          "title": "FSR 1.0"
+        },
+        {
+          "value": "sgsr1",
+          "title": "SGSR 1.0"
+        }
       ]
+    },
+    {
+      "key": "antialias",
+      "page": "display",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "FXAA anti-aliasing",
+        "ru": "Сглаживание FXAA",
+        "de": "FXAA-Kantenglättung",
+        "pl": "Wygładzanie FXAA",
+        "es": "Antialiasing FXAA"
+      },
+      "hint": {
+        "en": "Smooths jagged edges in the 3D scene after upscaling. A small GPU cost; turn it off if FSR already looks clean enough.",
+        "ru": "Сглаживает зубцы в 3D-сцене после масштабирования. Небольшая нагрузка на GPU; выключите, если FSR уже даёт чистую картинку.",
+        "de": "Glättet Treppeneffekte in der 3D-Szene nach dem Hochskalieren. Etwas GPU-Last; ausschalten, wenn FSR bereits sauber genug aussieht.",
+        "pl": "Wygładza krawędzie w scenie 3D po skalowaniu. Niewielki koszt GPU; wyłącz, jeśli FSR daje już wystarczająco czysty obraz.",
+        "es": "Suaviza bordes dentados tras el escalado. Bajo costo de GPU; desactivalo si la imagen ya se ve nítida."
+      },
+      "group": "display_upscaling"
+    },
+    {
+      "key": "graphics",
+      "page": "display",
+      "type": "choice",
+      "default": "game",
+      "title": {
+        "en": "Graphics quality",
+        "ru": "Качество графики",
+        "de": "Grafikqualität",
+        "pl": "Jakość grafiki",
+        "es": "Calidad gráfica"
+      },
+      "hint": {
+        "en": "Detail level, shadows, ambient occlusion, motion blur, depth of field, light shafts, reflections. Applied at each start; \"As set in the game\" keeps the game's own menu in charge.",
+        "ru": "Детализация, тени, затенение окружения, размытие движения, глубина резкости, лучи света, отражения. Применяется при каждом запуске; «Как в игре» оставляет решение меню самой игры.",
+        "de": "Detailstufe, Schatten, Umgebungsverdeckung, Bewegungsunschärfe, Tiefenschärfe, Lichtstrahlen, Spiegelungen. Gilt bei jedem Start; „Wie im Spiel“ überlässt es dem Menü des Spiels.",
+        "pl": "Poziom szczegółów, cienie, okluzja otoczenia, rozmycie ruchu, głębia ostrości, promienie światła, odbicia. Stosowane przy każdym uruchomieniu; „Jak w grze” zostawia decyzję menu gry.",
+        "es": "Nivel de detalle, sombras, oclusión ambiental, desenfoque de movimiento, profundidad de campo, rayos de luz y reflejos. Se aplica en cada inicio; «Según el juego» deja el control al menú del juego."
+      },
+      "choices": [
+        {
+          "value": "game",
+          "title": {
+            "en": "As set in the game",
+            "ru": "Как в игре",
+            "de": "Wie im Spiel",
+            "pl": "Jak w grze",
+            "es": "Según el juego"
+          }
+        },
+        {
+          "value": "low",
+          "title": {
+            "en": "Low (fastest)",
+            "ru": "Низкое (быстрее всего)",
+            "de": "Niedrig (am schnellsten)",
+            "pl": "Niska (najszybciej)",
+            "es": "Bajo (más rápido)"
+          }
+        },
+        {
+          "value": "medium",
+          "title": {
+            "en": "Medium",
+            "ru": "Среднее",
+            "de": "Mittel",
+            "pl": "Średnia",
+            "es": "Medio"
+          }
+        },
+        {
+          "value": "high",
+          "title": {
+            "en": "High",
+            "ru": "Высокое",
+            "de": "Hoch",
+            "pl": "Wysoka",
+            "es": "Alto"
+          }
+        },
+        {
+          "value": "ultra",
+          "title": {
+            "en": "Ultra",
+            "ru": "Ультра",
+            "de": "Ultra",
+            "pl": "Ultra",
+            "es": "Ultra"
+          }
+        }
+      ],
+      "group": "display_quality"
+    },
+    {
+      "key": "texture_pool",
+      "page": "display",
+      "type": "choice",
+      "default": "game",
+      "title": {
+        "en": "Texture streaming pool",
+        "ru": "Пул потоковых текстур",
+        "de": "Textur-Streaming-Pool",
+        "pl": "Pula strumieniowanych tekstur",
+        "es": "Pool de texturas"
+      },
+      "hint": {
+        "en": "How much memory the texture streamer may use. A smaller pool evicts unseen textures sooner and can smooth out loading hitches; \"As set in the game\" keeps the default 1024 MB.",
+        "ru": "Сколько памяти может использовать потоковая подгрузка текстур. Меньший пул быстрее выгружает невидимое и может сгладить подгрузки; «Как в игре» оставляет 1024 МБ по умолчанию.",
+        "de": "Wie viel Speicher das Textur-Streaming nutzen darf. Ein kleinerer Pool verdrängt Unsichtbares früher und kann Nachladeruckler glätten; „Wie im Spiel“ behält die standardmäßigen 1024 MB.",
+        "pl": "Ile pamięci może używać strumieniowanie tekstur. Mniejszy pul szybciej usuwa niewidoczne i może wygładzić doczytywanie; „Jak w grze” zostawia domyślne 1024 MB.",
+        "es": "Cuánta memoria puede usar el streaming de texturas. Un pool más chico libera antes las texturas no visibles y puede reducir tirones; «Según el juego» mantiene los 1024 MB por defecto."
+      },
+      "choices": [
+        {
+          "value": "game",
+          "title": {
+            "en": "As set in the game",
+            "ru": "Как в игре",
+            "de": "Wie im Spiel",
+            "pl": "Jak w grze",
+            "es": "Según el juego"
+          }
+        },
+        {
+          "value": "512",
+          "title": "512 MB"
+        },
+        {
+          "value": "768",
+          "title": "768 MB"
+        },
+        {
+          "value": "1536",
+          "title": "1536 MB"
+        }
+      ],
+      "group": "display_quality"
     },
     {
       "key": "gfx_detail",
@@ -513,22 +830,25 @@
         "en": "Detail level (override)",
         "ru": "Уровень детализации (переопределение)",
         "de": "Detailstufe (Override)",
-        "pl": "Poziom szczegółów (nadpisanie)"
+        "pl": "Poziom szczegółów (nadpisanie)",
+        "es": "Nivel de detalle"
       },
       "hint": {
         "en": "Overrides only the preset's detail level. Automatic follows Graphics quality above (or the game itself).",
         "ru": "Переопределяет только уровень детализации пресета. «Автоматически» следует пресету «Качество графики» выше (или самой игре).",
         "de": "Überschreibt nur die Detailstufe des Presets. Automatisch folgt der Grafikqualität oben (oder dem Spiel).",
-        "pl": "Nadpisuje tylko poziom szczegółów presetu. Automatycznie podąża za jakością grafiki powyżej (lub samą grą)."
+        "pl": "Nadpisuje tylko poziom szczegółów presetu. Automatycznie podąża za jakością grafiki powyżej (lub samą grą).",
+        "es": "Sobrescribe solo el nivel de detalle del perfil. Automático sigue la Calidad gráfica elegida."
       },
       "choices": [
         {
           "value": "auto",
           "title": {
-            "en": "Automatic (follow the preset)",
-            "ru": "Автоматически (как в пресете)",
-            "de": "Automatisch (wie im Preset)",
-            "pl": "Automatycznie (jak w presecie)"
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
           }
         },
         {
@@ -537,7 +857,8 @@
             "en": "Low",
             "ru": "Низкое",
             "de": "Niedrig",
-            "pl": "Niska"
+            "pl": "Niskie",
+            "es": "Bajo"
           }
         },
         {
@@ -546,7 +867,8 @@
             "en": "Medium",
             "ru": "Среднее",
             "de": "Mittel",
-            "pl": "Średnia"
+            "pl": "Średnie",
+            "es": "Medio"
           }
         },
         {
@@ -555,10 +877,12 @@
             "en": "High",
             "ru": "Высокое",
             "de": "Hoch",
-            "pl": "Wysoka"
+            "pl": "Wysokie",
+            "es": "Alto"
           }
         }
-      ]
+      ],
+      "group": "display_lighting"
     },
     {
       "key": "gfx_shadows",
@@ -569,22 +893,25 @@
         "en": "Shadows (override)",
         "ru": "Тени (переопределение)",
         "de": "Schatten (Override)",
-        "pl": "Cienie (nadpisanie)"
+        "pl": "Cienie (nadpisanie)",
+        "es": "Sombras"
       },
       "hint": {
         "en": "Dynamic and light-environment shadows. Automatic follows the preset.",
         "ru": "Динамические тени и тени окружения. «Автоматически» следует пресету.",
         "de": "Dynamische Schatten und Umgebungslicht-Schatten. Automatisch folgt dem Preset.",
-        "pl": "Cienie dynamiczne i otoczenia. Automatycznie podąża za presetem."
+        "pl": "Cienie dynamiczne i otoczenia. Automatycznie podąża za presetem.",
+        "es": "Sombras dinámicas y de entorno. Automático sigue el perfil."
       },
       "choices": [
         {
           "value": "auto",
           "title": {
-            "en": "Automatic (follow the preset)",
-            "ru": "Автоматически (как в пресете)",
-            "de": "Automatisch (wie im Preset)",
-            "pl": "Automatycznie (jak w presecie)"
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
           }
         },
         {
@@ -592,8 +919,9 @@
           "title": {
             "en": "On",
             "ru": "Вкл",
-            "de": "An",
-            "pl": "Wł."
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
           }
         },
         {
@@ -602,10 +930,12 @@
             "en": "Off",
             "ru": "Выкл",
             "de": "Aus",
-            "pl": "Wył."
+            "pl": "Wył",
+            "es": "Off"
           }
         }
-      ]
+      ],
+      "group": "display_lighting"
     },
     {
       "key": "gfx_shadow_resolution",
@@ -616,13 +946,15 @@
         "en": "Shadow resolution (override)",
         "ru": "Разрешение теней (переопределение)",
         "de": "Schattenauflösung (Override)",
-        "pl": "Rozdzielczość cieni (nadpisanie)"
+        "pl": "Rozdzielczość cieni (nadpisanie)",
+        "es": "Resolución de sombras"
       },
       "hint": {
         "en": "How sharp shadow maps are. Higher is sharper but costs performance, independently of the Shadows switch.",
         "ru": "Резкость карт теней. Выше — резче, но дороже по производительности, независимо от переключателя теней.",
         "de": "Schärfe der Schattenkarten. Höher ist schärfer, kostet aber Leistung, unabhängig vom Schattenschalter.",
-        "pl": "Ostrość map cieni. Wyższa jest ostrzejsza, ale kosztowniejsza, niezależnie od przełącznika cieni."
+        "pl": "Ostrość map cieni. Wyższa jest ostrzejsza, ale kosztowniejsza, niezależnie od przełącznika cieni.",
+        "es": "Nitidez de los mapas de sombras. Mayor resolución es más nítida pero cuesta rendimiento."
       },
       "choices": [
         {
@@ -631,7 +963,8 @@
             "en": "Automatic (follow the preset)",
             "ru": "Автоматически (как в пресете)",
             "de": "Automatisch (wie im Preset)",
-            "pl": "Automatycznie (jak w presecie)"
+            "pl": "Automatycznie (jak w presecie)",
+            "es": "Automático (según el perfil)"
           }
         },
         {
@@ -645,34 +978,43 @@
         {
           "value": "1024",
           "title": "1024"
+        },
+        {
+          "value": "2048",
+          "title": "2048"
         }
-      ]
+      ],
+      "group": "display_lighting"
     },
     {
-      "key": "gfx_reflections",
+      "key": "gfx_dynamic_lights",
       "page": "display",
+      "group": "display_lighting",
       "type": "choice",
       "default": "auto",
       "title": {
-        "en": "Reflections (override)",
-        "ru": "Отражения (переопределение)",
-        "de": "Spiegelungen (Override)",
-        "pl": "Odbicia (nadpisanie)"
+        "en": "Dynamic lights",
+        "ru": "Динамический свет",
+        "de": "Dynamische Lichter",
+        "pl": "Dynamiczne światła",
+        "es": "Luces dinámicas"
       },
       "hint": {
-        "en": "Reflective surfaces. Automatic follows the preset.",
-        "ru": "Отражающие поверхности. «Автоматически» следует пресету.",
-        "de": "Reflektierende Oberflächen. Automatisch folgt dem Preset.",
-        "pl": "Powierzchnie odbijające. Automatycznie podąża za presetem."
+        "en": "Real-time light sources in combat and interiors. Turning off saves GPU load.",
+        "ru": "Динамические источники света в бою и помещениях. Отключение снижает нагрузку на GPU.",
+        "de": "Echtzeit-Lichtquellen in Kämpfen und Innenräumen. Aus spart GPU-Leistung.",
+        "pl": "Dynamiczne źródła światła w walce i wnętrzach. Wyłączenie odciąża GPU.",
+        "es": "Fuentes de luz en tiempo real en combate e interiores. Desactivar ahorra GPU."
       },
       "choices": [
         {
           "value": "auto",
           "title": {
-            "en": "Automatic (follow the preset)",
-            "ru": "Автоматически (как в пресете)",
-            "de": "Automatisch (wie im Preset)",
-            "pl": "Automatycznie (jak w presecie)"
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
           }
         },
         {
@@ -680,8 +1022,9 @@
           "title": {
             "en": "On",
             "ru": "Вкл",
-            "de": "An",
-            "pl": "Wł."
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
           }
         },
         {
@@ -690,7 +1033,8 @@
             "en": "Off",
             "ru": "Выкл",
             "de": "Aus",
-            "pl": "Wył."
+            "pl": "Wył",
+            "es": "Off"
           }
         }
       ]
@@ -704,22 +1048,25 @@
         "en": "Ambient occlusion (override)",
         "ru": "Затемнение окружения (переопределение)",
         "de": "Umgebungsverdeckung (Override)",
-        "pl": "Okluzja otoczenia (nadpisanie)"
+        "pl": "Okluzja otoczenia (nadpisanie)",
+        "es": "Oclusión ambiental"
       },
       "hint": {
         "en": "Contact shading where surfaces meet. Automatic follows the preset.",
         "ru": "Контактное затенение в местах стыка поверхностей. «Автоматически» следует пресету.",
         "de": "Kontaktschatten an Oberflächenkanten. Automatisch folgt dem Preset.",
-        "pl": "Cieniowanie kontaktowe na styku powierzchni. Automatycznie podąża za presetem."
+        "pl": "Cieniowanie kontaktowe na styku powierzchni. Automatycznie podąża za presetem.",
+        "es": "Sombreado de contacto entre superficies. Automático sigue el perfil."
       },
       "choices": [
         {
           "value": "auto",
           "title": {
-            "en": "Automatic (follow the preset)",
-            "ru": "Автоматически (как в пресете)",
-            "de": "Automatisch (wie im Preset)",
-            "pl": "Automatycznie (jak w presecie)"
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
           }
         },
         {
@@ -727,8 +1074,9 @@
           "title": {
             "en": "On",
             "ru": "Вкл",
-            "de": "An",
-            "pl": "Wł."
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
           }
         },
         {
@@ -737,36 +1085,148 @@
             "en": "Off",
             "ru": "Выкл",
             "de": "Aus",
-            "pl": "Wył."
+            "pl": "Wył",
+            "es": "Off"
+          }
+        }
+      ],
+      "group": "display_lighting"
+    },
+    {
+      "key": "gfx_reflections",
+      "page": "display",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Reflections (override)",
+        "ru": "Отражения (переопределение)",
+        "de": "Spiegelungen (Override)",
+        "pl": "Odbicia (nadpisanie)",
+        "es": "Reflejos"
+      },
+      "hint": {
+        "en": "Reflective surfaces. Automatic follows the preset.",
+        "ru": "Отражающие поверхности. «Автоматически» следует пресету.",
+        "de": "Reflektierende Oberflächen. Automatisch folgt dem Preset.",
+        "pl": "Powierzchnie odbijające. Automatycznie podąża za presetem.",
+        "es": "Superficies reflectantes. Automático sigue el perfil."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył",
+            "es": "Off"
+          }
+        }
+      ],
+      "group": "display_lighting"
+    },
+    {
+      "key": "gfx_motion_blur",
+      "page": "display",
+      "group": "display_postfx",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Motion blur",
+        "ru": "Размытие в движении",
+        "de": "Bewegungsunschärfe",
+        "pl": "Rozmycie ruchu",
+        "es": "Desenfoque de movimiento"
+      },
+      "hint": {
+        "en": "Camera and object motion blur. Turning off improves clarity during fast movement.",
+        "ru": "Размытие камеры и объектов в движении. Отключение повышает чёткость.",
+        "de": "Kamera- und Objekt-Bewegungsunschärfe. Aus sorgt für ein klareres Bild.",
+        "pl": "Rozmycie kamery i obiektów w ruchu. Wyłączenie poprawia ostrość obrazu.",
+        "es": "Desenfoque de cámara y objetos (Motion Blur). Apagarlo mejora la nitidez en movimiento."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył",
+            "es": "Off"
           }
         }
       ]
     },
     {
-      "key": "gfx_effects",
+      "key": "gfx_depth_of_field",
       "page": "display",
+      "group": "display_postfx",
       "type": "choice",
       "default": "auto",
       "title": {
-        "en": "Effects (override)",
-        "ru": "Эффекты (переопределение)",
-        "de": "Effekte (Override)",
-        "pl": "Efekty (nadpisanie)"
+        "en": "Depth of field",
+        "ru": "Глубина резкости",
+        "de": "Tiefenschärfe",
+        "pl": "Głębia ostrości",
+        "es": "Profundidad de campo"
       },
       "hint": {
-        "en": "Motion blur, depth of field, light shafts, lens flares and distortion together. Automatic follows the preset.",
-        "ru": "Размытие движения, глубина резкости, лучи света, блики объектива и искажения вместе. «Автоматически» следует пресету.",
-        "de": "Bewegungsunschärfe, Tiefenschärfe, Lichtstrahlen, Lens Flares und Verzerrung gemeinsam. Automatisch folgt dem Preset.",
-        "pl": "Rozmycie ruchu, głębia ostrości, smugi światła, refleksy obiektywu i zniekształcenia razem. Automatycznie podąża za presetem."
+        "en": "Background blur in cutscenes and distant views.",
+        "ru": "Размытие фона в катсценах и вдалеке.",
+        "de": "Hintergrundunschärfe in Zwischensequenzen und der Ferne.",
+        "pl": "Rozmycie tła w przerywnikach i w oddali.",
+        "es": "Desenfoque de fondo en cinemáticas y vistas lejanas (Depth of Field)."
       },
       "choices": [
         {
           "value": "auto",
           "title": {
-            "en": "Automatic (follow the preset)",
-            "ru": "Автоматически (как в пресете)",
-            "de": "Automatisch (wie im Preset)",
-            "pl": "Automatycznie (jak w presecie)"
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
           }
         },
         {
@@ -774,8 +1234,9 @@
           "title": {
             "en": "On",
             "ru": "Вкл",
-            "de": "An",
-            "pl": "Wł."
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
           }
         },
         {
@@ -784,7 +1245,230 @@
             "en": "Off",
             "ru": "Выкл",
             "de": "Aus",
-            "pl": "Wył."
+            "pl": "Wył",
+            "es": "Off"
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_bloom_shafts",
+      "page": "display",
+      "group": "display_postfx",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Bloom & light shafts",
+        "ru": "Bloom и лучи света",
+        "de": "Bloom & Lichtstrahlen",
+        "pl": "Bloom i promienie światła",
+        "es": "Bloom y rayos de luz"
+      },
+      "hint": {
+        "en": "Glow around bright lights, volumetric light shafts and lens flares.",
+        "ru": "Свечение ярких источников, лучи света и блики.",
+        "de": "Leuchten um helle Lichter, Lichtstrahlen und Blendenflecke.",
+        "pl": "Poświata jasnych świateł, promienie światła i flary.",
+        "es": "Resplandor en luces brillantes, rayos volumétricos y destellos."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył",
+            "es": "Off"
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_distortion",
+      "page": "display",
+      "group": "display_postfx",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Distortion",
+        "ru": "Искажения",
+        "de": "Verzerrung",
+        "pl": "Zniekształcenia",
+        "es": "Distorsión"
+      },
+      "hint": {
+        "en": "Heat haze, shockwaves and glass refraction effects.",
+        "ru": "Марево, ударные волны и преломление.",
+        "de": "Hitzeflimmern, Druckwellen und Brechungseffekte.",
+        "pl": "Fale uderzeniowe, rozgrzane powietrze i załamania.",
+        "es": "Efectos de ondas de choque, calor y refracción."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył",
+            "es": "Off"
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_particles",
+      "page": "display",
+      "group": "display_postfx",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Particle effects",
+        "ru": "Частицы и эффекты",
+        "de": "Partikeleffekte",
+        "pl": "Efekty cząsteczkowe",
+        "es": "Nivel de partículas"
+      },
+      "hint": {
+        "en": "Density of smoke, sparks, snow and debris.",
+        "ru": "Плотность дыма, искр, снега и обломков.",
+        "de": "Dichte von Rauch, Funken, Schnee und Trümmern.",
+        "pl": "Gęstość dymu, iskier, śniegu i odłamków.",
+        "es": "Densidad de humo, chispas, nieve y escombros."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
+          }
+        },
+        {
+          "value": "1",
+          "title": {
+            "en": "Low",
+            "ru": "Низкое",
+            "de": "Niedrig",
+            "pl": "Niskie",
+            "es": "Bajo"
+          }
+        },
+        {
+          "value": "2",
+          "title": {
+            "en": "Medium",
+            "ru": "Среднее",
+            "de": "Mittel",
+            "pl": "Średnie",
+            "es": "Medio"
+          }
+        },
+        {
+          "value": "3",
+          "title": {
+            "en": "High",
+            "ru": "Высокое",
+            "de": "Hoch",
+            "pl": "Wysokie",
+            "es": "Alto"
+          }
+        }
+      ]
+    },
+    {
+      "key": "gfx_decals",
+      "page": "display",
+      "group": "display_postfx",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "Dynamic decals",
+        "ru": "Динамические декали",
+        "de": "Dynamische Decals",
+        "pl": "Dynamiczne ślady",
+        "es": "Decals dinámicos"
+      },
+      "hint": {
+        "en": "Impact marks, scorches and surface details left during combat.",
+        "ru": "Следы ударов и ожогов на поверхностях во время боя.",
+        "de": "Einschlagspuren und Oberflächendetails im Kampf.",
+        "pl": "Ślady uderzeń i przypaleń na powierzchniach w walce.",
+        "es": "Marcas de impactos y detalles sobre superficies durante el combate."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto",
+            "ru": "Авто",
+            "de": "Auto",
+            "pl": "Auto",
+            "es": "Auto"
+          }
+        },
+        {
+          "value": "on",
+          "title": {
+            "en": "On",
+            "ru": "Вкл",
+            "de": "Ein",
+            "pl": "Wł",
+            "es": "On"
+          }
+        },
+        {
+          "value": "off",
+          "title": {
+            "en": "Off",
+            "ru": "Выкл",
+            "de": "Aus",
+            "pl": "Wył",
+            "es": "Off"
           }
         }
       ]
@@ -798,13 +1482,15 @@
         "en": "Anisotropic filtering (override)",
         "ru": "Анизотропная фильтрация (переопределение)",
         "de": "Anisotropische Filterung (Override)",
-        "pl": "Filtrowanie anizotropowe (nadpisanie)"
+        "pl": "Filtrowanie anizotropowe (nadpisanie)",
+        "es": "Filtrado anisotrópico"
       },
       "hint": {
         "en": "Texture sharpness at grazing angles. Automatic follows the preset.",
         "ru": "Резкость текстур под острым углом. «Автоматически» следует пресету.",
         "de": "Texturschärfe in flachen Winkeln. Automatisch folgt dem Preset.",
-        "pl": "Ostrość tekstur pod kątem. Automatycznie podąża za presetem."
+        "pl": "Ostrość tekstur pod kątem. Automatycznie podąża za presetem.",
+        "es": "Nitidez de texturas en ángulos oblicuos. Automático sigue el perfil."
       },
       "choices": [
         {
@@ -813,7 +1499,8 @@
             "en": "Automatic (follow the preset)",
             "ru": "Автоматически (как в пресете)",
             "de": "Automatisch (wie im Preset)",
-            "pl": "Automatycznie (jak w presecie)"
+            "pl": "Automatycznie (jak w presecie)",
+            "es": "Automático (según el perfil)"
           }
         },
         {
@@ -828,102 +1515,8 @@
           "value": "8",
           "title": "8"
         }
-      ]
-    },
-    {
-      "key": "fsr1",
-      "page": "display",
-      "type": "bool",
-      "default": "0",
-      "title": {
-        "en": "FidelityFX Super Resolution (FSR 1.0)",
-        "ru": "FidelityFX Super Resolution (FSR 1.0)",
-        "de": "FidelityFX Super Resolution (FSR 1.0)",
-        "pl": "FidelityFX Super Resolution (FSR 1.0)"
-      },
-      "hint": {
-        "en": "Upscales the 3D scene from the game resolution to the screen more sharply than plain scaling. Best paired with a lower game resolution: 720p on a 1080p screen looks close to 1080p and costs much less. Adds a small GPU cost.",
-        "ru": "Масштабирует 3D-сцену из разрешения игры до экрана чётче обычного растяжения. Лучше всего работает с пониженным разрешением игры: 720p на экране 1080p выглядит почти как 1080p и стоит намного дешевле. Небольшая нагрузка на GPU.",
-        "de": "Skaliert die 3D-Szene von der Spielauflösung auf den Bildschirm, schärfer als einfaches Hochskalieren. Am besten mit niedrigerer Spielauflösung: 720p auf einem 1080p-Bildschirm sieht fast wie 1080p aus und kostet viel weniger. Etwas zusätzliche GPU-Last.",
-        "pl": "Skaluje scenę 3D z rozdzielczości gry do ekranu ostrzej niż zwykłe rozciąganie. Najlepiej łączyć z niższą rozdzielczością gry: 720p na ekranie 1080p wygląda prawie jak 1080p i kosztuje znacznie mniej. Niewielki dodatkowy koszt GPU."
-      }
-    },
-    {
-      "key": "sgsr1",
-      "page": "display",
-      "type": "bool",
-      "default": "0",
-      "title": {
-        "en": "Snapdragon Game Super Resolution (GSR 1.0)",
-        "ru": "Snapdragon Game Super Resolution (GSR 1.0)",
-        "de": "Snapdragon Game Super Resolution (GSR 1.0)",
-        "pl": "Snapdragon Game Super Resolution (GSR 1.0)"
-      },
-      "hint": {
-        "en": "One-pass spatial upscaling with sharpening, made for mobile GPUs. On Snapdragon it usually looks similar to FSR 1.0 at a lower GPU cost, and it works on other GPUs too. Best paired with a lower game resolution. If both upscaling options are on, this one wins.",
-        "ru": "Пространственное масштабирование в один проход с усилением резкости, созданное для мобильных GPU. На Snapdragon обычно выглядит похоже на FSR 1.0 при меньшей нагрузке на GPU и работает на других GPU. Лучше всего работает с пониженным разрешением игры. Если включены оба варианта масштабирования, этот имеет приоритет.",
-        "de": "Räumliches Upscaling in einem Durchgang mit Schärfen, für mobile GPUs gemacht. Auf Snapdragon sieht es meist ähnlich wie FSR 1.0 aus, kostet aber weniger GPU-Leistung, und es funktioniert auch auf anderen GPUs. Am besten mit niedrigerer Spielauflösung. Wenn beide Optionen an sind, gewinnt diese hier.",
-        "pl": "Przestrzenne skalowanie w jednym przebiegu z wyostrzaniem, stworzone dla mobilnych GPU. Na Snapdragon zwykle wygląda podobnie do FSR 1.0 przy niższym koszcie GPU i działa także na innych GPU. Najlepiej działa z obniżoną rozdzielczością gry. Jeśli obie opcje skalowania są włączone, ta ma pierwszeństwo."
-      }
-    },
-    {
-      "key": "antialias",
-      "page": "display",
-      "type": "bool",
-      "default": "0",
-      "title": {
-        "en": "FXAA anti-aliasing",
-        "ru": "Сглаживание FXAA",
-        "de": "FXAA-Kantenglättung",
-        "pl": "Wygładzanie FXAA"
-      },
-      "hint": {
-        "en": "Smooths jagged edges in the 3D scene after upscaling. A small GPU cost; turn it off if FSR already looks clean enough.",
-        "ru": "Сглаживает зубцы в 3D-сцене после масштабирования. Небольшая нагрузка на GPU; выключите, если FSR уже даёт чистую картинку.",
-        "de": "Glättet Treppeneffekte in der 3D-Szene nach dem Hochskalieren. Etwas GPU-Last; ausschalten, wenn FSR bereits sauber genug aussieht.",
-        "pl": "Wygładza krawędzie w scenie 3D po skalowaniu. Niewielki koszt GPU; wyłącz, jeśli FSR daje już wystarczająco czysty obraz."
-      }
-    },
-    {
-      "key": "fps_counter",
-      "page": "display",
-      "type": "choice",
-      "default": "0",
-      "title": {
-        "en": "FPS counter in the top left corner of the game (every renderer)",
-        "ru": "Счётчик FPS в левом верхнем углу игры (в любом режиме рендера)",
-        "de": "FPS-Anzeige oben links im Spiel (mit jedem Renderer)",
-        "pl": "Licznik FPS w lewym górnym rogu gry (w każdym trybie renderowania)"
-      },
-      "choices": [
-        {
-          "value": "0",
-          "title": {
-            "en": "Off",
-            "ru": "Выключен",
-            "de": "Aus",
-            "pl": "Wyłączony"
-          }
-        },
-        {
-          "value": "1",
-          "title": {
-            "en": "Frame rate and frame times",
-            "ru": "Частота и время кадров",
-            "de": "Bildrate und Bildzeiten",
-            "pl": "Liczba i czasy klatek"
-          }
-        },
-        {
-          "value": "2",
-          "title": {
-            "en": "Frame rate, frame times and the system: CPU and its clocks, the game's load, GPU and driver, memory, thermal state, battery, screen",
-            "ru": "Частота и время кадров, а также система: процессор и его частоты, нагрузка игры, видеоускоритель и драйвер, память, тепловое состояние, батарея, экран",
-            "de": "Bildrate, Bildzeiten und das System: CPU und Takte, Last des Spiels, GPU und Treiber, Speicher, thermischer Zustand, Akku, Bildschirm",
-            "pl": "Liczba i czasy klatek oraz system: procesor i jego taktowanie, obciążenie gry, GPU i sterownik, pamięć, stan termiczny, bateria, ekran"
-          }
-        }
-      ]
+      ],
+      "group": "display_postfx"
     },
     {
       "key": "touch_controls",
@@ -934,13 +1527,15 @@
         "en": "On-screen controls",
         "ru": "Экранное управление",
         "de": "Bildschirmsteuerung",
-        "pl": "Sterowanie ekranowe"
+        "pl": "Sterowanie ekranowe",
+        "es": "Controles en pantalla"
       },
       "hint": {
         "en": "When to show the on-screen gamepad. Auto hides it while a physical controller is in use. Menus take touches either way.",
         "ru": "Когда показывать экранный геймпад. «Авто» скрывает его, пока используется физический геймпад. Меню принимают касания в любом случае.",
         "de": "Wann das Bildschirm-Gamepad angezeigt wird. „Automatisch“ blendet es aus, solange ein echter Controller benutzt wird. Menüs nehmen Berührungen in jedem Fall an.",
-        "pl": "Kiedy pokazywać ekranowy gamepad. „Automatycznie” ukrywa go, gdy używany jest fizyczny kontroler. Menu przyjmują dotyk w każdym przypadku."
+        "pl": "Kiedy pokazywać ekranowy gamepad. „Automatycznie” ukrywa go, gdy używany jest fizyczny kontroler. Menu przyjmują dotyk w każdym przypadku.",
+        "es": "Cuándo mostrar el mando en pantalla. Automático lo oculta si usás un mando físico. Los menús aceptan toques siempre."
       },
       "choices": [
         {
@@ -949,7 +1544,8 @@
             "en": "Auto (hide while a controller is in use)",
             "ru": "Авто (скрывать при использовании геймпада)",
             "de": "Automatisch (ausblenden, solange ein Controller benutzt wird)",
-            "pl": "Automatycznie (ukryj, gdy używany jest kontroler)"
+            "pl": "Automatycznie (ukryj, gdy używany jest kontroler)",
+            "es": "Automático (ocultar con mando físico)"
           }
         },
         {
@@ -958,7 +1554,8 @@
             "en": "Always visible",
             "ru": "Всегда показывать",
             "de": "Immer sichtbar",
-            "pl": "Zawsze widoczne"
+            "pl": "Zawsze widoczne",
+            "es": "Siempre visibles"
           }
         },
         {
@@ -967,277 +1564,12 @@
             "en": "Always hidden",
             "ru": "Всегда скрывать",
             "de": "Immer ausgeblendet",
-            "pl": "Zawsze ukryte"
+            "pl": "Zawsze ukryte",
+            "es": "Siempre ocultos"
           }
         }
-      ]
-    },
-    {
-      "key": "touch_camera_mode",
-      "page": "controls",
-      "type": "choice",
-      "default": "stick",
-      "title": {
-        "en": "Touch camera style",
-        "ru": "Режим сенсорной камеры",
-        "de": "Touch-Kameramodus",
-        "pl": "Tryb kamery dotykowej"
-      },
-      "hint": {
-        "en": "Analog right stick (default) emulates a gamepad right stick and keeps turning while you walk. Direct 1:1 turns the camera proportionally to your finger distance like a mobile shooter, but the game ignores the mouse camera while the left stick is engaged.",
-        "ru": "Аналоговый правый стик (по умолчанию) эмулирует правый стик геймпада и продолжает вращать камеру при ходьбе. Прямой 1:1 поворачивает камеру пропорционально движению пальца, как в мобильных шутерах, но игра игнорирует сенсорную мышь при нажатом левом стике.",
-        "de": "Analog-Stick rechts (Standard) emuliert den rechten Stick eines Controllers und dreht auch beim Laufen weiter. Direkt 1:1 dreht die Kamera proportional zur Fingerbewegung wie in Mobile-Shootern, aber das Spiel ignoriert die Maus-Kamera, solange der linke Stick gedrückt ist.",
-        "pl": "Analogowy prawy drążek (domyślnie) emuluje prawy drążek pada i obraca kamerę także podczas chodzenia. Bezpośredni 1:1 obraca kamerę proporcjonalnie do ruchu palca jak w strzelankach mobilnych, ale gra ignoruje kamerę myszy przy wciśniętym lewym drążku."
-      },
-      "choices": [
-        {
-          "value": "stick",
-          "title": {
-            "en": "Analog right stick",
-            "ru": "Аналоговый правый стик",
-            "de": "Analoger rechter Stick",
-            "pl": "Analogowy prawy drążek"
-          }
-        },
-        {
-          "value": "direct",
-          "title": {
-            "en": "Direct 1:1 (mobile shooter)",
-            "ru": "Прямой 1:1 (как в шутерах)",
-            "de": "Direkt 1:1 (Mobile-Shooter)",
-            "pl": "Bezpośredni 1:1 (jak w strzelankach)"
-          }
-        }
-      ]
-    },
-    {
-      "key": "touch_look_sensitivity",
-      "page": "controls",
-      "type": "range",
-      "default": 175,
-      "min": 25,
-      "max": 400,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Touch camera sensitivity",
-        "ru": "Чувствительность сенсорной камеры",
-        "de": "Kameraempfindlichkeit (Touch)",
-        "pl": "Czułość kamery dotykowej"
-      },
-      "hint": {
-        "en": "How far a drag turns the camera in the direct touch camera mode. It does not change with the game resolution; 175% is the shipped speed. The stick camera and a physical controller use Camera sensitivity instead.",
-        "ru": "Насколько поворот камеры даёт перетаскивание пальцем в прямом режиме сенсорной камеры. Не зависит от разрешения игры; 150% — заводская скорость. Камера стиком и физический геймпад используют вместо неё параметр «Чувствительность камеры».",
-        "de": "Wie weit ein Wischen die Kamera im direkten Touch-Modus dreht. Hängt nicht von der Spielauflösung ab; 150 % ist die werksseitige Geschwindigkeit. Die Stick-Kamera und ein physischer Controller nutzen stattdessen „Kameraempfindlichkeit“.",
-        "pl": "Jak daleko przesunięcie obraca kamerę w bezpośrednim trybie kamery dotykowej. Nie zależy od rozdzielczości gry; 150% to prędkość fabryczna. Kamera-stick i fizyczny pad używają zamiast tego opcji „Czułość kamery”."
-      }
-    },
-    {
-      "key": "touch_look_vertical",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 25,
-      "max": 200,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Touch camera vertical sensitivity",
-        "ru": "Вертикальная чувствительность камеры (сенсор)",
-        "de": "Vertikale Kameraempfindlichkeit (Touch)",
-        "pl": "Pionowa czułość kamery (dotyk)"
-      },
-      "hint": {
-        "en": "How fast vertical drags turn the camera, relative to the horizontal speed. Lower it if looking up and down feels too fast.",
-        "ru": "Как быстро вертикальные движения поворачивают камеру относительно горизонтальной скорости. Уменьшите, если взгляд вверх и вниз слишком быстрый.",
-        "de": "Wie schnell vertikale Bewegungen die Kamera relativ zur horizontalen Geschwindigkeit drehen. Verringern, wenn Hoch- und Unterschauen zu schnell wirkt.",
-        "pl": "Jak szybko pionowe przesunięcia obracają kamerę względem prędkości poziomej. Zmniejsz, jeśli patrzenie w górę i w dół jest zbyt szybkie."
-      }
-    },
-    {
-      "key": "touch_look_invert_y",
-      "page": "controls",
-      "type": "bool",
-      "default": "0",
-      "title": {
-        "en": "Invert touch camera Y",
-        "ru": "Инвертировать вертикаль камеры (сенсор)",
-        "de": "Touch-Kamera Y umkehren",
-        "pl": "Odwróć pion kamery (dotyk)"
-      },
-      "hint": {
-        "en": "Drag up to look down and down to look up. The sequencer's stick is not affected.",
-        "ru": "Ведите вверх, чтобы смотреть вниз, и вниз, чтобы смотреть вверх. На стик секвенсора не влияет.",
-        "de": "Nach oben ziehen, um nach unten zu schauen, und umgekehrt. Der Stick des Sequenzers bleibt unverändert.",
-        "pl": "Przeciągnij w górę, aby patrzeć w dół, i odwrotnie. Nie dotyczy drążka sekwencera."
-      }
-    },
-    {
-      "key": "camera_sensitivity",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 50,
-      "max": 300,
-      "step": 10,
-      "unit": "%",
-      "title": {
-        "en": "Camera sensitivity",
-        "ru": "Чувствительность камеры",
-        "de": "Kameraempfindlichkeit",
-        "pl": "Czułość kamery"
-      },
-      "hint": {
-        "en": "How fast the right stick turns the camera, with a controller or the on-screen controls. 100% is the game's own speed.",
-        "ru": "Как быстро правый стик поворачивает камеру — на геймпаде и на экранном управлении. 100% — скорость самой игры.",
-        "de": "Wie schnell der rechte Stick die Kamera dreht, mit Controller oder Touch-Steuerung. 100 % ist die Geschwindigkeit des Spiels.",
-        "pl": "Jak szybko prawy drążek obraca kamerę, na kontrolerze i przy sterowaniu dotykowym. 100% to prędkość samej gry."
-      }
-    },
-    {
-      "key": "touch_mouse_smoothing",
-      "page": "controls",
-      "type": "bool",
-      "default": "0",
-      "title": {
-        "en": "Mouse smoothing for the touch camera",
-        "ru": "Сглаживание мыши сенсорной камеры",
-        "de": "Mausglättung für die Touch-Kamera",
-        "pl": "Wygładzanie myszy kamery dotykowej"
-      },
-      "hint": {
-        "en": "Off (recommended) turns off the game's own averaging of mouse movement for the direct touch camera, so it answers at once instead of trailing behind your thumb. Turn it on only if fine aiming feels jittery.",
-        "ru": "Выключено (рекомендуется): игра не усредняет движения мыши прямой сенсорной камеры, и она откликается сразу, а не с запаздыванием. Включите только если точное прицеливание кажется дёрганым.",
-        "de": "Aus (empfohlen) schaltet die Mittelung der Mausbewegung durch das Spiel für die direkte Touch-Kamera ab, sodass sie sofort statt hinter dem Daumen reagiert. Nur einschalten, wenn feines Zielen ruckelt.",
-        "pl": "Wyłączone (zalecane) wyłącza uśrednianie ruchu myszy przez grę w bezpośredniej kamerze dotykowej, więc reaguje od razu, a nie z opóźnieniem. Włącz tylko, jeśli precyzyjne celowanie wydaje się nierówne."
-      }
-    },
-    {
-      "key": "touch_look_inertia",
-      "page": "controls",
-      "type": "range",
-      "default": 0,
-      "min": 0,
-      "max": 100,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Camera swipe inertia",
-        "ru": "Инерция поворота камеры",
-        "de": "Kamera-Schwungträgheit",
-        "pl": "Bezwładność obrotu kamery"
-      },
-      "hint": {
-        "en": "How smoothly the camera coasts after a quick swipe and release. 0% stops immediately; 50% gives natural mobile momentum.",
-        "ru": "Насколько плавно камера продолжает поворот после быстрого свайпа. 0% — мгновенная остановка, 50% — естественная инерция.",
-        "de": "Wie sanft die Kamera nach einem schnellen Wisch weiterdreht. 0% stoppt sofort; 50% gibt natürlichen Schwung.",
-        "pl": "Jak płynnie kamera obraca się dalej po szybkim przesunięciu. 0% zatrzymuje się od razu; 50% daje naturalny rozpęd."
-      }
-    },
-    {
-      "key": "touch_aim_gyro",
-      "page": "controls",
-      "type": "bool",
-      "default": false,
-      "title": {
-        "en": "Gyroscope while aiming gadgets",
-        "ru": "Гироскоп при прицеливании гаджетами",
-        "de": "Gyroskop beim Gadget-Zielen",
-        "pl": "Żyroskop podczas celowania gadżetem"
-      },
-      "hint": {
-        "en": "Tilt the phone to fine-tune your aim while holding the Gadget button in Contextual layout.",
-        "ru": "Наклоняйте телефон для точной наводки при удержании кнопки гаджета в контекстном режиме.",
-        "de": "Neige das Handy zum Feinzielen, während du die Gadget-Taste im kontextuellen Layout hältst.",
-        "pl": "Przechylaj telefon, aby precyzyjnie celować podczas przytrzymywania przycisku Gadżetu."
-      }
-    },
-    {
-      "key": "touch_gyro_sensitivity",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 25,
-      "max": 200,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Aim gyroscope sensitivity",
-        "ru": "Чувствительность гироскопа",
-        "de": "Gyroskop-Empfindlichkeit",
-        "pl": "Czułość żyroskopu"
-      },
-      "hint": {
-        "en": "How strongly tilting the phone moves the camera while aiming gadgets.",
-        "ru": "Насколько сильно наклон телефона смещает прицел гаджета.",
-        "de": "Wie stark das Neigen des Handys die Kamera beim Zielen bewegt.",
-        "pl": "Jak mocno przechylanie telefonu przesuwa celownik gadżetu."
-      }
-    },
-    {
-      "key": "touch_stick_mode",
-      "page": "controls",
-      "type": "choice",
-      "default": "anchored",
-      "title": {
-        "en": "Move stick behavior",
-        "ru": "Режим стика движения",
-        "de": "Verhalten des Bewegungs-Sticks",
-        "pl": "Zachowanie drążka ruchu"
-      },
-      "hint": {
-        "en": "Semi-fixed anchors the stick where your thumb lands without following past the rim. Floating follows your thumb past the rim. Fixed always stays in the same spot.",
-        "ru": "Полуфиксированный закрепляет стик в месте касания и не тянется за пальцем. Плавающий следует за пальцем за край. Фиксированный всегда на одном месте.",
-        "de": "Halbfixiert verankert den Stick dort, wo dein Daumen landet, ohne ihm über den Rand zu folgen. Schwebend folgt dem Daumen. Fixiert bleibt immer an derselben Stelle.",
-        "pl": "Półstały kotwiczy drążek w miejscu dotknięcia bez podążania za palcem. Pływający podąża za kciukiem. Stały zawsze zostaje w tym samym miejscu."
-      },
-      "choices": [
-        {
-          "value": "anchored",
-          "title": {
-            "en": "Semi-fixed (recommended)",
-            "ru": "Полуфиксированный (рекомендуется)",
-            "de": "Halbfixiert (empfohlen)",
-            "pl": "Półstały (zalecane)"
-          }
-        },
-        {
-          "value": "follow",
-          "title": {
-            "en": "Floating (follows thumb)",
-            "ru": "Плавающий (следует за пальцем)",
-            "de": "Schwebend (folgt dem Daumen)",
-            "pl": "Pływający (podąża za kciukiem)"
-          }
-        },
-        {
-          "value": "fixed",
-          "title": {
-            "en": "Fixed position",
-            "ru": "Фиксированный",
-            "de": "Feste Position",
-            "pl": "Stała pozycja"
-          }
-        }
-      ]
-    },
-    {
-      "key": "touch_left_handed",
-      "page": "controls",
-      "type": "bool",
-      "default": false,
-      "title": {
-        "en": "Left-handed touch layout",
-        "ru": "Раскладка для левши",
-        "de": "Linkshänder-Touch-Layout",
-        "pl": "Układ dotykowy dla leworęcznych"
-      },
-      "hint": {
-        "en": "Mirrors the Contextual touch layout horizontally (movement on the right, combat and gadgets on the left).",
-        "ru": "Зеркально отражает контекстную раскладку (движение справа, бой и гаджеты слева).",
-        "de": "Spiegelt das kontextuelle Layout horizontal (Bewegung rechts, Kampf und Gadgets links).",
-        "pl": "Odbija układ kontekstowy w poziomie (ruch po prawej, walka i gadżety po lewej)."
-      }
+      ],
+      "group": "controls_touch"
     },
     {
       "key": "touch_layout",
@@ -1248,13 +1580,15 @@
         "en": "On-screen controls",
         "ru": "Экранное управление",
         "de": "Bildschirmsteuerung",
-        "pl": "Sterowanie ekranowe"
+        "pl": "Sterowanie ekranowe",
+        "es": "Controles en pantalla"
       },
       "hint": {
         "en": "Contextual is built for two thumbs on phones: combat icons, quickfire/aim gadget button, 8-way gadget wheel, dive-bomb slide and combat dimming. Compact keeps the Xbox layout with D-pad/Back behind +. Complete always shows every button.",
         "ru": "«Контекстно» рассчитано на два пальца на телефоне: иконки боя, кнопка гаджетов с быстрыми жестами и прицеливанием, колесо на 8 направлений и затухание в бою. «Компактно» скрывает крестовину и Back за +. «Полностью» показывает все кнопки.",
         "de": "Kontextuell ist für zwei Daumen am Handy gedacht: Kampfsymbole, Gadget-Taste mit Schnellaktionen und Zielen, 8-Wege-Rad und Abdunkeln im Kampf. Kompakt versteckt D-Pad/Back hinter +. Vollständig zeigt alle Tasten.",
-        "pl": "Kontekstowy jest stworzony na dwa kciuki na telefonie: ikony walki, przycisk gadżetów z szybkimi gestami i celowaniem, 8-kierunkowe koło i przyciemnianie w walce. Kompakt chowa D-pad i Back pod +. Pełne pokazuje wszystkie przyciski."
+        "pl": "Kontekstowy jest stworzony na dwa kciuki na telefonie: ikony walki, przycisk gadżetów z szybkimi gestami i celowaniem, 8-kierunkowe koło i przyciemnianie w walce. Kompakt chowa D-pad i Back pod +. Pełne pokazuje wszystkie przyciski.",
+        "es": "Contextual está pensado para dos pulgares en teléfonos: íconos de combate, rueda de gadgets de 8 direcciones y atenuación en combate. Compacto y Completo mantienen el diseño clásico de Xbox."
       },
       "choices": [
         {
@@ -1263,7 +1597,8 @@
             "en": "Contextual (recommended)",
             "ru": "Контекстно (рекомендуется)",
             "de": "Kontextuell (empfohlen)",
-            "pl": "Kontekstowy (zalecane)"
+            "pl": "Kontekstowy (zalecane)",
+            "es": "Contextual (recomendado)"
           }
         },
         {
@@ -1272,7 +1607,8 @@
             "en": "Compact (classic)",
             "ru": "Компактно (классика)",
             "de": "Kompakt (klassisch)",
-            "pl": "Kompakt (klasyczny)"
+            "pl": "Kompakt (klasyczny)",
+            "es": "Compacto (clásico)"
           }
         },
         {
@@ -1281,10 +1617,86 @@
             "en": "Complete (classic)",
             "ru": "Полностью (классика)",
             "de": "Vollständig (klassisch)",
-            "pl": "Pełne (klasyczny)"
+            "pl": "Pełne (klasyczny)",
+            "es": "Completo (clásico)"
           }
         }
-      ]
+      ],
+      "group": "controls_touch"
+    },
+    {
+      "key": "touch_stick_mode",
+      "page": "controls",
+      "type": "choice",
+      "default": "anchored",
+      "title": {
+        "en": "Move stick behavior",
+        "ru": "Режим стика движения",
+        "de": "Verhalten des Bewegungs-Sticks",
+        "pl": "Zachowanie drążka ruchu",
+        "es": "Comportamiento del stick de movimiento"
+      },
+      "hint": {
+        "en": "Semi-fixed anchors the stick where your thumb lands without following past the rim. Floating follows your thumb past the rim. Fixed always stays in the same spot.",
+        "ru": "Полуфиксированный закрепляет стик в месте касания и не тянется за пальцем. Плавающий следует за пальцем за край. Фиксированный всегда на одном месте.",
+        "de": "Halbfixiert verankert den Stick dort, wo dein Daumen landet, ohne ihm über den Rand zu folgen. Schwebend folgt dem Daumen. Fixiert bleibt immer an derselben Stelle.",
+        "pl": "Półstały kotwiczy drążek w miejscu dotknięcia bez podążania za palcem. Pływający podąża za kciukiem. Stały zawsze zostaje w tym samym miejscu.",
+        "es": "Semifijo ancla el stick donde apoyás el pulgar sin seguirlo fuera del borde. Flotante sigue tu pulgar. Fijo queda siempre en el mismo lugar."
+      },
+      "choices": [
+        {
+          "value": "anchored",
+          "title": {
+            "en": "Semi-fixed (recommended)",
+            "ru": "Полуфиксированный (рекомендуется)",
+            "de": "Halbfixiert (empfohlen)",
+            "pl": "Półstały (zalecane)",
+            "es": "Semifijo (recomendado)"
+          }
+        },
+        {
+          "value": "follow",
+          "title": {
+            "en": "Floating (follows thumb)",
+            "ru": "Плавающий (следует за пальцем)",
+            "de": "Schwebend (folgt dem Daumen)",
+            "pl": "Pływający (podąża za kciukiem)",
+            "es": "Flotante (sigue el pulgar)"
+          }
+        },
+        {
+          "value": "fixed",
+          "title": {
+            "en": "Fixed position",
+            "ru": "Фиксированный",
+            "de": "Feste Position",
+            "pl": "Stała pozycja",
+            "es": "Posición fija"
+          }
+        }
+      ],
+      "group": "controls_touch"
+    },
+    {
+      "key": "touch_left_handed",
+      "page": "controls",
+      "type": "bool",
+      "default": false,
+      "title": {
+        "en": "Left-handed touch layout",
+        "ru": "Раскладка для левши",
+        "de": "Linkshänder-Touch-Layout",
+        "pl": "Układ dotykowy dla leworęcznych",
+        "es": "Diseño táctil para zurdos"
+      },
+      "hint": {
+        "en": "Mirrors the Contextual touch layout horizontally (movement on the right, combat and gadgets on the left).",
+        "ru": "Зеркально отражает контекстную раскладку (движение справа, бой и гаджеты слева).",
+        "de": "Spiegelt das kontextuelle Layout horizontal (Bewegung rechts, Kampf und Gadgets links).",
+        "pl": "Odbija układ kontekstowy w poziomie (ruch po prawej, walka i gadżety po lewej).",
+        "es": "Invierte horizontalmente el diseño Contextual (movimiento a la derecha, combate y gadgets a la izquierda)."
+      },
+      "group": "controls_touch"
     },
     {
       "key": "touch_aim_fire",
@@ -1295,13 +1707,15 @@
         "en": "Gadget aim fire",
         "ru": "Выстрел при прицеливании",
         "de": "Gadget-Auslösung beim Zielen",
-        "pl": "Strzał przy celowaniu gadżetem"
+        "pl": "Strzał przy celowaniu gadżetem",
+        "es": "Disparo al apuntar gadgets"
       },
       "hint": {
         "en": "In Contextual layout, holding Gadget aims with the right thumb. Separate buttons show RT/RB fire buttons on the left while aiming; Release fires RT when you lift your thumb (drag to X to cancel).",
         "ru": "В контекстном режиме удержание кнопки гаджета целится правым пальцем. Отдельные кнопки показывают RT/RB слева при прицеливании; «При отпускании» стреляет RT, когда вы убираете палец.",
         "de": "Im kontextuellen Layout zielt das Halten von Gadget mit dem rechten Daumen. Separate Tasten zeigen links RT/RB; Beim Loslassen feuert RT beim Abheben (auf X ziehen zum Abbrechen).",
-        "pl": "W układzie kontekstowym przytrzymanie Gadżetu celuje prawym kciukiem. Osobne przyciski pokazują RT/RB po lewej; Przy puszczeniu strzela RT po oderwaniu palca."
+        "pl": "W układzie kontekstowym przytrzymanie Gadżetu celuje prawym kciukiem. Osobne przyciski pokazują RT/RB po lewej; Przy puszczeniu strzela RT po oderwaniu palca.",
+        "es": "En diseño Contextual, mantener Gadget apunta con el pulgar derecho. Botones separados muestra RT/RB a la izquierda; Al soltar dispara RT al levantar el pulgar."
       },
       "choices": [
         {
@@ -1310,7 +1724,8 @@
             "en": "Separate fire buttons (recommended)",
             "ru": "Отдельные кнопки выстрела (рекомендуется)",
             "de": "Separate Feuertasten (empfohlen)",
-            "pl": "Osobne przyciski strzału (zalecane)"
+            "pl": "Osobne przyciski strzału (zalecane)",
+            "es": "Botones de disparo separados (recomendado)"
           }
         },
         {
@@ -1319,54 +1734,12 @@
             "en": "Fire on release",
             "ru": "Выстрел при отпускании",
             "de": "Beim Loslassen feuern",
-            "pl": "Strzał przy puszczeniu"
+            "pl": "Strzał przy puszczeniu",
+            "es": "Disparar al soltar"
           }
         }
-      ]
-    },
-    {
-      "key": "touch_combat_dim",
-      "page": "controls",
-      "type": "range",
-      "default": 25,
-      "min": 0,
-      "max": 100,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Combat secondary opacity",
-        "ru": "Видимость лишних кнопок в бою",
-        "de": "Deckkraft sekundärer Tasten im Kampf",
-        "pl": "Widoczność pobocznych przycisków w walce"
-      },
-      "hint": {
-        "en": "How visible Grapple, Detective, Map and Pause stay during combat in Contextual layout. 0% hides them; 25% dims them; 100% keeps them full.",
-        "ru": "Насколько видны крюк, режим детектива, карта и пауза в бою. 0% скрывает их, 25% приглушает, 100% оставляет полностью видимыми.",
-        "de": "Wie sichtbar Greifhaken, Detektivmodus, Karte und Pause im Kampf bleiben. 0% blendet sie aus, 25% dunkelt sie ab, 100% lässt sie voll sichtbar.",
-        "pl": "Jak widoczne są hak, tryb detektywa, mapa i pauza podczas walki. 0% ukrywa je, 25% przyciemnia, 100% zostawia w pełni widoczne."
-      }
-    },
-    {
-      "key": "touch_button_spacing",
-      "page": "controls",
-      "type": "range",
-      "default": 100,
-      "min": 85,
-      "max": 125,
-      "step": 5,
-      "unit": "%",
-      "title": {
-        "en": "Combat button spacing",
-        "ru": "Интервал кнопок боя",
-        "de": "Abstand der Kampftasten",
-        "pl": "Odstęp przycisków walki"
-      },
-      "hint": {
-        "en": "Adjusts how spread out the combat diamond is for your thumb reach.",
-        "ru": "Регулирует расстояние между кнопками боя под размер вашего пальца.",
-        "de": "Passt den Abstand der Kampftasten an die Reichweite deines Daumens an.",
-        "pl": "Dostosowuje rozstaw przycisków walki do zasięgu kciuka."
-      }
+      ],
+      "group": "controls_touch"
     },
     {
       "key": "touch_scale",
@@ -1381,14 +1754,42 @@
         "en": "On-screen control size",
         "ru": "Размер экранных кнопок",
         "de": "Größe der Bildschirmsteuerung",
-        "pl": "Rozmiar sterowania ekranowego"
+        "pl": "Rozmiar sterowania ekranowego",
+        "es": "Tamaño de controles en pantalla"
       },
       "hint": {
         "en": "Scales the on-screen pad and sticks. Bigger is easier to hit; smaller leaves more of the scene visible.",
         "ru": "Масштабирует экранный пульт и стики. Крупнее — проще попасть; мельче — больше видно сцену.",
         "de": "Skaliert Pad und Sticks auf dem Bildschirm. Größer ist leichter zu treffen; kleiner lässt mehr von der Szene sichtbar.",
-        "pl": "Skaluje ekranowy pad i drążki. Większe łatwiej trafić; mniejsze zostawia więcej widocznej sceny."
-      }
+        "pl": "Skaluje ekranowy pad i drążki. Większe łatwiej trafić; mniejsze zostawia więcej widocznej sceny.",
+        "es": "Escala el pad y los sticks táctiles. Más grande facilita tocarlos; más chico deja ver más del juego."
+      },
+      "group": "controls_touch"
+    },
+    {
+      "key": "touch_button_spacing",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 85,
+      "max": 125,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Combat button spacing",
+        "ru": "Интервал кнопок боя",
+        "de": "Abstand der Kampftasten",
+        "pl": "Odstęp przycisków walki",
+        "es": "Espaciado de botones de combate"
+      },
+      "hint": {
+        "en": "Adjusts how spread out the combat diamond is for your thumb reach.",
+        "ru": "Регулирует расстояние между кнопками боя под размер вашего пальца.",
+        "de": "Passt den Abstand der Kampftasten an die Reichweite deines Daumens an.",
+        "pl": "Dostosowuje rozstaw przycisków walki do zasięgu kciuka.",
+        "es": "Ajusta qué tan separados están los botones de combate."
+      },
+      "group": "controls_touch"
     },
     {
       "key": "touch_opacity",
@@ -1403,14 +1804,17 @@
         "en": "On-screen control opacity",
         "ru": "Прозрачность экранных кнопок",
         "de": "Deckkraft der Bildschirmsteuerung",
-        "pl": "Przezroczystość sterowania ekranowego"
+        "pl": "Przezroczystość sterowania ekranowego",
+        "es": "Opacidad de controles táctiles"
       },
       "hint": {
         "en": "How solid the on-screen pad looks over the game. Lower it to see more of the scene.",
         "ru": "Насколько плотно экранный пульт закрывает игру. Уменьшите, чтобы лучше видеть сцену.",
         "de": "Wie deckend das Pad über dem Spiel liegt. Verringern, um mehr von der Szene zu sehen.",
-        "pl": "Jak kryjący jest ekranowy pad na tle gry. Zmniejsz, aby widzieć więcej sceny."
-      }
+        "pl": "Jak kryjący jest ekranowy pad na tle gry. Zmniejsz, aby widzieć więcej sceny.",
+        "es": "Qué tan visibles se ven los controles sobre el juego."
+      },
+      "group": "controls_touch"
     },
     {
       "key": "touch_controls_alpha",
@@ -1425,14 +1829,42 @@
         "en": "On-screen controls opacity",
         "ru": "Прозрачность экранного управления",
         "de": "Deckkraft der Bildschirmsteuerung",
-        "pl": "Krycie sterowania ekranowego"
+        "pl": "Krycie sterowania ekranowego",
+        "es": "Opacidad general de controles"
       },
       "hint": {
         "en": "Opacity of the on-screen controls; 100% is fully visible.",
         "ru": "Непрозрачность экранного управления; 100% — полностью видно.",
         "de": "Deckkraft der Bildschirmsteuerung; 100 % ist voll sichtbar.",
-        "pl": "Krycie sterowania ekranowego; 100% to pełna widoczność."
-      }
+        "pl": "Krycie sterowania ekranowego; 100% to pełna widoczność.",
+        "es": "Opacidad de los controles en pantalla; 100% es totalmente visible."
+      },
+      "group": "controls_touch"
+    },
+    {
+      "key": "touch_combat_dim",
+      "page": "controls",
+      "type": "range",
+      "default": 25,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Combat secondary opacity",
+        "ru": "Видимость лишних кнопок в бою",
+        "de": "Deckkraft sekundärer Tasten im Kampf",
+        "pl": "Widoczność pobocznych przycisków w walce",
+        "es": "Opacidad secundaria en combate"
+      },
+      "hint": {
+        "en": "How visible Grapple, Detective, Map and Pause stay during combat in Contextual layout. 0% hides them; 25% dims them; 100% keeps them full.",
+        "ru": "Насколько видны крюк, режим детектива, карта и пауза в бою. 0% скрывает их, 25% приглушает, 100% оставляет полностью видимыми.",
+        "de": "Wie sichtbar Greifhaken, Detektivmodus, Karte und Pause im Kampf bleiben. 0% blendet sie aus, 25% dunkelt sie ab, 100% lässt sie voll sichtbar.",
+        "pl": "Jak widoczne są hak, tryb detektywa, mapa i pauza podczas walki. 0% ukrywa je, 25% przyciemnia, 100% zostawia w pełni widoczne.",
+        "es": "Visibilidad de Garfio, Modo Detective, Mapa y Pausa durante el combate en diseño Contextual."
+      },
+      "group": "controls_touch"
     },
     {
       "key": "button_bar_scale",
@@ -1443,13 +1875,15 @@
         "en": "Button bar size",
         "ru": "Размер панели кнопок",
         "de": "Größe der Tastenleiste",
-        "pl": "Rozmiar paska przycisków"
+        "pl": "Rozmiar paska przycisków",
+        "es": "Tamaño de barra de botones"
       },
       "hint": {
         "en": "Draws the game's button prompts at the bottom of the menus (Back, Select...) larger, easier to tap.",
         "ru": "Рисует подсказки кнопок внизу меню («Назад», «Выбрать»...) крупнее, чтобы по ним было легче попасть.",
         "de": "Zeichnet die Tastenhinweise unten in den Menüs (Zurück, Auswählen...) größer, leichter zu tippen.",
-        "pl": "Rysuje podpowiedzi przycisków na dole menu (Wstecz, Wybierz...) większe, łatwiejsze do dotknięcia."
+        "pl": "Rysuje podpowiedzi przycisków na dole menu (Wstecz, Wybierz...) większe, łatwiejsze do dotknięcia.",
+        "es": "Muestra los botones inferiores de los menús del juego (Atrás, Seleccionar…) más grandes y fáciles de tocar."
       },
       "choices": [
         {
@@ -1458,7 +1892,8 @@
             "en": "100% (original)",
             "ru": "100% (как в игре)",
             "de": "100% (Original)",
-            "pl": "100% (oryginalny)"
+            "pl": "100% (oryginalny)",
+            "es": "100% (original)"
           }
         },
         {
@@ -1467,7 +1902,8 @@
             "en": "110%",
             "ru": "110%",
             "de": "110%",
-            "pl": "110%"
+            "pl": "110%",
+            "es": "110%"
           }
         },
         {
@@ -1476,10 +1912,243 @@
             "en": "120%",
             "ru": "120%",
             "de": "120%",
-            "pl": "120%"
+            "pl": "120%",
+            "es": "120%"
           }
         }
-      ]
+      ],
+      "group": "controls_touch"
+    },
+    {
+      "key": "touch_camera_mode",
+      "page": "controls",
+      "type": "choice",
+      "default": "stick",
+      "title": {
+        "en": "Touch camera style",
+        "ru": "Режим сенсорной камеры",
+        "de": "Touch-Kameramodus",
+        "pl": "Tryb kamery dotykowej",
+        "es": "Estilo de cámara táctil"
+      },
+      "hint": {
+        "en": "Analog right stick (default) emulates a gamepad right stick and keeps turning while you walk. Direct 1:1 turns the camera proportionally to your finger distance like a mobile shooter, but the game ignores the mouse camera while the left stick is engaged.",
+        "ru": "Аналоговый правый стик (по умолчанию) эмулирует правый стик геймпада и продолжает вращать камеру при ходьбе. Прямой 1:1 поворачивает камеру пропорционально движению пальца, как в мобильных шутерах, но игра игнорирует сенсорную мышь при нажатом левом стике.",
+        "de": "Analog-Stick rechts (Standard) emuliert den rechten Stick eines Controllers und dreht auch beim Laufen weiter. Direkt 1:1 dreht die Kamera proportional zur Fingerbewegung wie in Mobile-Shootern, aber das Spiel ignoriert die Maus-Kamera, solange der linke Stick gedrückt ist.",
+        "pl": "Analogowy prawy drążek (domyślnie) emuluje prawy drążek pada i obraca kamerę także podczas chodzenia. Bezpośredni 1:1 obraca kamerę proporcjonalnie do ruchu palca jak w strzelankach mobilnych, ale gra ignoruje kamerę myszy przy wciśniętym lewym drążku.",
+        "es": "Stick derecho analógico (por defecto) emula un stick de mando y gira mientras caminás. Directo 1:1 gira según la distancia del dedo como en un shooter móvil, pero el juego ignora la cámara de ratón mientras usás el stick izquierdo."
+      },
+      "choices": [
+        {
+          "value": "stick",
+          "title": {
+            "en": "Analog right stick",
+            "ru": "Аналоговый правый стик",
+            "de": "Analoger rechter Stick",
+            "pl": "Analogowy prawy drążek",
+            "es": "Stick derecho analógico"
+          }
+        },
+        {
+          "value": "direct",
+          "title": {
+            "en": "Direct 1:1 (mobile shooter)",
+            "ru": "Прямой 1:1 (как в шутерах)",
+            "de": "Direkt 1:1 (Mobile-Shooter)",
+            "pl": "Bezpośredni 1:1 (jak w strzelankach)",
+            "es": "Directo 1:1 (shooter móvil)"
+          }
+        }
+      ],
+      "group": "controls_camera"
+    },
+    {
+      "key": "touch_look_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 175,
+      "min": 25,
+      "max": 400,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Touch camera sensitivity",
+        "ru": "Чувствительность сенсорной камеры",
+        "de": "Kameraempfindlichkeit (Touch)",
+        "pl": "Czułość kamery dotykowej",
+        "es": "Sensibilidad de cámara táctil"
+      },
+      "hint": {
+        "en": "How far a drag turns the camera in the direct touch camera mode. It does not change with the game resolution; 175% is the shipped speed. The stick camera and a physical controller use Camera sensitivity instead.",
+        "ru": "Насколько поворот камеры даёт перетаскивание пальцем в прямом режиме сенсорной камеры. Не зависит от разрешения игры; 150% — заводская скорость. Камера стиком и физический геймпад используют вместо неё параметр «Чувствительность камеры».",
+        "de": "Wie weit ein Wischen die Kamera im direkten Touch-Modus dreht. Hängt nicht von der Spielauflösung ab; 150 % ist die werksseitige Geschwindigkeit. Die Stick-Kamera und ein physischer Controller nutzen stattdessen „Kameraempfindlichkeit“.",
+        "pl": "Jak daleko przesunięcie obraca kamerę w bezpośrednim trybie kamery dotykowej. Nie zależy od rozdzielczości gry; 150% to prędkość fabryczna. Kamera-stick i fizyczny pad używają zamiast tego opcji „Czułość kamery”.",
+        "es": "Cuánto gira la cámara al arrastrar en modo directo 1:1 (175% es el valor base). La cámara por stick y mando físico usan «Sensibilidad de cámara»."
+      },
+      "group": "controls_camera"
+    },
+    {
+      "key": "touch_look_vertical",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 25,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Touch camera vertical sensitivity",
+        "ru": "Вертикальная чувствительность камеры (сенсор)",
+        "de": "Vertikale Kameraempfindlichkeit (Touch)",
+        "pl": "Pionowa czułość kamery (dotyk)",
+        "es": "Sensibilidad vertical de cámara táctil"
+      },
+      "hint": {
+        "en": "How fast vertical drags turn the camera, relative to the horizontal speed. Lower it if looking up and down feels too fast.",
+        "ru": "Как быстро вертикальные движения поворачивают камеру относительно горизонтальной скорости. Уменьшите, если взгляд вверх и вниз слишком быстрый.",
+        "de": "Wie schnell vertikale Bewegungen die Kamera relativ zur horizontalen Geschwindigkeit drehen. Verringern, wenn Hoch- und Unterschauen zu schnell wirkt.",
+        "pl": "Jak szybko pionowe przesunięcia obracają kamerę względem prędkości poziomej. Zmniejsz, jeśli patrzenie w górę i w dół jest zbyt szybkie.",
+        "es": "Velocidad de giro vertical respecto a la horizontal. Bajalo si mirar arriba/abajo se siente muy rápido."
+      },
+      "group": "controls_camera"
+    },
+    {
+      "key": "touch_look_invert_y",
+      "page": "controls",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "Invert touch camera Y",
+        "ru": "Инвертировать вертикаль камеры (сенсор)",
+        "de": "Touch-Kamera Y umkehren",
+        "pl": "Odwróć pion kamery (dotyk)",
+        "es": "Invertir eje Y de cámara táctil"
+      },
+      "hint": {
+        "en": "Drag up to look down and down to look up. The sequencer's stick is not affected.",
+        "ru": "Ведите вверх, чтобы смотреть вниз, и вниз, чтобы смотреть вверх. На стик секвенсора не влияет.",
+        "de": "Nach oben ziehen, um nach unten zu schauen, und umgekehrt. Der Stick des Sequenzers bleibt unverändert.",
+        "pl": "Przeciągnij w górę, aby patrzeć w dół, i odwrotnie. Nie dotyczy drążka sekwencera.",
+        "es": "Arrastrar hacia arriba mira hacia abajo y viceversa."
+      },
+      "group": "controls_camera"
+    },
+    {
+      "key": "camera_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 50,
+      "max": 300,
+      "step": 10,
+      "unit": "%",
+      "title": {
+        "en": "Camera sensitivity",
+        "ru": "Чувствительность камеры",
+        "de": "Kameraempfindlichkeit",
+        "pl": "Czułość kamery",
+        "es": "Sensibilidad de cámara"
+      },
+      "hint": {
+        "en": "How fast the right stick turns the camera, with a controller or the on-screen controls. 100% is the game's own speed.",
+        "ru": "Как быстро правый стик поворачивает камеру — на геймпаде и на экранном управлении. 100% — скорость самой игры.",
+        "de": "Wie schnell der rechte Stick die Kamera dreht, mit Controller oder Touch-Steuerung. 100 % ist die Geschwindigkeit des Spiels.",
+        "pl": "Jak szybko prawy drążek obraca kamerę, na kontrolerze i przy sterowaniu dotykowym. 100% to prędkość samej gry.",
+        "es": "Velocidad del stick derecho con mando físico o táctil. 100% es la velocidad original del juego."
+      },
+      "group": "controls_camera"
+    },
+    {
+      "key": "touch_mouse_smoothing",
+      "page": "controls",
+      "type": "bool",
+      "default": "0",
+      "title": {
+        "en": "Mouse smoothing for the touch camera",
+        "ru": "Сглаживание мыши сенсорной камеры",
+        "de": "Mausglättung für die Touch-Kamera",
+        "pl": "Wygładzanie myszy kamery dotykowej",
+        "es": "Suavizado de ratón en cámara táctil"
+      },
+      "hint": {
+        "en": "Off (recommended) turns off the game's own averaging of mouse movement for the direct touch camera, so it answers at once instead of trailing behind your thumb. Turn it on only if fine aiming feels jittery.",
+        "ru": "Выключено (рекомендуется): игра не усредняет движения мыши прямой сенсорной камеры, и она откликается сразу, а не с запаздыванием. Включите только если точное прицеливание кажется дёрганым.",
+        "de": "Aus (empfohlen) schaltet die Mittelung der Mausbewegung durch das Spiel für die direkte Touch-Kamera ab, sodass sie sofort statt hinter dem Daumen reagiert. Nur einschalten, wenn feines Zielen ruckelt.",
+        "pl": "Wyłączone (zalecane) wyłącza uśrednianie ruchu myszy przez grę w bezpośredniej kamerze dotykowej, więc reaguje od razu, a nie z opóźnieniem. Włącz tylko, jeśli precyzyjne celowanie wydaje się nierówne.",
+        "es": "Desactivado (recomendado) elimina el suavizado del juego para respuesta inmediata. Activalo solo si apuntar con precisión se siente brusco."
+      },
+      "group": "controls_camera"
+    },
+    {
+      "key": "touch_look_inertia",
+      "page": "controls",
+      "type": "range",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Camera swipe inertia",
+        "ru": "Инерция поворота камеры",
+        "de": "Kamera-Schwungträgheit",
+        "pl": "Bezwładność obrotu kamery",
+        "es": "Inercia al deslizar la cámara"
+      },
+      "hint": {
+        "en": "How smoothly the camera coasts after a quick swipe and release. 0% stops immediately; 50% gives natural mobile momentum.",
+        "ru": "Насколько плавно камера продолжает поворот после быстрого свайпа. 0% — мгновенная остановка, 50% — естественная инерция.",
+        "de": "Wie sanft die Kamera nach einem schnellen Wisch weiterdreht. 0% stoppt sofort; 50% gibt natürlichen Schwung.",
+        "pl": "Jak płynnie kamera obraca się dalej po szybkim przesunięciu. 0% zatrzymuje się od razu; 50% daje naturalny rozpęd.",
+        "es": "Cuánto sigue girando la cámara tras un deslizamiento rápido. 0% frena al instante; 50% da inercia natural."
+      },
+      "group": "controls_camera"
+    },
+    {
+      "key": "touch_aim_gyro",
+      "page": "controls",
+      "type": "bool",
+      "default": false,
+      "title": {
+        "en": "Gyroscope while aiming gadgets",
+        "ru": "Гироскоп при прицеливании гаджетами",
+        "de": "Gyroskop beim Gadget-Zielen",
+        "pl": "Żyroskop podczas celowania gadżetem",
+        "es": "Giroscopio al apuntar gadgets"
+      },
+      "hint": {
+        "en": "Tilt the phone to fine-tune your aim while holding the Gadget button in Contextual layout.",
+        "ru": "Наклоняйте телефон для точной наводки при удержании кнопки гаджета в контекстном режиме.",
+        "de": "Neige das Handy zum Feinzielen, während du die Gadget-Taste im kontextuellen Layout hältst.",
+        "pl": "Przechylaj telefon, aby precyzyjnie celować podczas przytrzymywania przycisku Gadżetu.",
+        "es": "Incliná el dispositivo para ajustar la mira mientras mantenés el botón de Gadget en el diseño Contextual."
+      },
+      "group": "controls_gyro"
+    },
+    {
+      "key": "touch_gyro_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 25,
+      "max": 200,
+      "step": 5,
+      "unit": "%",
+      "title": {
+        "en": "Aim gyroscope sensitivity",
+        "ru": "Чувствительность гироскопа",
+        "de": "Gyroskop-Empfindlichkeit",
+        "pl": "Czułość żyroskopu",
+        "es": "Sensibilidad del giroscopio"
+      },
+      "hint": {
+        "en": "How strongly tilting the phone moves the camera while aiming gadgets.",
+        "ru": "Насколько сильно наклон телефона смещает прицел гаджета.",
+        "de": "Wie stark das Neigen des Handys die Kamera beim Zielen bewegt.",
+        "pl": "Jak mocno przechylanie telefonu przesuwa celownik gadżetu.",
+        "es": "Cuánto mueve la cámara inclinar el dispositivo al apuntar gadgets."
+      },
+      "group": "controls_gyro"
     },
     {
       "key": "device_rumble",
@@ -1490,14 +2159,17 @@
         "en": "Rumble through the device",
         "ru": "Вибрация самого устройства",
         "de": "Vibration über das Gerät",
-        "pl": "Wibracje urządzenia"
+        "pl": "Wibracje urządzenia",
+        "es": "Vibración por el dispositivo"
       },
       "hint": {
         "en": "When the controller in use has no rumble motor (the built-in controls of many handhelds), the device itself vibrates instead.",
         "ru": "Если у используемого геймпада нет вибромотора (встроенное управление многих консолей), вибрирует само устройство.",
         "de": "Hat der verwendete Controller keinen Vibrationsmotor (die eingebaute Steuerung vieler Handhelds), vibriert stattdessen das Gerät selbst.",
-        "pl": "Gdy używany kontroler nie ma silnika wibracji (wbudowane sterowanie wielu konsol przenośnych), zamiast niego wibruje samo urządzenie."
-      }
+        "pl": "Gdy używany kontroler nie ma silnika wibracji (wbudowane sterowanie wielu konsol przenośnych), zamiast niego wibruje samo urządzenie.",
+        "es": "Si el mando usado no tiene motor de vibración (común en consolas portátiles), vibra el propio dispositivo."
+      },
+      "group": "controls_feedback"
     },
     {
       "key": "touch_haptics",
@@ -1508,14 +2180,17 @@
         "en": "Touch haptic feedback",
         "ru": "Виброотклик экранных кнопок",
         "de": "Haptisches Feedback",
-        "pl": "Wibracje przycisków ekranowych"
+        "pl": "Wibracje przycisków ekranowych",
+        "es": "Respuesta háptica táctil"
       },
       "hint": {
         "en": "Subtle vibration when tapping buttons, locking aim, or sliding across gadget wheel sectors.",
         "ru": "Лёгкая вибрация при нажатии кнопок, прицеливании и переключении секторов колеса гаджетов.",
         "de": "Dezente Vibration beim Tippen, Zielen und Wechseln der Sektoren im Gadget-Rad.",
-        "pl": "Subtelne wibracje przy wciskaniu przycisków, celowaniu i zmianie sektorów koła gadżetów."
-      }
+        "pl": "Subtelne wibracje przy wciskaniu przycisków, celowaniu i zmianie sektorów koła gadżetów.",
+        "es": "Vibración sutil al tocar botones, fijar mira o moverte por la rueda de gadgets."
+      },
+      "group": "controls_feedback"
     },
     {
       "key": "execution_mode",
@@ -1526,13 +2201,15 @@
         "en": "Game code execution",
         "ru": "Выполнение кода игры",
         "de": "Ausführung des Spielcodes",
-        "pl": "Wykonywanie kodu gry"
+        "pl": "Wykonywanie kodu gry",
+        "es": "Ejecución del código del juego"
       },
       "hint": {
         "en": "Fast uses the port's native replacements for common engine routines; Exact runs the original recompiled code. Use Exact only if Fast shows a glitch or crash.",
         "ru": "«Быстро» использует нативные замены частых функций движка; «Точно» выполняет исходный перекомпилированный код. «Точно» — только если «Быстро» даёт сбой или вылет.",
         "de": "Schnell nutzt die nativen Ersetzungen des Ports für häufige Engine-Routinen; Exakt führt den ursprünglichen rekompilierten Code aus. Exakt nur bei Fehlern oder Abstürzen mit Schnell.",
-        "pl": "Szybko korzysta z natywnych zamienników typowych procedur silnika; Dokładnie uruchamia oryginalny zrekompilowany kod. Dokładnie tylko przy błędach lub awariach w trybie Szybko."
+        "pl": "Szybko korzysta z natywnych zamienników typowych procedur silnika; Dokładnie uruchamia oryginalny zrekompilowany kod. Dokładnie tylko przy błędach lub awariach w trybie Szybko.",
+        "es": "Rápido usa reemplazos nativos del port para rutinas comunes del motor; Exacto ejecuta el código recompilado original. Usá Exacto solo si Rápido presenta fallos."
       },
       "choices": [
         {
@@ -1541,7 +2218,8 @@
             "en": "Fast (recommended)",
             "ru": "Быстро (рекомендуется)",
             "de": "Schnell (empfohlen)",
-            "pl": "Szybko (zalecane)"
+            "pl": "Szybko (zalecane)",
+            "es": "Rápido (recomendado)"
           }
         },
         {
@@ -1550,10 +2228,12 @@
             "en": "Exact (troubleshooting)",
             "ru": "Точно (для диагностики)",
             "de": "Exakt (Fehlersuche)",
-            "pl": "Dokładnie (diagnostyka)"
+            "pl": "Dokładnie (diagnostyka)",
+            "es": "Exacto (diagnóstico)"
           }
         }
-      ]
+      ],
+      "group": "diag_engine"
     },
     {
       "key": "shader_precision",
@@ -1564,13 +2244,15 @@
         "en": "Shader precision",
         "ru": "Точность шейдеров",
         "de": "Shader-Präzision",
-        "pl": "Precyzja shaderów"
+        "pl": "Precyzja shaderów",
+        "es": "Precisión de shaders"
       },
       "hint": {
         "en": "Medium runs pixel math at half precision: faster on mobile GPUs, but it can show banding or wrong lighting. Use High if Medium shows any visual glitch.",
         "ru": "«Средняя» считает пиксели с половинной точностью: быстрее на мобильных GPU, но возможны полосы или неверное освещение. Используйте «Высокую», если «Средняя» даёт артефакты.",
         "de": "Mittel rechnet Pixel mit halber Genauigkeit: schneller auf mobilen GPUs, kann aber Streifen oder falsche Beleuchtung zeigen. Hoch verwenden, wenn Mittel Fehler zeigt.",
-        "pl": "Średnia liczy piksele z połową precyzji: szybciej na mobilnych GPU, ale możliwe są pasma lub błędne oświetlenie. Użyj Wysokiej, jeśli Średnia daje artefakty."
+        "pl": "Średnia liczy piksele z połową precyzji: szybciej na mobilnych GPU, ale możliwe są pasma lub błędne oświetlenie. Użyj Wysokiej, jeśli Średnia daje artefakty.",
+        "es": "Media ejecuta cálculos de píxel a media precisión: más rápido en GPUs móviles, pero puede mostrar bandas o iluminación distinta. Usá Alta si ves fallos visuales."
       },
       "choices": [
         {
@@ -1579,7 +2261,8 @@
             "en": "High (recommended)",
             "ru": "Высокая (рекомендуется)",
             "de": "Hoch (empfohlen)",
-            "pl": "Wysoka (zalecane)"
+            "pl": "Wysoka (zalecane)",
+            "es": "Alta (recomendado)"
           }
         },
         {
@@ -1588,10 +2271,12 @@
             "en": "Medium (experimental, faster)",
             "ru": "Средняя (экспериментально, быстрее)",
             "de": "Mittel (experimentell, schneller)",
-            "pl": "Średnia (eksperymentalna, szybsza)"
+            "pl": "Średnia (eksperymentalna, szybsza)",
+            "es": "Media (experimental, más rápida)"
           }
         }
-      ]
+      ],
+      "group": "diag_engine"
     },
     {
       "key": "render_cores",
@@ -1602,13 +2287,15 @@
         "en": "Render thread cores",
         "ru": "Ядра потока рендера",
         "de": "Render-Thread-Kerne",
-        "pl": "Rdzenie wątku renderowania"
+        "pl": "Rdzenie wątku renderowania",
+        "es": "Núcleos del hilo de render"
       },
       "hint": {
         "en": "Which CPU cores draw the frames. Auto follows the device: biggest cores on two-tier chips, middle cores with three tiers or one big core. Only change it to diagnose a slowdown.",
         "ru": "На каких ядрах рисуются кадры. «Авто» следует устройству: старшие ядра на двухъярусных чипах, средние — на трёхъярусных или с одним большим ядром. Меняйте только для диагностики замедлений.",
         "de": "Auf welchen CPU-Kernen die Frames gezeichnet werden. Auto folgt dem Gerät: größte Kerne bei Zwei-Ebenen-Chips, mittlere bei Drei-Ebenen oder einem großen Kern. Nur zur Diagnose von Verlangsamungen ändern.",
-        "pl": "Na których rdzeniach rysowane są klatki. Auto podąża za urządzeniem: największe rdzenie na układach dwupoziomowych, środkowe na trójpoziomowych lub z jednym dużym rdzeniem. Zmieniaj tylko w celu diagnostyki spowolnień."
+        "pl": "Na których rdzeniach rysowane są klatki. Auto podąża za urządzeniem: największe rdzenie na układach dwupoziomowych, środkowe na trójpoziomowych lub z jednym dużym rdzeniem. Zmieniaj tylko w celu diagnostyki spowolnień.",
+        "es": "Qué núcleos de CPU dibujan los cuadros. Automático elige lo mejor para el dispositivo. Cambialo solo para diagnosticar caídas de FPS."
       },
       "choices": [
         {
@@ -1617,7 +2304,8 @@
             "en": "Auto (recommended)",
             "ru": "Авто (рекомендуется)",
             "de": "Auto (empfohlen)",
-            "pl": "Auto (zalecane)"
+            "pl": "Auto (zalecane)",
+            "es": "Automático (recomendado)"
           }
         },
         {
@@ -1626,7 +2314,8 @@
             "en": "Biggest cores",
             "ru": "Старшие ядра",
             "de": "Größte Kerne",
-            "pl": "Największe rdzenie"
+            "pl": "Największe rdzenie",
+            "es": "Núcleos grandes"
           }
         },
         {
@@ -1635,7 +2324,8 @@
             "en": "Middle cores",
             "ru": "Средние ядра",
             "de": "Mittlere Kerne",
-            "pl": "Środkowe rdzenie"
+            "pl": "Środkowe rdzenie",
+            "es": "Núcleos intermedios"
           }
         },
         {
@@ -1644,10 +2334,12 @@
             "en": "Any core (scheduler decides)",
             "ru": "Любое ядро (решает планировщик)",
             "de": "Beliebiger Kern (Scheduler entscheidet)",
-            "pl": "Dowolny rdzeń (decyduje harmonogram)"
+            "pl": "Dowolny rdzeń (decyduje harmonogram)",
+            "es": "Cualquier núcleo (sistema)"
           }
         }
-      ]
+      ],
+      "group": "diag_engine"
     },
     {
       "key": "crash_monitor",
@@ -1658,14 +2350,17 @@
         "en": "Crash monitor",
         "ru": "Монитор вылетов",
         "de": "Absturzmonitor",
-        "pl": "Monitor awarii"
+        "pl": "Monitor awarii",
+        "es": "Monitor de cierres inesperados"
       },
       "hint": {
         "en": "After a crash, shows its reason and offers the log. Keeps a second Android process (about 30 MB of memory) for the whole game; turn it on to report a crash.",
         "ru": "После вылета показывает его причину и предлагает журнал. Всю игру держит второй процесс Android (около 30 МБ памяти); включайте, чтобы сообщить о вылете.",
         "de": "Zeigt nach einem Absturz den Grund und bietet das Protokoll an. Hält während des ganzen Spiels einen zweiten Android-Prozess (etwa 30 MB Speicher); zum Melden eines Absturzes einschalten.",
-        "pl": "Po awarii pokazuje jej przyczynę i proponuje dziennik. Przez całą grę utrzymuje drugi proces Androida (około 30 MB pamięci); włącz, aby zgłosić awarię."
-      }
+        "pl": "Po awarii pokazuje jej przyczynę i proponuje dziennik. Przez całą grę utrzymuje drugi proces Androida (około 30 MB pamięci); włącz, aby zgłosić awarię.",
+        "es": "Tras un cierre inesperado muestra la causa y ofrece el registro. Mantiene un proceso extra (~30 MB); activalo para reportar fallos."
+      },
+      "group": "diag_debug"
     }
   ],
   "cleanup": {
@@ -1677,7 +2372,8 @@
           "en": "Windows installers and setup helpers (Setup, root DLLs, readmes)",
           "ru": "Установщики и помощники установки Windows (Setup, DLL в корне, readme)",
           "de": "Windows-Installer und Setup-Helfer (Setup, DLLs im Hauptordner, Readmes)",
-          "pl": "Instalatory i pomocnicy instalacji Windows (Setup, DLL w katalogu głównym, readme)"
+          "pl": "Instalatory i pomocnicy instalacji Windows (Setup, DLL w katalogu głównym, readme)",
+          "es": "Instaladores de Windows y archivos auxiliares (Setup, DLLs raíz, readmes)"
         },
         "globs": [
           "Setup/",
@@ -1694,7 +2390,8 @@
           "en": "The game's Windows programs and DLLs (Binaries/Win32): built into the port",
           "ru": "Программы и DLL игры для Windows (Binaries/Win32): встроены в порт",
           "de": "Windows-Programme und DLLs des Spiels (Binaries/Win32): im Port enthalten",
-          "pl": "Programy i biblioteki DLL gry dla Windows (Binaries/Win32): wbudowane w port"
+          "pl": "Programy i biblioteki DLL gry dla Windows (Binaries/Win32): wbudowane w port",
+          "es": "Ejecutables y DLLs de Windows (Binaries/Win32): ya incluidos en el port"
         },
         "globs": [
           "Binaries/Win32/*"
@@ -1707,13 +2404,15 @@
       "en": "Game data: the installed Steam game's folder; only BmGame and Engine are used. The game's programs are built into the port.",
       "ru": "Данные игры — папка установленной Steam-версии игры; нужны только BmGame и Engine. Программы игры встроены в порт.",
       "de": "Spieldaten: der Ordner des installierten Steam-Spiels; nur BmGame und Engine werden verwendet. Die Programme des Spiels sind im Port enthalten.",
-      "pl": "Dane gry: folder zainstalowanej wersji gry ze Steama; używane są tylko BmGame i Engine. Programy gry są wbudowane w port."
+      "pl": "Dane gry: folder zainstalowanej wersji gry ze Steama; używane są tylko BmGame i Engine. Programy gry są wbudowane w port.",
+      "es": "Datos del juego: la carpeta instalada de Steam; solo se usan BmGame y Engine. Los ejecutables ya vienen integrados en el port."
     },
     "options": {
       "en": "The game's other settings are in its own Options menu. Language, resolution, graphics and the frame rate limit chosen here replace the game's values at every start.",
       "ru": "Остальные настройки — в меню «Настройки» самой игры. Язык, разрешение, графика и ограничение кадров, выбранные здесь, заменяют значения игры при каждом запуске.",
       "de": "Die übrigen Einstellungen sind im Optionsmenü des Spiels. Hier gewählte Sprache, Auflösung, Grafik und Bildratenbegrenzung ersetzen bei jedem Start die Werte des Spiels.",
-      "pl": "Pozostałe ustawienia są w menu opcji gry. Wybrany tu język, rozdzielczość, grafika i limit klatek zastępują wartości gry przy każdym uruchomieniu."
+      "pl": "Pozostałe ustawienia są w menu opcji gry. Wybrany tu język, rozdzielczość, grafika i limit klatek zastępują wartości gry przy każdym uruchomieniu.",
+      "es": "El resto de ajustes está en el menú Opciones del juego. El idioma, resolución, gráficos y límite de FPS elegidos aquí se aplican en cada inicio."
     }
   }
 }

@@ -597,6 +597,11 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             /* Arkham City keeps its own settings (userdata/Documents/WB Games/...). The launcher's resolution,
                graphics and language options go into them here; "game" (or a start without the launcher) leaves the
                values of the game's own menu. */
+            String legacyEffects = android.system.Os.getenv("PORT_OPTION_GFX_EFFECTS");
+            String motionBlur = android.system.Os.getenv("PORT_OPTION_GFX_MOTION_BLUR");
+            String depthOfField = android.system.Os.getenv("PORT_OPTION_GFX_DEPTH_OF_FIELD");
+            String bloomShafts = android.system.Os.getenv("PORT_OPTION_GFX_BLOOM_SHAFTS");
+            String distortion = android.system.Os.getenv("PORT_OPTION_GFX_DISTORTION");
             int written = ArkhamConfig.apply(userdata, android.system.Os.getenv("PORT_OPTION_RESOLUTION"),
                 android.system.Os.getenv("PORT_OPTION_GRAPHICS"), android.system.Os.getenv("PORT_OPTION_GAME_LANGUAGE"), fpsLimit(),
                 android.system.Os.getenv("PORT_OPTION_PICTURE_SHAPE"), renderWidth, renderHeight,
@@ -604,9 +609,15 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 ArkhamConfig.graphicsOverrides(android.system.Os.getenv("PORT_OPTION_GFX_DETAIL"),
                     android.system.Os.getenv("PORT_OPTION_GFX_SHADOWS"),
                     android.system.Os.getenv("PORT_OPTION_GFX_SHADOW_RESOLUTION"),
+                    android.system.Os.getenv("PORT_OPTION_GFX_DYNAMIC_LIGHTS"),
                     android.system.Os.getenv("PORT_OPTION_GFX_REFLECTIONS"),
                     android.system.Os.getenv("PORT_OPTION_GFX_AMBIENT_OCCLUSION"),
-                    android.system.Os.getenv("PORT_OPTION_GFX_EFFECTS"),
+                    motionBlur != null ? motionBlur : legacyEffects,
+                    depthOfField != null ? depthOfField : legacyEffects,
+                    bloomShafts != null ? bloomShafts : legacyEffects,
+                    distortion != null ? distortion : legacyEffects,
+                    android.system.Os.getenv("PORT_OPTION_GFX_PARTICLES"),
+                    android.system.Os.getenv("PORT_OPTION_GFX_DECALS"),
                     android.system.Os.getenv("PORT_OPTION_GFX_ANISOTROPY")));
             String camera = android.system.Os.getenv("PORT_OPTION_CAMERA_SENSITIVITY");
             try {
@@ -621,11 +632,20 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
                 "Die Spieleinstellungen konnten nicht vorbereitet werden: ", "Nie udało się przygotować ustawień gry: ") + error.getMessage());
             return;
         }
-        boolean sgsr1 = launcherFlag("sgsr1", portPreferences.getBoolean("sgsr1", false));
+        String upscaler = android.system.Os.getenv("PORT_OPTION_UPSCALER");
+        boolean sgsr1, fsr1;
+        if (upscaler != null && !upscaler.trim().isEmpty()) {
+            String mode = upscaler.trim();
+            sgsr1 = "sgsr1".equalsIgnoreCase(mode);
+            fsr1 = "fsr1".equalsIgnoreCase(mode);
+        } else {
+            sgsr1 = launcherFlag("sgsr1", portPreferences.getBoolean("sgsr1", false));
+            fsr1 = !sgsr1 && launcherFlag("fsr1", portPreferences.getBoolean("fsr1", false));
+        }
         try {
             android.system.Os.setenv("VOID_SGSR1", sgsr1 ? "1" : "0", true);
         } catch (android.system.ErrnoException ignored) { }
-        int error = nativePostfx(!sgsr1 && launcherFlag("fsr1", portPreferences.getBoolean("fsr1", false)),
+        int error = nativePostfx(fsr1,
             launcherFlag("antialias", portPreferences.getBoolean("antialias", false)));
         /* The benchmark map instead of the frontend (am start ... --ez benchmark true):
          * the URL lives in native code (port_game.h); here only the switch. */

@@ -53,6 +53,7 @@ final class ArkhamConfig {
     static int[] resolution(String value) {
         if (value == null) return null;
         switch (value) {
+            case "480": return new int[]{854, 480};
             case "540": return new int[]{960, 540};
             case "720": return new int[]{1280, 720};
             case "900": return new int[]{1600, 900};
@@ -86,13 +87,17 @@ final class ArkhamConfig {
                 v.put("DetailMode", "0");
                 v.put("DynamicShadows", "False");
                 v.put("LightEnvironmentShadows", "False");
+                v.put("DynamicLights", "False");
+                v.put("DynamicDecals", "False");
                 v.put("MotionBlur", "False");
                 v.put("DepthOfField", "False");
                 v.put("AmbientOcclusion", "False");
+                v.put("Bloom", "False");
                 v.put("bAllowLightShafts", "False");
                 v.put("LensFlares", "False");
                 v.put("Distortion", "False");
                 v.put("Reflections", "False");
+                v.put("EffectsLevel", "1");
                 v.put("MaxShadowResolution", "256");
                 v.put("MaxAnisotropy", "2");
                 break;
@@ -100,13 +105,17 @@ final class ArkhamConfig {
                 v.put("DetailMode", "1");
                 v.put("DynamicShadows", "True");
                 v.put("LightEnvironmentShadows", "True");
+                v.put("DynamicLights", "True");
+                v.put("DynamicDecals", "True");
                 v.put("MotionBlur", "False");
                 v.put("DepthOfField", "True");
                 v.put("AmbientOcclusion", "False");
+                v.put("Bloom", "True");
                 v.put("bAllowLightShafts", "True");
                 v.put("LensFlares", "True");
                 v.put("Distortion", "True");
                 v.put("Reflections", "False");
+                v.put("EffectsLevel", "2");
                 v.put("MaxShadowResolution", "512");
                 v.put("MaxAnisotropy", "4");
                 break;
@@ -114,15 +123,37 @@ final class ArkhamConfig {
                 v.put("DetailMode", "2");
                 v.put("DynamicShadows", "True");
                 v.put("LightEnvironmentShadows", "True");
+                v.put("DynamicLights", "True");
+                v.put("DynamicDecals", "True");
                 v.put("MotionBlur", "True");
                 v.put("DepthOfField", "True");
                 v.put("AmbientOcclusion", "True");
+                v.put("Bloom", "True");
                 v.put("bAllowLightShafts", "True");
                 v.put("LensFlares", "True");
                 v.put("Distortion", "True");
                 v.put("Reflections", "True");
+                v.put("EffectsLevel", "3");
                 v.put("MaxShadowResolution", "1024");
                 v.put("MaxAnisotropy", "8");
+                break;
+            case "ultra":
+                v.put("DetailMode", "2");
+                v.put("DynamicShadows", "True");
+                v.put("LightEnvironmentShadows", "True");
+                v.put("DynamicLights", "True");
+                v.put("DynamicDecals", "True");
+                v.put("MotionBlur", "True");
+                v.put("DepthOfField", "True");
+                v.put("AmbientOcclusion", "True");
+                v.put("Bloom", "True");
+                v.put("bAllowLightShafts", "True");
+                v.put("LensFlares", "True");
+                v.put("Distortion", "True");
+                v.put("Reflections", "True");
+                v.put("EffectsLevel", "3");
+                v.put("MaxShadowResolution", "2048");
+                v.put("MaxAnisotropy", "16");
                 break;
             default:
                 break;
@@ -130,10 +161,19 @@ final class ArkhamConfig {
         return v;
     }
 
+    /** Per-key graphics overrides on top of the preset (legacy 7-key form). */
+    static Map<String, String> graphicsOverrides(String detail, String shadows, String shadowResolution,
+                                                 String reflections, String ambientOcclusion, String effects, String anisotropy) {
+        return graphicsOverrides(detail, shadows, shadowResolution, null, reflections, ambientOcclusion,
+            effects, effects, effects, effects, null, null, anisotropy);
+    }
+
     /** Per-key graphics overrides on top of the preset (the launcher's gfx_* options): "auto" or null
      *  keeps the preset's (or the game's) value; anything else replaces just that key in [SystemSettings]. */
     static Map<String, String> graphicsOverrides(String detail, String shadows, String shadowResolution,
-                                                 String reflections, String ambientOcclusion, String effects, String anisotropy) {
+                                                 String dynamicLights, String reflections, String ambientOcclusion,
+                                                 String motionBlur, String depthOfField, String bloomShafts,
+                                                 String distortion, String particles, String decals, String anisotropy) {
         LinkedHashMap<String, String> v = new LinkedHashMap<>();
         if (detail != null && detail.matches("[0-2]")) v.put("DetailMode", detail);
         String shadowsOnOff = onOff(shadows);
@@ -142,18 +182,27 @@ final class ArkhamConfig {
             v.put("LightEnvironmentShadows", shadowsOnOff);
         }
         if (shadowResolution != null && shadowResolution.matches("[0-9]+")) v.put("MaxShadowResolution", shadowResolution);
+        String lightsOnOff = onOff(dynamicLights);
+        if (lightsOnOff != null) v.put("DynamicLights", lightsOnOff);
         String reflectionsOnOff = onOff(reflections);
         if (reflectionsOnOff != null) v.put("Reflections", reflectionsOnOff);
         String aoOnOff = onOff(ambientOcclusion);
         if (aoOnOff != null) v.put("AmbientOcclusion", aoOnOff);
-        String effectsOnOff = onOff(effects);
-        if (effectsOnOff != null) {
-            v.put("MotionBlur", effectsOnOff);
-            v.put("DepthOfField", effectsOnOff);
-            v.put("bAllowLightShafts", effectsOnOff);
-            v.put("LensFlares", effectsOnOff);
-            v.put("Distortion", effectsOnOff);
+        String mbOnOff = onOff(motionBlur);
+        if (mbOnOff != null) v.put("MotionBlur", mbOnOff);
+        String dofOnOff = onOff(depthOfField);
+        if (dofOnOff != null) v.put("DepthOfField", dofOnOff);
+        String bloomOnOff = onOff(bloomShafts);
+        if (bloomOnOff != null) {
+            v.put("Bloom", bloomOnOff);
+            v.put("bAllowLightShafts", bloomOnOff);
+            v.put("LensFlares", bloomOnOff);
         }
+        String distOnOff = onOff(distortion);
+        if (distOnOff != null) v.put("Distortion", distOnOff);
+        if (particles != null && particles.matches("[1-3]")) v.put("EffectsLevel", particles);
+        String decalsOnOff = onOff(decals);
+        if (decalsOnOff != null) v.put("DynamicDecals", decalsOnOff);
         if (anisotropy != null && anisotropy.matches("[0-9]+")) v.put("MaxAnisotropy", anisotropy);
         return v;
     }
