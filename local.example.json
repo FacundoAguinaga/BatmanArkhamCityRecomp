@@ -3,6 +3,7 @@
   "game_dir": "D:/SteamLibrary/steamapps/common/Batman Arkham City GOTY",
   "unpacked_exe": "game_pc/BatmanAC.unpacked.exe",
   "java_home": "C:/Program Files/Java/jdk-17",
+  "steam_headers": "C:/path/to/steamworks/sdk/public/steam",
   "keystore": "keys/arkham-release.jks",
   "key_alias": "release",
   "keystore_password_file": "keys/arkham-release.password"

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon (Android 13+): drawn for the port, the same shape as ic_notify.xml, a full moon setting behind a
+     city skyline. Only its alpha counts; the system paints it in the theme's colour. Moved down 8 dp so the visible
+     part (y 24-64) sits on the centre of the 108 dp canvas, inside the 66 dp safe circle. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+  <group android:translateY="8">
+    <clip-path android:pathData="M20,64 L30,64 L30,62 L36,62 L36,56 L39,56 L41,42 L43,56 L43,58 L49,58 L49,50 L52,45 L55,50 L55,60 L60,60 L60,54 L62,54 L62,48 L64,48 L64,54 L66,54 L66,61 L72,61 L72,57 L78,57 L78,64 L88,64 L88,20 L20,20 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M30,48 a24,24 0 1,0 48,0 a24,24 0 1,0 -48,0 Z" />
+  </group>
+</vector>

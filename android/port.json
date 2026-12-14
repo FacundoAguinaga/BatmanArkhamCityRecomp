@@ -3,6 +3,7 @@
   "app": {
     "github": "Plastiquewind/BatmanArkhamCityRecomp",
     "label": "Batman: Arkham City",
+    "iconLabel": "Arkham City",
     "title": "Batman: Arkham City",
     "logTag": "Arkham",
     "storage": "ArkhamCity",
@@ -289,10 +290,10 @@
         "pl": "Rozdzielczość gry"
       },
       "hint": {
-        "en": "The game renders at this size and the screen scales it. Lower is faster: on Adreno 650 the title runs at about 60 fps in 720p and about 37 in 1080p.",
-        "ru": "Игра рисует кадр этого размера, экран его масштабирует. Меньше — быстрее: на Adreno 650 титульный экран идёт около 60 FPS в 720p и около 37 в 1080p.",
-        "de": "Das Spiel rendert in dieser Größe, der Bildschirm skaliert. Kleiner ist schneller: Auf Adreno 650 läuft der Titelbildschirm in 720p mit etwa 60 fps, in 1080p mit etwa 37.",
-        "pl": "Gra renderuje w tym rozmiarze, a ekran go skaluje. Mniej znaczy szybciej: na Adreno 650 ekran tytułowy działa w 720p w ok. 60 kl./s, w 1080p w ok. 37."
+        "en": "The height the game renders at; the width follows the picture shape below. The screen scales the frame. Lower is faster: on Adreno 650 the title runs at about 60 fps in 720p and about 37 in 1080p.",
+        "ru": "Высота кадра, который рисует игра; ширина зависит от формы картинки ниже. Экран масштабирует кадр. Меньше — быстрее: на Adreno 650 титульный экран идёт около 60 FPS в 720p и около 37 в 1080p.",
+        "de": "Die Höhe, in der das Spiel rendert; die Breite folgt der Bildform unten. Der Bildschirm skaliert das Bild. Kleiner ist schneller: Auf Adreno 650 läuft der Titelbildschirm in 720p mit etwa 60 fps, in 1080p mit etwa 37.",
+        "pl": "Wysokość, w jakiej gra renderuje; szerokość zależy od kształtu obrazu poniżej. Ekran skaluje klatkę. Mniej znaczy szybciej: na Adreno 650 ekran tytułowy działa w 720p w ok. 60 kl./s, w 1080p w ok. 37."
       },
       "choices": [
         {
@@ -306,19 +307,58 @@
         },
         {
           "value": "540",
-          "title": "960 × 540"
+          "title": "540p"
         },
         {
           "value": "720",
-          "title": "1280 × 720"
+          "title": "720p"
         },
         {
           "value": "900",
-          "title": "1600 × 900"
+          "title": "900p"
         },
         {
           "value": "1080",
-          "title": "1920 × 1080"
+          "title": "1080p"
+        }
+      ]
+    },
+    {
+      "key": "picture_shape",
+      "page": "display",
+      "type": "choice",
+      "default": "wide",
+      "minScreenAspect": 1.8,
+      "title": {
+        "en": "Picture shape",
+        "ru": "Форма картинки",
+        "de": "Bildform",
+        "pl": "Kształt obrazu"
+      },
+      "hint": {
+        "en": "The game is made for 16:9; this screen is wider. Filling it removes the black bars at the sides. Menus stay 16:9. Ignored when the resolution is “As set in the game”.",
+        "ru": "Игра рассчитана на 16:9, а этот экран шире. На весь экран — без чёрных полос по бокам. Меню остаются 16:9. Не действует, если разрешение «Как в игре».",
+        "de": "Das Spiel ist für 16:9 gemacht; dieser Bildschirm ist breiter. Bildschirmfüllend entfernt die schwarzen Balken an den Seiten. Menüs bleiben 16:9. Ohne Wirkung, wenn die Auflösung „Wie im Spiel“ ist.",
+        "pl": "Gra jest zrobiona dla 16:9, a ten ekran jest szerszy. Na cały ekran usuwa czarne pasy po bokach. Menu zostają 16:9. Nie działa, gdy rozdzielczość to „Jak w grze”."
+      },
+      "choices": [
+        {
+          "value": "wide",
+          "title": {
+            "en": "Fill the screen",
+            "ru": "На весь экран",
+            "de": "Bildschirmfüllend",
+            "pl": "Na cały ekran"
+          }
+        },
+        {
+          "value": "16x9",
+          "title": {
+            "en": "16:9 with black bars",
+            "ru": "16:9 с чёрными полосами",
+            "de": "16:9 mit schwarzen Balken",
+            "pl": "16:9 z czarnymi pasami"
+          }
         }
       ]
     },
@@ -692,25 +732,112 @@
       ]
     },
     {
-      "key": "touch_look_sensitivity",
+      "key": "touch_controls",
+      "page": "controls",
+      "type": "choice",
+      "default": "auto",
+      "title": {
+        "en": "On-screen controls",
+        "ru": "Экранное управление",
+        "de": "Bildschirmsteuerung",
+        "pl": "Sterowanie ekranowe"
+      },
+      "hint": {
+        "en": "When to show the on-screen gamepad. Auto hides it while a physical controller is in use. Menus take touches either way.",
+        "ru": "Когда показывать экранный геймпад. «Авто» скрывает его, пока используется физический геймпад. Меню принимают касания в любом случае.",
+        "de": "Wann das Bildschirm-Gamepad angezeigt wird. „Automatisch“ blendet es aus, solange ein echter Controller benutzt wird. Menüs nehmen Berührungen in jedem Fall an.",
+        "pl": "Kiedy pokazywać ekranowy gamepad. „Automatycznie” ukrywa go, gdy używany jest fizyczny kontroler. Menu przyjmują dotyk w każdym przypadku."
+      },
+      "choices": [
+        {
+          "value": "auto",
+          "title": {
+            "en": "Auto (hide while a controller is in use)",
+            "ru": "Авто (скрывать при использовании геймпада)",
+            "de": "Automatisch (ausblenden, solange ein Controller benutzt wird)",
+            "pl": "Automatycznie (ukryj, gdy używany jest kontroler)"
+          }
+        },
+        {
+          "value": "visible",
+          "title": {
+            "en": "Always visible",
+            "ru": "Всегда показывать",
+            "de": "Immer sichtbar",
+            "pl": "Zawsze widoczne"
+          }
+        },
+        {
+          "value": "hidden",
+          "title": {
+            "en": "Always hidden",
+            "ru": "Всегда скрывать",
+            "de": "Immer ausgeblendet",
+            "pl": "Zawsze ukryte"
+          }
+        }
+      ]
+    },
+    {
+      "key": "touch_controls_alpha",
       "page": "controls",
       "type": "range",
-      "default": 150,
-      "min": 25,
-      "max": 200,
+      "default": 100,
+      "min": 10,
+      "max": 100,
       "step": 5,
       "unit": "%",
       "title": {
-        "en": "Touch camera sensitivity",
-        "ru": "Чувствительность камеры (сенсор)",
-        "de": "Kameraempfindlichkeit (Touch)",
-        "pl": "Czułość kamery (dotyk)"
+        "en": "On-screen controls opacity",
+        "ru": "Прозрачность экранного управления",
+        "de": "Deckkraft der Bildschirmsteuerung",
+        "pl": "Krycie sterowania ekranowego"
       },
       "hint": {
-        "en": "How fast dragging on the right side of the screen turns the camera with the on-screen controls.",
-        "ru": "Как быстро поворачивается камера, когда ведёте пальцем по правой части экрана с экранным управлением.",
-        "de": "Wie schnell Ziehen auf der rechten Bildschirmseite die Kamera mit der Touch-Steuerung dreht.",
-        "pl": "Jak szybko przeciąganie po prawej stronie ekranu obraca kamerę przy sterowaniu dotykowym."
+        "en": "Opacity of the on-screen controls; 100% is fully visible.",
+        "ru": "Непрозрачность экранного управления; 100% — полностью видно.",
+        "de": "Deckkraft der Bildschirmsteuerung; 100 % ist voll sichtbar.",
+        "pl": "Krycie sterowania ekranowego; 100% to pełna widoczność."
+      }
+    },
+    {
+      "key": "camera_sensitivity",
+      "page": "controls",
+      "type": "range",
+      "default": 100,
+      "min": 50,
+      "max": 300,
+      "step": 10,
+      "unit": "%",
+      "title": {
+        "en": "Camera sensitivity",
+        "ru": "Чувствительность камеры",
+        "de": "Kameraempfindlichkeit",
+        "pl": "Czułość kamery"
+      },
+      "hint": {
+        "en": "How fast the right stick turns the camera, with a controller or the on-screen controls. 100% is the game's own speed.",
+        "ru": "Как быстро правый стик поворачивает камеру — на геймпаде и на экранном управлении. 100% — скорость самой игры.",
+        "de": "Wie schnell der rechte Stick die Kamera dreht, mit Controller oder Touch-Steuerung. 100 % ist die Geschwindigkeit des Spiels.",
+        "pl": "Jak szybko prawy drążek obraca kamerę, na kontrolerze i przy sterowaniu dotykowym. 100% to prędkość samej gry."
+      }
+    },
+    {
+      "key": "device_rumble",
+      "page": "controls",
+      "type": "bool",
+      "default": "1",
+      "title": {
+        "en": "Rumble through the device",
+        "ru": "Вибрация самого устройства",
+        "de": "Vibration über das Gerät",
+        "pl": "Wibracje urządzenia"
+      },
+      "hint": {
+        "en": "When the controller in use has no rumble motor (the built-in controls of many handhelds), the device itself vibrates instead.",
+        "ru": "Если у используемого геймпада нет вибромотора (встроенное управление многих консолей), вибрирует само устройство.",
+        "de": "Hat der verwendete Controller keinen Vibrationsmotor (die eingebaute Steuerung vieler Handhelds), vibriert stattdessen das Gerät selbst.",
+        "pl": "Gdy używany kontroler nie ma silnika wibracji (wbudowane sterowanie wielu konsol przenośnych), zamiast niego wibruje samo urządzenie."
       }
     },
     {

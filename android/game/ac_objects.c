@@ -436,7 +436,7 @@ void ac_probe_tick(void)
  * Kismet help prompt asking for input (tutorials run inside cinematic mode and wait for buttons). */
 static struct {
     int resolved;
-    uint32_t pc_class, gfx_class, world_class, front_class, kismet_class;
+    uint32_t pc_class, gfx_class, world_class, front_class, kismet_class, back_class;
     uint32_t pawn, cinematic, cinematic_mask, bink, bink_mask, hud_prompt, from_kismet, minigame;
     uint32_t open, open_mask, focus, focus_mask, pauser;
     uint32_t pc, movies[48], worlds[16];
@@ -480,6 +480,7 @@ static int gp_resolve(void)
     gp.pc_class = pc; gp.gfx_class = gfx; gp.world_class = world;
     gp.front_class = ac_find("RGFxMovieFrontMost", "Class");   /* the prompt bar, the saving icon, fades */
     gp.kismet_class = ac_find("RGFxMovieKismetBase", "Class");   /* screens a level opens (a new gadget) */
+    gp.back_class = ac_find("RGFxMovieBackScreen", "Class");   /* map, Enigma, WayneTech... (Back in play) */
     gp.pawn = ac_property_offset(p_pawn);
     gp.cinematic = ac_property_offset(p_cine); gp.cinematic_mask = ac_bool_mask(p_cine);
     gp.bink = ac_property_offset(p_bink); gp.bink_mask = ac_bool_mask(p_bink);
@@ -619,6 +620,7 @@ void ac_gameplay_tick(void)
     gp.polled = now;
     int state = AC_STATE_UNKNOWN;
     uint32_t menu_movie = 0;   /* the focused movie that makes this a menu, named in the log */
+    int back_screen = 0;   /* the back screen holds the focus: it pauses the world but is not a menu */
     if (gp.resolved >= 0 && ac_ready()) {
         if (!gp.resolved) gp.resolved = gp_resolve();
         if (gp.resolved == 1) {
@@ -652,11 +654,18 @@ void ac_gameplay_tick(void)
                      * the mouse: it is play, so the touch pad stays. The front end's screens are RGFxMovieUI_*
                      * and the pause menu also pauses the world. */
                     if (gp.kismet_class && class_chain_has(at(menu_movie + ac.cls), gp.kismet_class)) continue;
+                    /* The back screen (map, Enigma, WayneTech, Riddler wheel puzzles) is driven by the pad's
+                     * buttons, some of which the mouse cannot reach (stick clicks turn the wheels, the triggers
+                     * zoom the map): the touch pad stays there. Only the front end and the pause menu hide it. */
+                    if (gp.back_class && class_chain_has(at(menu_movie + ac.cls), gp.back_class)) { back_screen = 1; continue; }
                     state |= AC_STATE_MENU;
                     break;
                 }
-            for (int i = 0; i < gp.world_count; ++i)
+            for (int i = 0; i < gp.world_count && !back_screen; ++i)
                 if (instance_of(gp.worlds[i], gp.world_class) && at(gp.worlds[i] + gp.pauser)) { state |= AC_STATE_PAUSED; break; }
+            /* The back screen has no camera: its right stick turns the Riddler wheels (Enigma) and scrolls, held
+             * like a stick, so the touch pad's right side becomes a floating stick there, as in the sequencer. */
+            if (back_screen) state |= AC_STATE_MINIGAME;
             bar_zoom();
         }
     }

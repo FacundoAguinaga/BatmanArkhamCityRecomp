@@ -24,8 +24,15 @@ final class ArkhamConfig {
 
     /** [SystemSettings] values for the two options; empty when both are "game" or unknown. */
     static Map<String, String> settings(String resolution, String graphics) {
+        return settings(resolution, graphics, null, 0, 0);
+    }
+
+    /** shape: the launcher's picture_shape; "wide" gives the frame the display's shape at the chosen
+     *  height. displayWidth/displayHeight are the render size passed to the host (VOID_RENDER_*), whose mode list
+     *  holds the same shaped sizes, computed the same way. */
+    static Map<String, String> settings(String resolution, String graphics, String shape, int displayWidth, int displayHeight) {
         LinkedHashMap<String, String> values = new LinkedHashMap<>();
-        int[] size = resolution(resolution);
+        int[] size = resolution(resolution, shape, displayWidth, displayHeight);
         if (size != null) {
             values.put("ResX", Integer.toString(size[0]));
             values.put("ResY", Integer.toString(size[1]));
@@ -46,6 +53,23 @@ final class ArkhamConfig {
             case "1080": return new int[]{1920, 1080};
             default: return null;
         }
+    }
+
+    static int[] resolution(String value, String shape, int displayWidth, int displayHeight) {
+        int[] size = resolution(value);
+        if (size == null || !fills(shape) || displayWidth < displayHeight || displayHeight <= 0) return size;
+        return new int[]{GameSettings.renderWidth(displayWidth, displayHeight, size[1]), size[1]};
+    }
+
+    static boolean fills(String shape) {
+        return "wide".equals(shape);
+    }
+
+    /** The game's own setting, kept for every shape: it holds the horizontal field of view, so a frame that fills
+     *  a wider screen shows the 16:9 view larger, with a strip cut off the top and bottom. Written back so that an
+     *  earlier build's AspectRatio_MaintainYFOV (more at the sides, but a small Batman when running) is undone. */
+    static String axisConstraint(String shape) {
+        return "AspectRatio_MaintainXFOV";
     }
 
     static Map<String, String> graphics(String preset) {
@@ -123,22 +147,30 @@ final class ArkhamConfig {
     }
 
     static int apply(File userdata, String resolution, String graphics, String language) throws IOException {
-        return apply(userdata, resolution, graphics, language, 0, null);
+        return apply(userdata, resolution, graphics, language, 0, null, 0, 0, null);
     }
 
     /** fps: the port's frame cap; above 60 the game's own smoother (MaxSmoothedFrameRate 62) would stop it
      *  first, so its ceiling goes to the cap + 2 (62 at or below 60, the game's value). 0 leaves it.
      *  poolSize: the texture streaming pool in MB ("game" or null leaves the default 1024). */
     static int apply(File userdata, String resolution, String graphics, String language, int fps) throws IOException {
-        return apply(userdata, resolution, graphics, language, fps, null);
+        return apply(userdata, resolution, graphics, language, fps, null, 0, 0, null);
     }
 
-    static int apply(File userdata, String resolution, String graphics, String language, int fps, String poolSize) throws IOException {
+    static int apply(File userdata, String resolution, String graphics, String language, int fps,
+                     String shape, int displayWidth, int displayHeight) throws IOException {
+        return apply(userdata, resolution, graphics, language, fps, shape, displayWidth, displayHeight, null);
+    }
+
+    static int apply(File userdata, String resolution, String graphics, String language, int fps,
+                     String shape, int displayWidth, int displayHeight, String poolSize) throws IOException {
         Map<String, Map<String, String>> sections = new LinkedHashMap<>();
-        Map<String, String> video = settings(resolution, graphics);
+        Map<String, String> video = settings(resolution, graphics, shape, displayWidth, displayHeight);
         if (!video.isEmpty()) sections.put("SystemSettings", video);
         Map<String, String> streaming = streaming(poolSize);
         if (!video.isEmpty() && !streaming.isEmpty()) sections.put("TextureStreaming", streaming);
+        if (shape != null && resolution(resolution) != null)
+            sections.put("Engine.LocalPlayer", Collections.singletonMap("AspectRatioAxisConstraint", axisConstraint(shape)));
         if (language != null && Arrays.asList(LANGUAGES).contains(language))
             sections.put("Engine.Engine", Collections.singletonMap("Language", language));
         if (fps > 0) {
@@ -204,6 +236,10 @@ final class ArkhamConfig {
             if (!current(result, section.getKey(), section.getValue()))
                 result = GameSettings.section(result, section.getKey(), section.getValue());
         if (result.equals(text)) return false;
+        return write(file, original, result, utf16);
+    }
+
+    private static boolean write(File file, byte[] original, String result, boolean utf16) throws IOException {
         byte[] bytes;
         if (utf16) {
             byte[] body = result.getBytes(StandardCharsets.UTF_16LE);
@@ -220,6 +256,43 @@ final class ArkhamConfig {
             Files.move(temporary.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         }
         return true;
+    }
+
+    /** The right stick's camera speed for every controller, percent of the game's own (camera_sensitivity).
+     *  The game turns at most at full stick tilt, at the Speed of its aTurn/aLookup bindings in
+     *  [Engine.PlayerInput] of BmInput.ini; those become the shipped values (aTurn 1.0; aLookup 0.8, or 1.0 in
+     *  the binding that also feeds aRawRHJoyUp) times the percent. The file exists after the first start.
+     *  True when it changed. */
+    static boolean cameraSpeed(File userdata, int percent) throws IOException {
+        File file = new File(userdata, CONFIG + "/BmInput.ini");
+        if (percent <= 0 || !file.isFile()) return false;
+        byte[] original = Files.readAllBytes(file.toPath());
+        boolean utf16 = original.length >= 2 && (original[0] & 255) == 0xFF && (original[1] & 255) == 0xFE;
+        String text = GameSettings.decode(original);
+        String result = cameraSpeed(text, Math.max(50, Math.min(300, percent)) / 100f);
+        if (result.equals(text)) return false;
+        write(file, original, result, utf16);
+        return true;
+    }
+
+    private static final java.util.regex.Pattern RIGHT_STICK = java.util.regex.Pattern.compile(
+        "(Bindings=\\(Name=\"XboxTypeS_Right[XY]\",Command=\"Axis (aTurn|aLookup) Speed=)[-+]?[0-9.]+([^\\r\\n]*)");
+
+    static String cameraSpeed(String text, float scale) {
+        StringBuilder out = new StringBuilder();
+        boolean active = false;
+        for (String line : text.split("(?<=\\n)")) {
+            String trimmed = line.trim();
+            if (trimmed.startsWith("[") && trimmed.endsWith("]")) active = trimmed.equalsIgnoreCase("[Engine.PlayerInput]");
+            java.util.regex.Matcher m = active ? RIGHT_STICK.matcher(line) : null;
+            if (m != null && m.find()) {
+                float base = "aTurn".equals(m.group(2)) || m.group(3).contains("aRawRHJoyUp") ? 1.0f : 0.8f;
+                line = line.substring(0, m.start()) + m.group(1) + String.format(java.util.Locale.ROOT, "%.2f", base * scale)
+                    + m.group(3) + line.substring(m.end());
+            }
+            out.append(line);
+        }
+        return out.toString();
     }
 
     private static Map<String, String> merged(Map<String, String> a, Map<String, String> b) {

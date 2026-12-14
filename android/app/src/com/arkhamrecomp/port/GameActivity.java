@@ -469,10 +469,17 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
         touchOnly = "always".equals(getIntent().getStringExtra("touchControls"));
         if (!touchOnly) controls.announceGamepad();
         root.addView(controls);
-        /* The on-screen pad shows only without a controller; for tests the intent extra "touchControls" set to
-           "always" shows it with one too (am start ... --es touchControls always). */
+        /* The on-screen pad (port.json: touch_controls, touch_controls_alpha) shows only without a controller in
+           "auto"; for tests the intent extra "touchControls" set to "always" shows it with one too and wins over
+           the option (am start ... --es touchControls always). */
         String touchOption = getIntent().getStringExtra("touchControls");
-        touchPad = new TouchPad(this, touchOption != null ? touchOption : "auto");
+        if (touchOption == null) touchOption = android.system.Os.getenv("PORT_OPTION_TOUCH_CONTROLS");
+        int touchAlpha = 100;
+        try {
+            String alphaOption = android.system.Os.getenv("PORT_OPTION_TOUCH_CONTROLS_ALPHA");
+            if (alphaOption != null) touchAlpha = Integer.parseInt(alphaOption);
+        } catch (NumberFormatException ignored) { }
+        touchPad = new TouchPad(this, touchOption != null ? touchOption : "auto", touchAlpha);
         root.addView(touchPad, new FrameLayout.LayoutParams(-1, -1));
         controls.setPadUse(touchPad::padUsed);
         GameControls.logInputDevices();
@@ -570,9 +577,14 @@ public final class GameActivity extends Activity implements SurfaceHolder.Callba
             /* Arkham City keeps its own settings (userdata/Documents/WB Games/...). The launcher's resolution,
                graphics and language options go into them here; "game" (or a start without the launcher) leaves the
                values of the game's own menu. */
-            int written = ArkhamConfig.apply(userdata, resolution,
+            int written = ArkhamConfig.apply(userdata, android.system.Os.getenv("PORT_OPTION_RESOLUTION"),
                 android.system.Os.getenv("PORT_OPTION_GRAPHICS"), android.system.Os.getenv("PORT_OPTION_GAME_LANGUAGE"), fpsLimit(),
+                android.system.Os.getenv("PORT_OPTION_PICTURE_SHAPE"), renderWidth, renderHeight,
                 android.system.Os.getenv("PORT_OPTION_TEXTURE_POOL"));
+            String camera = android.system.Os.getenv("PORT_OPTION_CAMERA_SENSITIVITY");
+            try {
+                if (camera != null && !camera.trim().isEmpty() && ArkhamConfig.cameraSpeed(userdata, Integer.parseInt(camera.trim()))) ++written;
+            } catch (NumberFormatException ignored) { }
             if (written > 0) android.util.Log.i("Arkham", "launcher options written to " + written + " settings file(s)");
         } catch (IOException | IllegalArgumentException error) {
             refuse(say("Could not prepare the game's settings: ", "Не удалось подготовить настройки игры: ",

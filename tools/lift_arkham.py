@@ -11,7 +11,7 @@ import tempfile
 
 import pefile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ext/x86-recomp-lifter/tools"))   # the lifter, a git subtree
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "ext/x86-recomp-lifter/tools"))   # the lifter, a git submodule
 
 from lift_game import (collect_functions, emit_dispatch, emit_functions, analyze_pe,
                        build_iat_map, BoundedDisassembler)

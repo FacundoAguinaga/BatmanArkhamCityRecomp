@@ -23,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       # apksigner reads the signing certificate: build-tools 36.0.0 on Java 17, the pair the port is built with
       # (the runner's newest build-tools did not verify the APK under its default Java).

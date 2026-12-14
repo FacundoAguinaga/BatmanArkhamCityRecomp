@@ -54,7 +54,7 @@
 !/tools/function_coverage_runtime.c
 !/tools/function_coverage_runtime.h
 
-# Shared repositories held as git subtrees (ext/<name>): everything in them is tracked.
+# Shared repositories held as git submodules (ext/<name>).
 !/ext/
 
 !/tests/

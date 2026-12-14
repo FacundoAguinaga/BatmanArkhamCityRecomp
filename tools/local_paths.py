@@ -11,7 +11,7 @@ finds nothing raises SystemExit with what to set.
 - analysis_dir():  the game's function analysis (derived from the game, gitignored): analysis/ in the repository.
 - java_bin():      a JDK's bin folder. JAVA_HOME / "java_home"; else java on PATH.
 - steam_headers(): Steamworks SDK headers of the versions the game uses (tools/gen_steam.py only).
-                   STEAM_HEADERS / "steam_headers"; else third_party/steam_headers in the repository.
+                   STEAM_HEADERS / "steam_headers" (local only: the SDK headers are not redistributable).
 """
 import json
 import os
@@ -116,7 +116,10 @@ def analysis_dir():
 
 
 def steam_headers():
-    return _setting("STEAM_HEADERS", "steam_headers") or ROOT / "third_party" / "steam_headers"
+    path = _setting("STEAM_HEADERS", "steam_headers")
+    if path:
+        return path
+    raise SystemExit("The Steamworks SDK headers are not set: set STEAM_HEADERS or steam_headers in local.json")
 
 
 def module_source(row):

@@ -15,7 +15,7 @@ add a dated entry for anything learned that the code and git history do not reco
 `android/game` is the game layer (`port_game.h`, `game.c`, wraps, `build.json`), `android/app` the game's Java,
 `android/port.json` the launcher spec, `config/` the pinned inputs, `tools/` this game's tools (`lift_arkham.py`,
 `make_catalogs.py`, `game_build.py`, `launcher_art.py`, Steam generators), `tests/` this game's tests. `ext/` holds
-the shared repositories as git subtrees, each with its own `CLAUDE.md`:
+the shared repositories as git submodules (clone with `--recursive`), each with its own `CLAUDE.md`:
 
 | Folder | Repository |
 | --- | --- |
@@ -74,10 +74,10 @@ device is a Retroid Pocket 5 (Snapdragon 865, Adreno 650) that the user plays on
 - **Shared repositories stay game-neutral.** Code, comments, tests and docs under `ext/` must not name this game or
   other ports (Arkham City, Batman, UT3, Heroes V, The Void, Frostpunk, ...) except the existing credits in READMEs and
   `THIRD_PARTY_NOTICES.md`. Arkham-specific code goes into `android/game`, `android/app`, `tools/` or `tests/` here.
-- **Subtree workflow.** A change to a shared repository is its own commit touching only `ext/<name>/`. This
-  repository pulls without `--squash`:
-  `git subtree pull --prefix ext/<name> https://github.com/Plastiquewind/<name>.git main`. Pushing such a change
-  upstream (`git subtree push --prefix ext/<name> <url> <branch>`) is the user's decision.
+- **Submodule workflow.** `ext/<name>/` is a checkout of its repository. A change to shared code is committed inside
+  it (`git -C ext/<name> switch main` first; a submodule starts on a detached HEAD), then the new pin is committed
+  here on its own. Pushing the shared repository is the user's decision and comes before pushing a pin that names it.
+  Move a pin to the latest main with `git submodule update --remote ext/<name>` and commit it.
 - **`generated/` is output.** Fix the lifter, the inputs or the game layer, then lift again; never edit lifted C.
 - **`.gitignore` is an allowlist.** New top-level files and new file types under `android/`, `tools/` or `tests/` are
   ignored until listed. Check `git status` after adding files.

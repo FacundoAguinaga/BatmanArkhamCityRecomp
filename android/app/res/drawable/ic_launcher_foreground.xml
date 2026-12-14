@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The game's own icon (BatmanAC.exe, 256 px; ext/android-port-build/tools/build_apk.py adds drawable-nodpi/ic_game.png from the installed game) on the 72 dp visible square of the 108 dp adaptive canvas:
-     square masks show all of it, round masks crop its corners. -->
-<inset xmlns:android="http://schemas.android.com/apk/res/android"
-    android:drawable="@drawable/ic_game" android:inset="18dp" />
+<!-- The app icon's picture over the whole 108 dp adaptive canvas: tools/launcher_art.py (icon) composes
+     drawable-nodpi/ic_game.png from the installed game at build time, with Batman's head inside the 72 dp every mask
+     shows and sky around it, so it fills round, squircle and square masks, and launchers that show more of the
+     canvas, without a frame. -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
+    android:src="@drawable/ic_game" android:gravity="fill" />

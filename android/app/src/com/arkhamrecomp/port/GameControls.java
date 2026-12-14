@@ -1383,12 +1383,18 @@ final class GameControls extends View implements SensorEventListener {
 
     // ------------------------------------------------------------------ rumble
     /** The original force feedback (XnaForceFeedbackManager) sets motor speeds every frame of play;
-     *  they drive the vibrators of the gamepad in hand, never the phone's. A one-shot outlasts the
-     *  poll and is renewed before it ends, so a steady rumble has no gaps. */
+     *  they drive the vibrators of the gamepad in hand. A handheld's built-in controls often have none of
+     *  their own (the Retroid Pocket 5's pad has no force feedback; the device's motor is a separate haptics
+     *  input), and Android reports such a pad as external, so with the launcher's device_rumble (on unless
+     *  set to 0) a pad without vibrators rumbles through the system vibrator, both motors mixed into one
+     *  strength. A one-shot outlasts the poll and is renewed before it ends, so a steady rumble has no gaps. */
     private static final long RUMBLE_POLL_MS=40,RUMBLE_MS=1000,RUMBLE_RENEW_MS=800;
     private int padDevice=-1,rumbleMotors,rumbleLogged;
     private long rumbleSince;
     private boolean rumblePolling;
+    /** The system vibrator is rumbling for built-in controls (so a stop cancels it, and only then). */
+    private boolean systemRumble;
+    private static final boolean DEVICE_RUMBLE=!"0".equals(android.system.Os.getenv("PORT_OPTION_DEVICE_RUMBLE"));
     private final Runnable rumblePoll=new Runnable() {
         @Override public void run() {
             rumble(padPresent&&focused?GameActivity.nativeRumble():0);
@@ -1408,12 +1414,17 @@ final class GameControls extends View implements SensorEventListener {
             ++rumbleLogged;
             android.util.Log.i("Arkham","gamepad rumble "+left+"/"+right+" for "+(device==null?"no device":device.getName()));
         }
-        if(device==null)return;
+        if(device==null){systemRumble(0,stop);return;}
         try {
+            if(!padHasVibrator(device)) {
+                if(!DEVICE_RUMBLE)return;
+                if(!stop&&rumbleLogged<=3&&!systemRumble)android.util.Log.i("Arkham","gamepad rumble through the device's vibrator ("+device.getName()+" has none)");
+                systemRumble(Math.max(left,right),stop);
+                return;
+            }
             if(Build.VERSION.SDK_INT>=31) {
                 VibratorManager manager=device.getVibratorManager();
                 int[] ids=manager.getVibratorIds();
-                if(ids.length==0)return;
                 if(stop){manager.cancel();return;}
                 CombinedVibration.ParallelCombination all=CombinedVibration.startParallel();
                 if(ids.length>=2) {
@@ -1431,6 +1442,16 @@ final class GameControls extends View implements SensorEventListener {
         } catch(RuntimeException e) {
             android.util.Log.w("Arkham","gamepad rumble: "+e);
         }
+    }
+    private static boolean padHasVibrator(InputDevice device) {
+        if(Build.VERSION.SDK_INT>=31)return device.getVibratorManager().getVibratorIds().length>0;
+        return device.getVibrator().hasVibrator();
+    }
+    private void systemRumble(int speed,boolean stop) {
+        if(vibrator==null||!vibrator.hasVibrator())return;
+        if(stop){if(systemRumble)vibrator.cancel();systemRumble=false;return;}
+        systemRumble=true;
+        vibrator.vibrate(rumbleShot(speed));
     }
     private static VibrationEffect rumbleShot(int speed) {
         return VibrationEffect.createOneShot(RUMBLE_MS,Math.max(1,Math.min(255,Math.round(speed*255f/65535f))));

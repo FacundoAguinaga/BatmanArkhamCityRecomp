@@ -18,14 +18,18 @@ import android.view.View;
  *  GameActivity.nativeTouchPadState, from the game's objects), where a finger moves the mouse cursor and its
  *  release clicks there instead. A button between LS and RS (a double chevron) hides the pad by hand (it no longer
  *  follows gameplay/cutscene state: that missed some scenes). Hidden, touches pass on to GameControls.
- *  For tests, mode "always" shows it with a controller too (GameActivity's "touchControls" intent extra).
+ *  The launcher's touch_controls option picks the mode: "auto" (the above), "visible" (shown with a controller
+ *  too; tests pass "always" through GameActivity's "touchControls" intent extra) or "hidden" (never shown; the
+ *  menus still take touches). touch_controls_alpha sets its opacity.
  *
  *  Left side: a floating move stick where the thumb lands. Right side: dragging turns the camera (the
  *  right stick, from the finger's speed; in a minigame that wants the stick held, a floating stick too); the face buttons, triggers, bumpers, d-pad, Start/Back and the
- *  stick clicks are buttons. A finger may slide between the face buttons (combat: strike, counter).
+ *  stick clicks are buttons. A finger may slide between the face buttons (combat: strike, counter); one in a corner
+ *  between two face buttons presses both where it lands, one in a d-pad corner its two directions. A double tap on RT
+ *  (crouch, unless LT aims) keeps it held until the next tap.
  *  The launcher's touch_layout "compact" hides the D-pad, stick clicks and Back behind a + button. */
 final class TouchPad extends View {
-    static final int MODE_AUTO = 0, MODE_ALWAYS = 1;
+    static final int MODE_AUTO = 0, MODE_ALWAYS = 1, MODE_HIDDEN = 2;
 
     private static final int DPAD_UP = 0x1, DPAD_DOWN = 0x2, DPAD_LEFT = 0x4, DPAD_RIGHT = 0x8, START = 0x10, BACK = 0x20,
         LTHUMB = 0x40, RTHUMB = 0x80, LB = 0x100, RB = 0x200, A = 0x1000, B = 0x2000, X = 0x4000, Y = 0x8000;
@@ -57,10 +61,19 @@ final class TouchPad extends View {
         new Button(LTHUMB, "LS", 0xFFE6E6E6, true, false), new Button(RTHUMB, "RS", 0xFFE6E6E6, true, false),
     };
 
-    /** One finger: what it drives, where it started, the button under it. */
+    /** One finger: what it drives, where it started, the button under it and the XInput buttons it holds (two
+     *  between a pair of face buttons or in a d-pad corner). plain: an RT press that may start a double tap. */
     private static final class Touch {
-        int id = -1, kind; Button button; float startX, startY, x, y, lastX, lastY;
+        int id = -1, kind, mask; Button button; boolean plain; float startX, startY, x, y, lastX, lastY;
     }
+    private static final int FACE = A | B | X | Y, DPAD = DPAD_UP | DPAD_DOWN | DPAD_LEFT | DPAD_RIGHT;
+    /** Face button pairs a finger presses together from the corner between them (B+Y, A+X...). */
+    private static final int[][] FACE_PAIRS = {{A, B}, {A, X}, {Y, B}, {Y, X}};
+    /** Crouch is RT held. A double tap keeps it held (the game has no crouch toggle) until RT is tapped again. */
+    private static final long LATCH_TAP_MS = 300;
+    private boolean rtLatched;
+    private long rtUpTime;
+    private float dpadX, dpadY, dpadStep, faceX, faceY, faceStep, faceSize;
     private final Touch[] touches = new Touch[10];
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -125,10 +138,12 @@ final class TouchPad extends View {
         @Override public void doFrame(long time) { frameQueued = false; stepLook(); }
     };
 
-    TouchPad(Context context, String option) {
+    TouchPad(Context context, String option, int alphaPercent) {
         super(context);
-        mode = "always".equals(option) ? MODE_ALWAYS : MODE_AUTO;
+        mode = "always".equals(option) || "visible".equals(option) ? MODE_ALWAYS
+            : "hidden".equals(option) ? MODE_HIDDEN : MODE_AUTO;
         compact = compactLayout();
+        setAlpha(Math.max(10, Math.min(100, alphaPercent)) / 100f);
         for (int i = 0; i < touches.length; ++i) touches[i] = new Touch();
         paint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
         paint.setTextAlign(Paint.Align.CENTER);
@@ -168,7 +183,7 @@ final class TouchPad extends View {
             invalidate();
         }
         /* No pad in the menus (touch clicks their items there) nor while a controller is in use. */
-        show((mode == MODE_ALWAYS || !padInUse) && !inMenu);
+        show(mode != MODE_HIDDEN && (mode == MODE_ALWAYS || !padInUse) && !inMenu);
     }
 
     private void show(boolean visible) {
@@ -181,7 +196,8 @@ final class TouchPad extends View {
     }
 
     private void releaseAll() {
-        for (Touch t : touches) { t.id = -1; t.button = null; }
+        for (Touch t : touches) { t.id = -1; t.button = null; t.mask = 0; }
+        rtLatched = false;
         moveX = moveY = lookDX = lookDY = lookX = lookY = 0;
         moreId = -1;
         invalidate();
@@ -195,11 +211,13 @@ final class TouchPad extends View {
         float fx = w - 100 * u, fy = h - 110 * u, gap = 52 * u, face = 50 * u;
         place(A, fx, fy + gap, face, face); place(B, fx + gap, fy, face, face);
         place(X, fx - gap, fy, face, face); place(Y, fx, fy - gap, face, face);
+        faceX = fx; faceY = fy; faceStep = gap; faceSize = face;
         place(RT, w - 60 * u, 50 * u, 80 * u, 44 * u); place(RB, w - 155 * u, 44 * u, 80 * u, 32 * u);
         place(LT, 60 * u, 50 * u, 80 * u, 44 * u); place(LB, 155 * u, 44 * u, 80 * u, 32 * u);
         float dx = 80 * u, dy = 165 * u, d = 34 * u;
         place(DPAD_UP, dx, dy - d, d, d); place(DPAD_DOWN, dx, dy + d, d, d);
         place(DPAD_LEFT, dx - d, dy, d, d); place(DPAD_RIGHT, dx + d, dy, d, d);
+        dpadX = dx; dpadY = dy; dpadStep = d;
         place(BACK, w / 2f - 50 * u, 24 * u, 70 * u, 26 * u); place(START, w / 2f + 50 * u, 24 * u, 70 * u, 26 * u);
         place(LTHUMB, 235 * u, h - 40 * u, 36 * u, 36 * u); place(RTHUMB, w - 230 * u, h - 40 * u, 36 * u, 36 * u);
         // Compact mode's + sits in the D-pad's empty middle and reveals the buttons it hides.
@@ -285,6 +303,37 @@ final class TouchPad extends View {
         return null;
     }
 
+    private Button button(int mask) {
+        for (Button b : buttons) if (b.mask == mask) return b;
+        return null;
+    }
+
+    /** Two buttons from one finger. The d-pad and the face buttons are both a cross of four, and a corner of
+     *  either (between two arms, outside the middle) presses the two arms beside it: up+left, B+Y... 0 elsewhere. */
+    private int chordAt(float x, float y) {
+        int corner = corner(x - dpadX, y - dpadY, dpadStep / 2, dpadStep * 1.5f + 6 * unit);
+        if (corner >= 0) return (corner & 1) != 0 ? ((corner & 2) != 0 ? DPAD_RIGHT | DPAD_DOWN : DPAD_RIGHT | DPAD_UP)
+            : ((corner & 2) != 0 ? DPAD_LEFT | DPAD_DOWN : DPAD_LEFT | DPAD_UP);
+        corner = corner(x - faceX, y - faceY, faceSize / 2, faceStep + faceSize / 2 + 6 * unit);
+        if (corner >= 0) return ((corner & 1) != 0 ? B : X) | ((corner & 2) != 0 ? A : Y);
+        return 0;
+    }
+
+    /** Which corner of a cross a point is in (bit 0 right, bit 1 down), relative to the cross's middle: past
+     *  half an arm's width on both axes and within reach of the middle; -1 otherwise. */
+    private static int corner(float rx, float ry, float half, float reach) {
+        if (Math.abs(rx) > reach || Math.abs(ry) > reach || Math.abs(rx) <= half || Math.abs(ry) <= half) return -1;
+        return (rx > 0 ? 1 : 0) | (ry > 0 ? 2 : 0);
+    }
+
+    /** What a finger already on the d-pad or the face buttons holds where it is now: a button of that group
+     *  (no slop, so the corners and gaps stay reachable) or a chord of it; 0 outside the group. */
+    private int groupAt(int group, float x, float y) {
+        for (Button b : buttons) if ((b.mask & group) != 0 && b.hit(x, y, 0)) return b.mask;
+        int chord = chordAt(x, y);
+        return (chord & group) == chord ? chord : 0;
+    }
+
     private Touch touch(int id) {
         for (Touch t : touches) if (t.id == id) return t;
         return null;
@@ -312,9 +361,20 @@ final class TouchPad extends View {
             float x = event.getX(index), y = event.getY(index);
             t.id = event.getPointerId(index); t.startX = t.x = t.lastX = x; t.startY = t.y = t.lastY = y;
             Button b = buttonAt(x, y, false);
-            if (b != null) {
-                t.kind = KIND_BUTTON; t.button = b;
-                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            int chord = b == null ? chordAt(x, y) : 0;
+            if (b != null || chord != 0) {
+                t.kind = KIND_BUTTON; t.button = b; t.mask = b != null ? b.mask : chord; t.plain = false;
+                if (t.mask == RT) {
+                    long now = android.os.SystemClock.uptimeMillis();
+                    /* While LT aims, RT throws: quick throws never latch. */
+                    boolean aiming = false;
+                    for (Touch o : touches) aiming |= o != t && o.id >= 0 && (o.mask & LT) != 0;
+                    if (rtLatched) rtLatched = false;   // this press holds RT on until it lifts, then crouch ends
+                    else if (aiming) rtUpTime = 0;
+                    else if (now - rtUpTime <= LATCH_TAP_MS) { rtLatched = true; rtUpTime = 0; }
+                    else t.plain = true;
+                    performHapticFeedback(rtLatched ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.VIRTUAL_KEY);
+                } else performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             } else if (x < stickSplit) {
                 t.kind = KIND_STICK; stickX = x; stickY = y; moveX = moveY = 0;
             } else t.kind = KIND_LOOK;
@@ -340,10 +400,16 @@ final class TouchPad extends View {
                         lookX = dx; lookY = -dy;
                         redraw = true;
                     } else { lookDX += t.x - t.lastX; lookDY += t.y - t.lastY; queueFrame(); }
-                } else if (t.button != null && t.button.face && !t.button.hit(t.x, t.y, 4 * unit)) {
-                    Button next = buttonAt(t.x, t.y, true);
-                    if (next != null && next != t.button) {
-                        t.button = next;
+                } else if (t.kind == KIND_BUTTON && t.mask != 0 && ((t.mask & FACE) == t.mask || (t.mask & DPAD) == t.mask)) {
+                    /* A finger slides between the face buttons (combat: strike, counter) button to button: a
+                     * pair there only from where the finger lands, so a slide from X to Y never passes X+Y (a
+                     * special combo takedown). Around the d-pad it slides through the corners too. */
+                    if (t.button != null && t.button.hit(t.x, t.y, 4 * unit)) { t.lastX = t.x; t.lastY = t.y; continue; }
+                    boolean face = (t.mask & FACE) != 0;
+                    Button over = face ? buttonAt(t.x, t.y, true) : null;
+                    int next = face ? (over != null ? over.mask : 0) : groupAt(DPAD, t.x, t.y);
+                    if (next != 0 && next != t.mask) {
+                        t.mask = next; t.button = button(next);
                         performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                         redraw = true;
                     }
@@ -357,7 +423,8 @@ final class TouchPad extends View {
                 if (t.kind == KIND_STICK) moveX = moveY = 0;
                 else if (t.kind == KIND_LOOK && minigame) lookX = lookY = 0;
                 if (t.kind != KIND_LOOK || minigame) redraw = true;
-                t.id = -1; t.button = null;
+                if (t.plain && t.mask == RT) rtUpTime = android.os.SystemClock.uptimeMillis();
+                t.id = -1; t.button = null; t.mask = 0;
             }
             break;
         }
@@ -517,16 +584,18 @@ final class TouchPad extends View {
         return value == null || !"complete".equalsIgnoreCase(value.trim());
     }
 
-    /** The camera stick from the finger's speed: about 7 units a frame turns at full rate (at 100%). */
+    /** The camera stick from the finger's speed: about 3 units a frame turns at full tilt (at 100%). Full tilt is the
+     *  game's top turn rate, which the launcher's camera_sensitivity sets for every controller (BmInput.ini,
+     *  ArkhamConfig.cameraSpeed), so an ordinary swipe reaches it. */
     private void stepLook() {
         if (minigame) return;   // the camera finger sets the stick itself
         boolean looking = false;
         for (Touch t : touches) looking |= t.id >= 0 && t.kind == KIND_LOOK;
-        float scale = lookSensitivity / (7 * unit);
+        float scale = lookSensitivity / (4.5f * unit);
         float targetX = clamp(lookDX * scale), targetY = clamp(-lookDY * scale * lookVertical);
         if (lookInvertY) targetY = -targetY;
         lookDX = lookDY = 0;
-        float keep = looking ? 0.45f : 0.2f;
+        float keep = looking ? 0.3f : 0.2f;   // light smoothing: the stick follows the finger within a frame or two
         lookX = lookX * keep + targetX * (1 - keep);
         lookY = lookY * keep + targetY * (1 - keep);
         if (Math.abs(lookX) < 0.01f) lookX = 0;
@@ -538,8 +607,8 @@ final class TouchPad extends View {
     private static float clamp(float v) { return v > 1 ? 1 : v < -1 ? -1 : v; }
 
     private void send() {
-        int mask = 0;
-        for (Touch t : touches) if (t.id >= 0 && t.button != null) mask |= t.button.mask;
+        int mask = rtLatched ? RT : 0;
+        for (Touch t : touches) if (t.id >= 0) mask |= t.mask;
         int lx = Math.round(moveX * 32767), ly = Math.round(moveY * 32767);
         int rx = Math.round(lookX * 32767), ry = Math.round(lookY * 32767);
         boolean active = shown && !userHidden;
@@ -548,12 +617,15 @@ final class TouchPad extends View {
         GameActivity.nativeTouchPad(active, mask & 0xFFFF, (mask & LT) != 0 ? 255 : 0, (mask & RT) != 0 ? 255 : 0, lx, ly, rx, ry);
     }
 
+    /** The view's alpha (the opacity option) then applies to each shape drawn, with no full-screen layer. */
+    @Override public boolean hasOverlappingRendering() { return false; }
+
     @Override protected void onDraw(Canvas canvas) {
         if (!shown) return;
         drawToggle(canvas);
         if (userHidden) return;
-        int held = 0;
-        for (Touch t : touches) if (t.id >= 0 && t.button != null) held |= t.button.mask;
+        int held = rtLatched ? RT : 0;
+        for (Touch t : touches) if (t.id >= 0) held |= t.mask;
         // Move stick: its base where the thumb holds it, or a faint home position.
         boolean stickHeld = false;
         for (Touch t : touches) stickHeld |= t.id >= 0 && t.kind == KIND_STICK;
@@ -575,6 +647,17 @@ final class TouchPad extends View {
             canvas.drawCircle(t.startX + lookX * stickRadius, t.startY - lookY * stickRadius, stickRadius * 0.45f, paint);
         }
         for (Button b : buttons) if (visible(b)) drawButton(canvas, b, (held & b.mask) != 0);
+        if (rtLatched) {   // a dot under RT: crouch stays on
+            Button rt = button(RT);
+            paint.setStyle(Paint.Style.FILL); paintColor(0xE0FFFFFF);
+            canvas.drawCircle(rt.x, rt.y + rt.h / 2 + 7 * unit, 3.5f * unit, paint);
+        }
+        /* Faint dots in the corners between face buttons: a finger there presses both. */
+        paint.setStyle(Paint.Style.FILL); paintColor(0x40FFFFFF);
+        for (int[] pair : FACE_PAIRS) {
+            Button p = button(pair[0]), q = button(pair[1]);
+            canvas.drawCircle((p.x + q.x) / 2, (p.y + q.y) / 2, 2.5f * unit, paint);
+        }
         if (compact) drawMore(canvas);
     }
 

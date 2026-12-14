@@ -1,6 +1,7 @@
-"""The launcher's backdrop, composed at build time from the installed game's title-screen textures.
+"""The launcher's backdrop, the loading splash and the app icon, composed at build time from the installed game.
 
-    python tools/launcher_art.py backdrop|splash OUT.jpg     (build_apk.py calls both itself)
+    python tools/launcher_art.py backdrop|splash OUT.jpg     (build_apk.py calls them itself)
+    python tools/launcher_art.py icon OUT.png
 
 The title screen is a live scene (sky, moon, clouds, skyline layers, bats and a 3D Batman), so there is no
 single picture to copy; this rebuilds its night sky from the same textures: Frontend.upk's moon and cloud
@@ -235,5 +236,40 @@ def splash(target, width=1920, height=1080):
     picture.save(target, quality=90, optimize=True)
 
 
+def icon(target, size=432):
+    """The app icon's picture over the whole 108 dp adaptive canvas (432 px, xxxhdpi): Batman's head cropped from
+    the PC splash, with sky above his ears and the title painted out. The executable's own icon has his ears on its
+    top edge and his chin near the bottom, so any mask either crops them or shows the picture's edge (GitHub #47);
+    here the head sits inside the 72 dp every mask shows and sky fills the rest."""
+    from PIL import Image, ImageDraw, ImageFilter
+    source = game_folder() / "BmGame/Splash/PC/Splash.bmp"
+    if not source.is_file():
+        raise SystemExit(f"The game's splash for the app icon is missing: {source}")
+    image = Image.open(source).convert("RGB")   # 500x365
+    # Paint out the title (logo from x 228, text further right): every column from x 225 becomes the sky, the
+    # lightest pixel of each row just there (the logo's letters and shadow are darker), blurred, faded in over
+    # 10 pixels that end before the logo's wing tip.
+    cut, fade = 225, 10
+    light = image.crop((cut - 6, 0, cut + 20, image.height)).filter(ImageFilter.MaxFilter(5))
+    sky = Image.new("RGB", (1, image.height))
+    for y in range(image.height):
+        sky.putpixel((0, y), max((light.getpixel((x, y)) for x in range(light.width)), key=sum))
+    width = image.width - cut + fade
+    sky = sky.resize((width, image.height)).filter(ImageFilter.GaussianBlur(14))
+    ramp = Image.new("L", (width, image.height), 255)
+    for x in range(fade):
+        ImageDraw.Draw(ramp).line([(x, 0), (x, image.height)], fill=round(255 * x / fade))
+    image.paste(sky, (cut - fade, 0), ramp)
+    # The square x 45-305, y -50-210: his ears are 8 pixels below the top, so 50 rows of sky go above them (the top
+    # row stretched and blurred); his fist on the left stays outside what any launcher shows.
+    left, top, right, bottom = 45, -50, 305, 210
+    canvas = Image.new("RGB", (image.width, image.height - top))
+    canvas.paste(image, (0, -top))
+    canvas.paste(image.crop((0, 0, image.width, 1)).resize((image.width, -top)).filter(ImageFilter.GaussianBlur(4)), (0, 0))
+    picture = canvas.crop((left, 0, right, bottom - top)).resize((size, size), Image.LANCZOS)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    picture.save(target, optimize=True)
+
+
 if __name__ == "__main__":
-    {"backdrop": backdrop, "splash": splash}[sys.argv[1]](Path(sys.argv[2]))
+    {"backdrop": backdrop, "splash": splash, "icon": icon}[sys.argv[1]](Path(sys.argv[2]))
