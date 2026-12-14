@@ -63,6 +63,10 @@
         "path": "fsr1-license.txt",
         "title": "AMD FidelityFX FSR1 (MIT)"
       },
+      {
+        "path": "sgsr1-license.txt",
+        "title": "Qualcomm Snapdragon GSR 1.0 (BSD-3-Clause)"
+      },
       "native-licenses/"
     ],
     "upstream": {
